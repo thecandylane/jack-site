@@ -3,7 +3,8 @@
 const SITE = 'https://ref.lookit.space';
 export const SAMPLE = 'postgres test databases lang:go';
 
-const json = (path) => fetch(`${SITE}${path}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${path}: ${r.status}`))));
+// no-store: each build reads the live catalog. The default here would reuse the first build's copy from .next/cache forever.
+const json = (path) => fetch(`${SITE}${path}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${path}: ${r.status}`))));
 
 export async function radarFacts() {
   try {

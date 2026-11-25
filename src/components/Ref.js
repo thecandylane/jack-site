@@ -10,7 +10,7 @@ export default async function Ref({ id }) {
   let r = null;
   if (ok) {
     try {
-      const res = await fetch(`${SITE}/r/${idPath}.json`, { cache: 'force-cache' });
+      const res = await fetch(`${SITE}/r/${idPath}.json`, { cache: 'no-store' });
       if (res.ok) r = await res.json();
     } catch {} // offline build: fall back to a plain link
   }
