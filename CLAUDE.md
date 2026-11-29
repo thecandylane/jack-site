@@ -65,7 +65,7 @@ Next.js 15 App Router with React 19, plain JavaScript (no TypeScript). This repo
 - `CTF_MODEL` (default `gemini-3.5-flash-lite`) and `CTF_DAILY` (model calls a day, per Worker isolate, default 400) are optional.
 - `FORGE_FLAG` — the Forge's shared flag. `FORGE_FLAG_POLLUTION`, `FORGE_FLAG_BOUNDS`, `FORGE_FLAG_ESCAPE` and `FORGE_FLAG_CLOBBER` override it per lab (`/api/forge` resolves `FORGE_FLAG_<LAB>` first, then the shared one). A lab with neither still scores; it just returns no flag.
 - `FEEDBACK_DB` — a D1 database (`agent-obf-feedback`, schema `db/agent-obf-feedback.sql`) for `/api/agent-obf/feedback`, the notes agent-obf users choose to send (scrubbed on their machine first). Without it the route answers 503. No IP address or user agent is stored.
-- Rate limits are the `AGENT_PER_IP` (4 a minute), `AGENT_ALL` (30 a minute) and `FORGE_PER_IP` (30 a minute) and `FEEDBACK_PER_IP` (5 a minute) bindings in `wrangler.jsonc`, counted per Cloudflare location.
+- Rate limits are the `AGENT_PER_IP` (4 a minute), `AGENT_ALL` (30 a minute), `FORGE_PER_IP` (30 a minute) and `FEEDBACK_PER_IP` (5 a minute) bindings in `wrangler.jsonc`, counted per Cloudflare location.
 
 ## Private brain
 - The `brain` MCP server is the owner's knowledge base for every project. Tools: search_private, get_private, remember, link, outdate.
