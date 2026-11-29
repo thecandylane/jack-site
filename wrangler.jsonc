@@ -15,6 +15,9 @@
     { "pattern": "www.schliewesystems.com", "custom_domain": true }
   ],
   "observability": { "enabled": true },
+  "d1_databases": [
+    { "binding": "FEEDBACK_DB", "database_name": "agent-obf-feedback", "database_id": "f55395da-6f06-48c9-b317-7a7028a11940" }
+  ],
   // The familiar (/api/agent). Cloudflare counts each location separately and only approximately
   // (developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit). period must be 10 or 60.
   "ratelimits": [
