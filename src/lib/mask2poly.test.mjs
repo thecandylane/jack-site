@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { largestRegion, traceOutline, fieldOutline, area, acres } from './mask2poly.js';
+import { largestRegion, traceOutline, fieldOutline, area, acres, pickMask } from './mask2poly.js';
 
 // Builds a w*h mask from rows of '#' (on) and '.' (off).
 const grid = (...rows) => ({ w: rows[0].length, h: rows.length, mask: Uint8Array.from(rows.join(''), (c) => (c === '#' ? 1 : 0)) });
@@ -26,6 +26,22 @@ test('of two blobs, the larger one is kept', () => {
   assert.equal(big.reduce((a, b) => a + b, 0), 9);
   assert.equal(big[0], 0);
   assert.equal(area(fieldOutline(mask, w, h)), 9);
+});
+
+test('with a seed, the clicked blob beats a bigger one', () => {
+  const { mask, w, h } = grid('##....', '##.###', '...###', '...###');
+  const size = (seeds) => largestRegion(mask, w, h, seeds).reduce((a, b) => a + b, 0);
+  assert.equal(size([0]), 4);
+  assert.equal(size([2]), 9); // a seed on empty ground falls back to the largest
+});
+
+test('pickMask obeys "leave out" points, raising the cut past them', () => {
+  // three candidates over 4 pixels; the include point is pixel 0, the leave-out point pixel 3
+  const logits = [5, 4, 3, 2, /* k1 */ 6, 1, 1, 9, /* k2 */ 0.5, 3, 3, 3];
+  const pts = [{ i: 0, include: true }, { i: 3, include: false }];
+  assert.deepEqual(pickMask(logits, [0.9, 0.8, 0.95], 4, pts), { k: 0, cut: 2 }); // k1 loses its include, k2 too
+  assert.deepEqual(pickMask(logits, [0.9, 0.8, 0.95], 4, pts.slice(0, 1)), { k: 2, cut: 0 }); // no leave-out: best IoU
+  assert.equal(pickMask(logits, [1, 1, 1], 4, [{ i: 0, include: true }, { i: 0, include: false }]), null);
 });
 
 test('a 201 m square field at 1 m per pixel reads 9.98 acres', () => {

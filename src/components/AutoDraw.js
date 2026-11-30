@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import TILES from '../../public/autodraw/naip/naip.json';
-import { fieldOutline, area, acres } from '@/lib/mask2poly';
+import { fieldOutline, pickMask, area, acres } from '@/lib/mask2poly';
 
 // Click a field on a USDA NAIP aerial and a segmentation model running in this browser outlines it.
 // Built on transformers.js (gh:huggingface/transformers.js, Apache-2.0): SamModel and AutoProcessor as in its
@@ -69,6 +69,7 @@ export default function AutoDraw() {
   const ready = loaded.includes(m.id);
   const [busy, setBusy] = useState(false);
   const [points, setPoints] = useState([]); // [{ x, y, include }] in tile pixels
+  const [leaveOut, setLeaveOut] = useState(false); // what a plain click or tap marks; Shift or Alt flips it
   const [ring, setRing] = useState(null);
   const [say, setSay] = useState('');
   const run = useRef(0);
@@ -111,17 +112,21 @@ export default function AutoDraw() {
         input_points: new Tensor('float32', pts.flatMap((p) => [(p.x / SIDE) * w, (p.y / SIDE) * h]), [1, 1, pts.length, 2]),
         input_labels: new Tensor('int64', pts.map((p) => BigInt(p.include ? 1 : 0)), [1, 1, pts.length]),
       });
-      const [masks] = await processor.post_process_masks(out.pred_masks, e.inputs.original_sizes, e.inputs.reshaped_input_sizes);
-      const scores = out.iou_scores.data;
-      const best = scores.indexOf(Math.max(...scores));
+      const [logits] = await processor.post_process_masks(out.pred_masks, e.inputs.original_sizes, e.inputs.reshaped_input_sizes, { binarize: false });
+      const scores = [...out.iou_scores.data];
       const n = SIDE * SIDE;
-      const poly = fieldOutline(masks.data.subarray(best * n, (best + 1) * n), SIDE, SIDE, 3);
+      const px = pts.map((p) => ({ i: p.y * SIDE + p.x, include: p.include }));
+      const pick = pickMask(logits.data, scores, n, px) ?? { k: scores.indexOf(Math.max(...scores)), cut: 0, stuck: true };
+      const mask = new Uint8Array(n);
+      for (let i = 0, o = pick.k * n; i < n; i++) mask[i] = logits.data[o + i] > pick.cut ? 1 : 0;
+      const poly = fieldOutline(mask, SIDE, SIDE, 3, px.filter((p) => p.include).map((p) => p.i));
       if (id !== run.current) return;
       const ac = acres(area(poly), t.mpp);
       setRing(poly.length >= 3 ? { poly, ac } : null);
       const first = e.ms ? ` The image took ${secs(e.ms)}.` : '';
       e.ms = 0;
-      setSay(poly.length >= 3 ? `Outlined ${ac.toFixed(1)} acres in ${secs(performance.now() - t1)}.${first}` : 'No field found there. Try another point.');
+      const stuck = pick.stuck ? ' The model could not leave out every orange point; undo one or move it.' : '';
+      setSay(poly.length >= 3 ? `Outlined ${ac.toFixed(1)} acres in ${secs(performance.now() - t1)}.${first}${stuck}` : 'No field found there. Try another point.');
     } catch (err) {
       setSay(`Something went wrong: ${err.message}`);
     }
@@ -136,7 +141,7 @@ export default function AutoDraw() {
   };
   const click = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
-    add(Math.round(((e.clientX - r.left) / r.width) * SIDE), Math.round(((e.clientY - r.top) / r.height) * SIDE), !(e.shiftKey || e.altKey));
+    add(Math.round(((e.clientX - r.left) / r.width) * SIDE), Math.round(((e.clientY - r.top) / r.height) * SIDE), leaveOut === (e.shiftKey || e.altKey));
   };
   const change = (pts) => { if (busy) return setSay('Still working on the last point.'); setPoints(pts); segment(tile, pts); };
   const pick = (t) => { run.current++; setTile(t); setPoints([]); setRing(null); setSay(''); };
@@ -164,6 +169,10 @@ export default function AutoDraw() {
           <button key={x.id} type="button" aria-pressed={x === m} className={x === m ? 'go' : undefined} onClick={() => swap(x)}>{x.name}</button>
         ))}
       </div>
+      <div className="tool-form" role="group" aria-label="What a click marks">
+        <button type="button" aria-pressed={!leaveOut} className={leaveOut ? undefined : 'go'} onClick={() => setLeaveOut(false)}>+ Include</button>
+        <button type="button" aria-pressed={leaveOut} className={leaveOut ? 'go' : undefined} onClick={() => setLeaveOut(true)}>− Leave out</button>
+      </div>
       <div className="tool-form" role="group" aria-label="Aerial image">
         {TILES.map((t) => (
           <button key={t.slug} type="button" aria-pressed={t === tile} className={t === tile ? 'go' : undefined} onClick={() => pick(t)} disabled={busy}>{t.label}</button>
@@ -183,7 +192,7 @@ export default function AutoDraw() {
       </div>
       <div className="play-out">
         {ring && <p className="pass">{ring.ac.toFixed(1)} acres</p>}
-        <p role="status" aria-live="polite">{say || (ready ? 'Click a field to include it, or press Try a Sample Point. Shift-click or Alt-click marks ground to leave out.' : 'Load the model, then click a field.')}</p>
+        <p role="status" aria-live="polite">{say || (ready ? 'Click a field to include it, or press Try a Sample Point. Switch to Leave out (or Shift-click) and click ground the outline should not cover.' : 'Load the model, then click a field.')}</p>
         <p className="ok">Model runs in this browser. Nothing is uploaded.</p>
         <p className="ok">
           Model: <a href={`https://huggingface.co/${m.id}`}>{m.name}</a>, Apache-2.0, run with <a href="https://github.com/huggingface/transformers.js">transformers.js</a>. Imagery: USDA FSA NAIP {tile.year}, public domain.

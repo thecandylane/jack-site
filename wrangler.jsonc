@@ -15,12 +15,16 @@
     { "pattern": "www.schliewesystems.com", "custom_domain": true }
   ],
   "observability": { "enabled": true },
+  "d1_databases": [
+    { "binding": "FEEDBACK_DB", "database_name": "agent-obf-feedback", "database_id": "f55395da-6f06-48c9-b317-7a7028a11940" }
+  ],
   // The familiar (/api/agent). Cloudflare counts each location separately and only approximately
   // (developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit). period must be 10 or 60.
   "ratelimits": [
     { "name": "AGENT_PER_IP", "namespace_id": "2101", "simple": { "limit": 4, "period": 60 } },
     { "name": "AGENT_ALL", "namespace_id": "2102", "simple": { "limit": 30, "period": 60 } },
     // The Forge (/api/forge) runs the site's own VM, so a run is cheap; 30 a minute keeps a loop honest.
-    { "name": "FORGE_PER_IP", "namespace_id": "2103", "simple": { "limit": 30, "period": 60 } }
+    { "name": "FORGE_PER_IP", "namespace_id": "2103", "simple": { "limit": 30, "period": 60 } },
+    { "name": "FEEDBACK_PER_IP", "namespace_id": "2104", "simple": { "limit": 5, "period": 60 } }
   ]
 }
