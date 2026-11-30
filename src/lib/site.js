@@ -9,7 +9,7 @@ export const PROJECTS = [
     what: 'Zero Daily is a retro cyber desktop with daily games. Bugillion asks seven security prompts a day, and the rarer your answer, the deeper you score; sus.exe is phish-or-legit. It runs on a Cloudflare Worker with SQLite Durable Objects, with a Stripe unlock checked by webhook signature and Turnstile against bots.',
   },
   {
-    name: 'WorldDrop', kind: 'Terraria server network', stack: 'Python · JavaScript', href: 'https://worlds.lookit.space', go: 'Visit WorldDrop',
+    name: 'WorldDrop', kind: 'Terraria server network', stack: 'Python · JavaScript', href: 'https://worlds.lookit.space', go: 'Visit WorldDrop', img: '/projects/worlddrop.jpg',
     what: 'WorldDrop is a Terraria server portal that feels like the game. Players sign in with Steam, upload their worlds and join with a short address. Each world runs on its own port on machines I host, saves and stops when the last player leaves, and wakes up when someone joins.',
   },
   {
@@ -29,7 +29,7 @@ export const PROJECTS = [
     what: 'Candylane rebuilds a whole Windows machine from one profile: packages, dotfiles, WSL, debloat and hardening. Secrets stay in an encrypted store and are never written into a profile, and every change records how to undo itself. The engine and the full apply-and-revert loop work today; the Windows half is in progress.',
   },
   {
-    name: 'L. Ellis Designs', kind: 'Client store', stack: 'Next.js · Stripe · Payload CMS', href: 'https://lellisdesigns.com', go: 'Visit the store',
+    name: 'L. Ellis Designs', kind: 'Client store', stack: 'Next.js · Stripe · Payload CMS', href: 'https://lellisdesigns.com', go: 'Visit the store', img: '/projects/lellis.jpg',
     what: "L. Ellis Designs is an online store I built and host for a Baton Rouge business that makes custom 3-inch buttons. Customers order and pay through Stripe, and the site's content runs on Payload CMS.",
   },
   {

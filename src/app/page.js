@@ -111,7 +111,9 @@ const CERTS = [
 
 const CONTACT = [
   ['Email', 'jschli3@lsu.edu', 'mailto:jschli3@lsu.edu'],
-  ['Resume', 'one page, PDF', '/Jack_Schliewe_Resume.pdf'],
+  ['Resume', 'security engineering, one page PDF', '/Jack_Schliewe_Resume.pdf'],
+  ['Resume (AI)', 'AI engineering, one page PDF', '/Jack_Schliewe_Resume_AI.pdf'],
+  ['Resume (full-stack)', 'full-stack, one page PDF', '/Jack_Schliewe_Resume_FullStack.pdf'],
   ['GitHub', 'github.com/thecandylane', 'https://github.com/thecandylane'],
   ['LinkedIn', 'linkedin.com/in/thecandylane', 'https://www.linkedin.com/in/thecandylane/'],
   ['ref-radar', 'ref.lookit.space', RADAR],
@@ -164,7 +166,7 @@ export default async function Home() {
           <div className="bootlog">{boot.rows}</div>
           <h1>I build custom, secure hardware and software.</h1>
           <FlowText text={INTRO} />
-          <p className="hint muted">Press ~ for the terminal.</p>
+          <p className="hint muted">Press ~ or tap <a href="#terminal">Terminal</a>.</p>
           <nav className="cta" aria-label="Start here">
             <a href={RADAR}>Open ref-radar</a>
             <a href="#work">Work</a>

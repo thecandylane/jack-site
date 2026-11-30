@@ -50,6 +50,22 @@ export default function Terminal({ posts }) {
   const [widgets, setWidgets] = useState([]);
   const turns = useRef([]), notes = useRef([]), past = useRef([]), back = useRef(0);
   const inputRef = useRef(null), outRef = useRef(null);
+  const winRef = useRef(null);
+  const [pos, setPos] = useState(null); // null = the CSS default (bottom centre); set once the title bar is dragged
+
+  // Drag the window by its title bar (mouse or touch); double-click the bar to put it back. Resizing is CSS (resize: both).
+  const drag = (e) => {
+    if (split || e.button > 0 || e.target.closest('button')) return;
+    const bar = e.currentTarget, r = winRef.current.getBoundingClientRect();
+    const dx = e.clientX - r.left, dy = e.clientY - r.top;
+    bar.setPointerCapture(e.pointerId);
+    const move = (ev) => setPos({
+      x: Math.max(0, Math.min(innerWidth - winRef.current.offsetWidth, ev.clientX - dx)),
+      y: Math.max(0, Math.min(innerHeight - 40, ev.clientY - dy)),
+    });
+    bar.addEventListener('pointermove', move);
+    bar.addEventListener('pointerup', () => bar.removeEventListener('pointermove', move), { once: true });
+  };
 
   const print = useCallback((...add) => setLines((l) => [...l, ...add].slice(-400)), []);
 
@@ -211,9 +227,10 @@ export default function Terminal({ posts }) {
       )}
       <Coolfolio />
       {open && (
-        <div className={`term-win${split ? ' split' : ''}`} role="dialog" aria-label="Terminal">
+        <div ref={winRef} className={`term-win${split ? ' split' : ''}`} role="dialog" aria-label="Terminal"
+          style={pos && !split ? { left: pos.x, top: pos.y, bottom: 'auto', transform: 'none' } : undefined}>
           <section className="pane">
-            <p className="pane-t"><span>{mode === 'familiar' ? 'familiar · agent CTF' : 'jack@schliewe.systems: ~'}</span><button type="button" onClick={() => setOpen(false)}>esc</button></p>
+            <p className="pane-t drag" onPointerDown={drag} onDoubleClick={() => setPos(null)} title="Drag to move; double-click to reset"><span>{mode === 'familiar' ? 'familiar · agent CTF' : 'jack@schliewe.systems: ~'}</span><button type="button" onClick={() => setOpen(false)}>esc</button></p>
             <div className="term-out" role="log" ref={outRef} onClick={() => inputRef.current?.focus()}>
               {lines.map((l, i) => (
                 <p key={i} className={l.c}>{l.href ? <a href={l.href}>{l.t}</a> : l.t}</p>
