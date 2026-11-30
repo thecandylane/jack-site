@@ -4,8 +4,10 @@
 
 export const M2_PER_ACRE = 4046.8564224;
 
-// The largest 4-connected region of the mask, as a new 0/1 mask.
-export function largestRegion(mask, w, h) {
+// The largest 4-connected region of the mask, as a new 0/1 mask. With seeds (pixel indexes, such as the
+// clicks that asked for the field), only regions holding a seed count, so a smaller clicked field beats a bigger neighbour.
+export function largestRegion(mask, w, h, seeds = []) {
+  const seeded = seeds.filter((i) => mask[i]);
   const label = new Int32Array(w * h);
   const stack = [];
   let id = 0, best = 0, bestN = 0;
@@ -23,7 +25,7 @@ export function largestRegion(mask, w, h) {
       if (j >= w) visit(j - w);
       if (j < w * (h - 1)) visit(j + w);
     }
-    if (n > bestN) { bestN = n; best = id; }
+    if (n > bestN && (!seeded.length || seeded.some((k) => label[k] === id))) { bestN = n; best = id; }
   }
   const out = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) out[i] = best && label[i] === best ? 1 : 0;
@@ -83,5 +85,19 @@ export function area(ring) {
 
 export const acres = (px2, mpp) => (px2 * mpp * mpp) / M2_PER_ACRE;
 
-// The whole chain: mask -> simplified outline of its largest region (eps in pixels).
-export const fieldOutline = (mask, w, h, eps = 1.5) => simplify(traceOutline(largestRegion(mask, w, h), w, h), eps);
+// The whole chain: mask -> simplified outline of its largest (seeded) region (eps in pixels).
+export const fieldOutline = (mask, w, h, eps = 1.5, seeds = []) => simplify(traceOutline(largestRegion(mask, w, h, seeds), w, h), eps);
+
+// SAM answers with three candidate masks as logits (above 0 = inside) and a predicted IoU for each. The
+// highest-IoU mask often still covers a point marked "leave out", so for each candidate the cut is raised just
+// past the strongest such point, and the best candidate that still holds every "include" point wins.
+// pts are { i, include } with i a pixel index; returns { k, cut } or null when no candidate obeys every point.
+export function pickMask(logits, scores, n, pts) {
+  let pick = null;
+  for (let k = 0; k < scores.length; k++) {
+    const at = (p) => logits[k * n + p.i];
+    const cut = Math.max(0, ...pts.filter((p) => !p.include).map(at));
+    if (pts.every((p) => !p.include || at(p) > cut) && (!pick || scores[k] > scores[pick.k])) pick = { k, cut };
+  }
+  return pick;
+}
