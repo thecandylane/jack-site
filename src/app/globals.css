@@ -45,6 +45,16 @@ a { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transpar
 #bar .brand { padding: 0 .5ch; background: var(--accent); color: var(--bg); }
 #bar .brand:hover { background: var(--fg); color: var(--bg); }
 #bar nav { display: flex; flex-wrap: wrap; gap: 0 1.5ch; }
+#bar .menu { display: none; }
+/* Phones: the links fold into a dropdown under the bar, opened by the menu button. */
+@media (max-width: 759px) {
+  #bar .menu { display: inline; margin-left: auto; min-width: 44px; min-height: 44px; font-size: 1.4em; color: var(--accent); }
+  #bar .menu::before, #bar .menu::after { content: none; }
+  #bar nav { display: none; order: 8; flex-basis: 100%; flex-direction: column; border-top: var(--px) solid var(--frame); }
+  #bar nav.open { display: flex; }
+  #bar:not(.menu-open) form { display: none; }
+  #bar nav a { padding: .6em 0; border-bottom: 1px solid var(--frame); }
+}
 #bar form { flex: 1 1 30ch; display: flex; align-items: center; min-width: min(30ch, 100%); }
 #bar label { color: var(--accent); white-space: nowrap; }
 #bar input { flex: 1; min-width: 0; margin-left: 1ch; padding: .125em .5ch; border: 0; border-bottom: var(--px) solid var(--frame);
@@ -467,8 +477,6 @@ body:has(.reader)::after, body:has(.reader) .warp, body:has(.reader) #bar { disp
   .stats dd { font-size: clamp(20px, 7vw, 32px); }
   .sec-h, .card h3, .post h1, .index h1 { font-size: clamp(22px, 7vw, 32px); overflow-wrap: anywhere; }
   .posts a { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
-  #bar nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  #bar nav a { white-space: nowrap; }
 }
 /* iOS zooms into any input under 16px; small buttons need a thumb-sized target */
 @media (pointer: coarse) {

@@ -22,6 +22,7 @@ export default function Strip() {
   const path = usePathname();
   const [p12, setP12] = useState(false);
   const [now, setNow] = useState('');
+  const [menu, setMenu] = useState(false); // the phone dropdown; desktop never shows the button
 
   useEffect(() => {
     setP12(document.documentElement.classList.contains('p12'));
@@ -39,9 +40,10 @@ export default function Strip() {
   };
 
   return (
-    <header id="bar">
+    <header id="bar" className={menu ? "menu-open" : undefined}>
       <a className="brand" href="/">schliewe.systems</a>
-      <nav aria-label="Site">
+      <button type="button" className="menu" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-controls="site-nav" aria-label="Menu">{menu ? '×' : '≡'}</button>
+      <nav id="site-nav" aria-label="Site" className={menu ? 'open' : undefined} onClick={(e) => e.target.closest('a') && setMenu(false)}>
         {LINKS.map(([label, href, cls]) => (
           <a key={href} href={href} className={cls} aria-current={href === path || (href === '/blog' && path.startsWith('/blog/')) ? 'page' : undefined}>{label}</a>
         ))}
