@@ -18,6 +18,8 @@ export default function MatrixRain() {
   useEffect(() => {
     const canvas = ref.current, ctx = canvas.getContext('2d');
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const coarse = matchMedia('(pointer: coarse)').matches; // phones and tablets draw every other frame: about 30 fps
+    let n = 0;
     let w = 0, h = 0, raf = 0, streams = [], bits = [], log = null, accent = '#5dff8a', tick = 0;
     const family = getComputedStyle(canvas).fontFamily || 'monospace'; // canvas fonts can't read CSS variables
 
@@ -36,7 +38,8 @@ export default function MatrixRain() {
       canvas.width = w * dpr; canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const cols = Math.ceil(w / CELL);
-      streams = Array.from({ length: cols * PER_COL }, (_, i) => stream((i % cols) * CELL + CELL / 2, false));
+      // Keep the streams when only the height changed (a phone's address bar showing or hiding), so the rain doesn't restart.
+      if (streams.length !== cols * PER_COL) streams = Array.from({ length: cols * PER_COL }, (_, i) => stream((i % cols) * CELL + CELL / 2, false));
     };
 
     const draw = () => {
@@ -93,7 +96,7 @@ export default function MatrixRain() {
       if (log) { log.px = log.x; log.py = log.y; }
       for (const b of bits) { b.vy += GRAVITY; b.vx *= 0.98; b.x += b.vx; b.y += b.vy; }
       bits = bits.filter((b) => b.y < h + CELL && b.x > -CELL && b.x < w + CELL); // gone once it leaves the screen, like a stream
-      draw();
+      if (!coarse || n++ % 2 === 0) draw();
       raf = requestAnimationFrame(frame);
     };
 

@@ -28,7 +28,7 @@ export default function FlowText({ text }) {
 
   if (!m) return <p ref={box} className="flow">{text}</p>;
 
-  const r = Math.round(Math.min(96, Math.max(48, m.w * 0.09)));
+  const r = Math.round(Math.min(96, Math.max(m.w < 480 ? 28 : 48, m.w * 0.09))); // a smaller disc on phones keeps the text column readable
   // ponytail: y capped at 600px, so the disc can't be dragged far below the text
   const c = { x: Math.min(Math.max(pos?.x ?? m.w - r - 8, r), m.w - r), y: Math.min(Math.max(pos?.y ?? r + m.lh / 2, r), 600), r };
   const lines = [];

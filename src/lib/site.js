@@ -1,6 +1,10 @@
 // Data shared by the home page and the terminal.
 export const PROJECTS = [
   {
+    name: 'agent-obf', kind: 'Privacy tool for AI (not released)', stack: 'JavaScript · PyTorch · ONNX',
+    what: 'agent-obf swaps names, account numbers and client names for placeholders before a document reaches an AI model, then restores them in the answer. Rules plus local models (GLiNER, privacy-filter, Ollama); it runs as a CLI, MCP server, agent hook, browser extension and Word add-in. I fine-tuned GLiNER in PyTorch, exported it to ONNX, measured it on a frozen holdout from four public PII benchmarks and pentested it with Strix. Not released yet: long documents still leak.',
+  },
+  {
     name: 'Facing', kind: 'Shopping and try-on app (LSU team project)', stack: 'React Native · Supabase · Cloudflare Workers', href: 'https://facing.lookit.space', go: 'Visit Facing', img: '/projects/facing.jpg', fit: 'contain',
     what: 'Facing is a shopping and virtual try-on app: pick an outfit, scan yourself, see it on you. I built the scaffold and the whole backend: a deny-by-default Postgres with row-level security tested in pgTAP, feed ranking with pgvector, Stripe billing and Google sign-in. The web build deploys to Cloudflare Workers from GitHub Actions. It runs on staging and Stripe\'s sandbox until December 12.',
   },

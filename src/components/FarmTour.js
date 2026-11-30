@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 // FarmMind's own product tour inside a phosphor window: the steps, screenshots and captions of each farmmind.org
 // /feature/ page, self-hosted. Everything is a button; Left and Right step through a feature, and the arrow keys
@@ -9,6 +9,7 @@ export default function FarmTour({ features, logo, headline }) {
   const [fi, setFi] = useState(0);
   const [si, setSi] = useState(0);
   const [phone, setPhone] = useState(false);
+  useEffect(() => { if (matchMedia('(max-width: 600px)').matches) setPhone(true); }, []); // phones open on the Phone view
   const f = features[fi];
   const s = f.steps[si];
   const n = f.steps.length;

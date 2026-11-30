@@ -4,7 +4,7 @@
 # CHROME overrides the browser.
 set -e
 cd "$(dirname "$0")/.."
-src=${1:-resume/index.html}
+src=${1:-resume/clean.html}
 out=${2:-public/Jack_Schliewe_Resume.pdf}
 # Desktop Chrome crashes in headless print on this Mac (Trace/BPT trap), so prefer Playwright's headless shell when it is installed.
 shell=$(ls -d "$HOME"/Library/Caches/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-mac-arm64/chrome-headless-shell 2>/dev/null | tail -1)
