@@ -1,6 +1,14 @@
 // Data shared by the home page and the terminal.
 export const PROJECTS = [
   {
+    name: 'Facing', kind: 'Shopping and try-on app (LSU team project)', stack: 'React Native · Supabase · Cloudflare Workers', href: 'https://facing.lookit.space', go: 'Visit Facing', img: '/projects/facing.jpg', fit: 'contain',
+    what: 'Facing is a shopping and virtual try-on app: pick an outfit, scan yourself, see it on you. I built the scaffold and the whole backend: a deny-by-default Postgres with row-level security tested in pgTAP, feed ranking with pgvector, Stripe billing and Google sign-in. The web build deploys to Cloudflare Workers from GitHub Actions. It runs on staging and Stripe\'s sandbox until December 12.',
+  },
+  {
+    name: 'Zero Daily', kind: 'Daily security games', stack: 'TypeScript · Cloudflare Workers · Durable Objects', href: 'https://zero.lookit.space', go: 'Play today\'s run', img: '/projects/zero-daily.jpg',
+    what: 'Zero Daily is a retro cyber desktop with daily games. Bugillion asks seven security prompts a day, and the rarer your answer, the deeper you score; sus.exe is phish-or-legit. It runs on a Cloudflare Worker with SQLite Durable Objects, with a Stripe unlock checked by webhook signature and Turnstile against bots.',
+  },
+  {
     name: 'WorldDrop', kind: 'Terraria server network', stack: 'Python · JavaScript', href: 'https://worlds.lookit.space', go: 'Visit WorldDrop',
     what: 'WorldDrop is a Terraria server portal that feels like the game. Players sign in with Steam, upload their worlds and join with a short address. Each world runs on its own port on machines I host, saves and stops when the last player leaves, and wakes up when someone joins.',
   },
@@ -14,7 +22,7 @@ export const PROJECTS = [
   },
   {
     name: 'The Bakery', kind: 'Agent harness', stack: 'Rust · Tauri · Electron · SQLite', href: 'https://github.com/thecandylane/thebakery', go: 'Read the code',
-    what: "The Bakery is a harness for AI agents. One Rust daemon runs Claude, Grok, Gemini and OpenAI agents in sandboxed rooms. A room never holds a real API key: the daemon swaps the key in at the room's boundary, and only for that provider's own hosts.",
+    what: "The Bakery is a harness for AI agents. One Rust daemon runs Claude, Grok, Gemini and OpenAI agents in sandboxed rooms. A room never holds a real API key: the daemon swaps the key in at the room's boundary, and only for that provider's own hosts. v2 is in progress: one Electron desktop for Claude Code, Codex and Grok agents on all my machines, with risky commands held until I approve them.", img: '/projects/bakery-v2.jpg',
   },
   {
     name: 'Candylane', kind: 'Windows rebuild tool (pre-alpha)', stack: 'Rust · PowerShell', href: 'https://github.com/thecandylane/candylane', go: 'Read the code',

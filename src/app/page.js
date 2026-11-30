@@ -42,7 +42,8 @@ const WORK = [
       'Field auto-draw with SAM in the iOS and web apps: days of drawing and mapping fields by hand, cut to minutes.',
       'Internal pentests of the web, iOS and Android platform with Burp Suite, ZAP, Invicti and Wapiti, plus infrastructure review. Fixes ship through GitHub and GCP CI/CD workflows, co-improved along the way.',
       'Cross-device fraud detection and device and account monitoring that enforce the Terms of Service. Cross-platform notifications over Firebase, APNs and Android.',
-      'The harness for Farmer Al, the in-app agent: LangChain, Langfuse tracing, evals, DSPy/GEPA and OpenRouter. Stripe billing and an in-house referral system. AnyFarms, a LiveKit tool for remote in-app support.',
+      'Assisted with building the harness for Farmer Al, the in-app agent: LangChain, Langfuse tracing, evals, DSPy/GEPA and OpenRouter.',
+      'Stripe billing and an in-house referral system. AnyFarms, a LiveKit tool for remote in-app support.',
       "Flutter app: faster local caching, cleaner GIS state and event handling, simpler code.",
       'Pitching and support at Farm Bureau conferences, LSU AgCenter showcases and other events.',
     ],
@@ -181,6 +182,7 @@ export default async function Home() {
           Context7 tells your agent how to call a library. ref-radar tells it who already built the thing,
           where to start reading, and whether it can reuse the code. Built and run solo, with new refs every day.
         </p>
+        <a href={`${RADAR}/universe`} tabIndex={-1} aria-hidden="true"><img className="shot" src="/projects/ref-radar.jpg" alt="" loading="lazy" decoding="async" /></a>
         {facts && (
           <dl className="stats">
             <div><dt>Refs</dt><dd>{n(facts.refs)}</dd></div>
@@ -236,6 +238,7 @@ export default async function Home() {
           {PROJECTS.map((p) => (
             <article key={p.name} className="card">
               <p className="muted small">{p.kind}</p>
+              {p.img && <a href={p.href || undefined} tabIndex={-1} aria-hidden="true"><img className={`shot ${p.fit || ""}`} src={p.img} alt="" loading="lazy" decoding="async" /></a>}
               <h3>{p.name}</h3>
               <p>{p.what}</p>
               <p className="muted small">{p.stack}</p>
