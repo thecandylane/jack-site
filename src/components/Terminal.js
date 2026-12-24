@@ -158,7 +158,7 @@ export default function Terminal({ posts }) {
         if (SECTIONS.includes(name)) { if (location.pathname !== '/') location.href = `/#${name}`; else document.getElementById(name)?.scrollIntoView({ behavior: 'smooth' }); }
         else if (name === 'blog' || name === 'you' || name === 'farmmind') location.href = `/${name}`;
         else if (project?.href) location.href = project.href;
-        else if (project) print({ t: `${project.name} is not public. ${project.what}` });
+        else if (project) print({ t: `${project.name} is not public. ${project.what} ${project.more}` });
         else print({ t: `open what? ${SECTIONS.join(', ')}, blog, you, farmmind, or a project`, c: 'err' });
         break;
       }

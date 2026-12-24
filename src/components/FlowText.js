@@ -60,7 +60,7 @@ export default function FlowText({ text }) {
 
   return (
     <p ref={box} className="flow" style={{ height }}>
-      {lines.map((l, i) => <span key={i} style={{ left: l.x, top: l.y }}>{l.text}</span>)}
+      {lines.map((l, i) => <span key={i} style={{ left: l.x, top: l.y }}>{l.text.trimEnd()}</span>)}
       <span className="orb" aria-hidden="true" onPointerDown={drag} style={{ left: c.x - r, top: c.y - r, width: 2 * r, height: 2 * r }} />
     </p>
   );

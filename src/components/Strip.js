@@ -1,21 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 
 // The strip at the top, built like ref-radar's (ref.lookit.space): pages, a Search> prompt that searches
 // ref-radar, the phosphor switch and a clock. The two sites link to each other; they stay separate hosts.
 const LINKS = [
-  ['~', '/'],
-  ['work', '/#work', 'wide'],
-  ['projects', '/#projects', 'wide'],
+  ['work', '/#work'],
+  ['projects', '/#projects'],
   ['blog', '/blog'],
-  ['forge', '/forge', 'wide'],
-  ['headers', '/headers', 'wide'],
+  ['farmmind', '/farmmind'],
   ['contact', '/#contact'],
-  ['you', '/you', 'wide'],
-  ['lab', '/lab', 'wide'],
-  ['farmmind', '/farmmind', 'wide'],
+];
+// One click away on a wide screen, listed with the others in the phone menu.
+const MORE = [
+  ['forge', '/forge'],
+  ['lab', '/lab'],
+  ['headers', '/headers'],
+  ['you', '/you'],
 ];
 
 export default function Strip() {
@@ -23,6 +25,7 @@ export default function Strip() {
   const [p12, setP12] = useState(false);
   const [now, setNow] = useState('');
   const [menu, setMenu] = useState(false); // the phone dropdown; desktop never shows the button
+  const more = useRef(null);
 
   useEffect(() => {
     setP12(document.documentElement.classList.contains('p12'));
@@ -39,19 +42,26 @@ export default function Strip() {
     setP12(next);
   };
 
+  const link = ([label, href]) => (
+    <a key={href} href={href} aria-current={href === path || (href === '/blog' && path.startsWith('/blog/')) ? 'page' : undefined}>{label}</a>
+  );
+
   return (
     <header id="bar" className={menu ? "menu-open" : undefined}>
       <a className="brand" href="/">schliewe.systems</a>
       <button type="button" className="menu" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-controls="site-nav" aria-label="Menu">{menu ? '×' : '≡'}</button>
-      <nav id="site-nav" aria-label="Site" className={menu ? 'open' : undefined} onClick={(e) => e.target.closest('a') && setMenu(false)}>
-        {LINKS.map(([label, href, cls]) => (
-          <a key={href} href={href} className={cls} aria-current={href === path || (href === '/blog' && path.startsWith('/blog/')) ? 'page' : undefined}>{label}</a>
-        ))}
-        <a href="https://ref.lookit.space/">ref-radar↗</a>
+      <nav id="site-nav" aria-label="Site" className={menu ? 'open' : undefined} onClick={(e) => { if (e.target.closest('a')) { setMenu(false); more.current.open = false; } }}>
+        {LINKS.map(link)}
+        <details ref={more} open={menu} onBlur={(e) => { if (!menu && !e.currentTarget.contains(e.relatedTarget)) more.current.open = false; }}
+          onKeyDown={(e) => { if (e.key === 'Escape' && !menu) { more.current.open = false; more.current.firstChild.focus(); } }}>
+          <summary aria-current={MORE.some(([, href]) => href === path) ? 'page' : undefined}>more</summary>
+          <div>{MORE.map(link)}</div>
+        </details>
+        <a className="radar-link" href="https://ref.lookit.space/">ref-radar ↗</a>
       </nav>
       <form action="https://ref.lookit.space/search" role="search">
         <label htmlFor="q">Search&gt;</label>
-        <input id="q" name="q" placeholder="who already built it? (ref-radar)" autoComplete="off" />
+        <input id="q" name="q" placeholder="who already built it?" title="Searches ref-radar" autoComplete="off" />
       </form>
       <button type="button" onClick={() => { location.hash = 'terminal'; }} title="Open the terminal (or press ~)" aria-label="Open the terminal" id="term-toggle">~</button>
       <button type="button" onClick={toggle} aria-pressed={p12} title="Switch phosphor: P7 green / P12 amber">

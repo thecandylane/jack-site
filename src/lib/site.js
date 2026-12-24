@@ -1,44 +1,54 @@
-// Data shared by the home page and the terminal.
+// Data shared by the home page and the terminal. `what` always shows; `more` is one tap away, and so is a whole project marked `later`.
 export const PROJECTS = [
   {
     name: 'agent-obf', kind: 'Privacy tool for AI (not released)', stack: 'JavaScript · PyTorch · ONNX',
-    what: 'agent-obf swaps names, account numbers and client names for placeholders before a document reaches an AI model, then restores them in the answer. Rules plus local models (GLiNER, privacy-filter, Ollama); it runs as a CLI, MCP server, agent hook, browser extension and Word add-in. I fine-tuned GLiNER in PyTorch, exported it to ONNX, measured it on a frozen holdout from four public PII benchmarks and pentested it with Strix. Not released yet: long documents still leak.',
+    what: 'agent-obf swaps names, account numbers and client names for placeholders before a document reaches an AI model, then restores them in the answer.',
+    more: 'Rules plus local models (GLiNER, privacy-filter, Ollama); it runs as a CLI, MCP server, agent hook, browser extension and Word add-in. I fine-tuned GLiNER in PyTorch, exported it to ONNX, measured it on a frozen holdout from four public PII benchmarks and pentested it with Strix. Not released yet: long documents still leak.',
   },
   {
     name: 'Facing', kind: 'Shopping and try-on app (LSU team project)', stack: 'React Native · Supabase · Cloudflare Workers', href: 'https://facing.lookit.space', go: 'Visit Facing', img: '/projects/facing.jpg', fit: 'contain',
-    what: 'Facing is a shopping and virtual try-on app: pick an outfit, scan yourself, see it on you. I built the scaffold and the whole backend: a deny-by-default Postgres with row-level security tested in pgTAP, feed ranking with pgvector, Stripe billing and Google sign-in. The web build deploys to Cloudflare Workers from GitHub Actions. It runs on staging and Stripe\'s sandbox until December 12.',
+    what: 'Facing is a shopping and virtual try-on app: pick an outfit, scan yourself, see it on you.',
+    more: 'I built the scaffold and the whole backend: a deny-by-default Postgres with row-level security tested in pgTAP, feed ranking with pgvector, Stripe billing and Google sign-in. The web build deploys to Cloudflare Workers from GitHub Actions. The web app is live at facing.lookit.space.',
   },
   {
     name: 'Zero Daily', kind: 'Daily security games', stack: 'TypeScript · Cloudflare Workers · Durable Objects', href: 'https://zero.lookit.space', go: 'Play today\'s run', img: '/projects/zero-daily.jpg',
-    what: 'Zero Daily is a retro cyber desktop with daily games. Bugillion asks seven security prompts a day, and the rarer your answer, the deeper you score; sus.exe is phish-or-legit. It runs on a Cloudflare Worker with SQLite Durable Objects, with a Stripe unlock checked by webhook signature and Turnstile against bots.',
+    what: 'Zero Daily is a retro cyber desktop with daily games. Bugillion asks seven security prompts a day, and the rarer your answer, the deeper you score; sus.exe is phish-or-legit.',
+    more: 'It runs on a Cloudflare Worker with SQLite Durable Objects, with a Stripe unlock checked by webhook signature and Turnstile against bots.',
   },
   {
     name: 'WorldDrop', kind: 'Terraria server network', stack: 'Python · JavaScript', href: 'https://worlds.lookit.space', go: 'Visit WorldDrop', img: '/projects/worlddrop.jpg',
-    what: 'WorldDrop is a Terraria server portal that feels like the game. Players sign in with Steam, upload their worlds and join with a short address. Each world runs on its own port on machines I host, saves and stops when the last player leaves, and wakes up when someone joins.',
+    what: 'WorldDrop is a Terraria server portal that feels like the game. Players sign in with Steam, upload their worlds and join with a short address.',
+    more: 'Each world runs on its own port on machines I host, saves and stops when the last player leaves, and wakes up when someone joins.',
   },
   {
-    name: 'flipnotes', kind: 'Notes app', stack: 'Node standard library · Quill',
-    what: "flipnotes is a self-hosted notes app with a Docs-style editor. A hidden hotkey flips any note into an AI chat about that note. Every account's notes stay isolated, and the server uses only Node's standard library.",
+    name: 'flipnotes', later: true, kind: 'Notes app', stack: 'Node standard library · Quill',
+    what: "flipnotes is a self-hosted notes app with a Docs-style editor. A hidden hotkey flips any note into an AI chat about that note.",
+    more: "Every account's notes stay isolated, and the server uses only Node's standard library.",
   },
   {
-    name: 'brick', kind: 'CTF cockpit', stack: 'Bun · SQLite',
-    what: "brick is the cockpit my team used for TryHackMe's Cyber Trials 2026. It is one process and one SQLite file, with eight seats and a live board for a jeopardy CTF. It runs on the local network only.",
+    name: 'brick', later: true, kind: 'CTF cockpit', stack: 'Bun · SQLite',
+    what: "brick is the cockpit my team used for TryHackMe's Cyber Trials 2026. It is one process and one SQLite file, with eight seats and a live board for a jeopardy CTF.",
+    more: "It runs on the local network only.",
   },
   {
     name: 'The Bakery', kind: 'Agent harness', stack: 'Rust · Tauri · Electron · SQLite', href: 'https://github.com/thecandylane/thebakery', go: 'Read the code',
-    what: "The Bakery is a harness for AI agents. One Rust daemon runs Claude, Grok, Gemini and OpenAI agents in sandboxed rooms. A room never holds a real API key: the daemon swaps the key in at the room's boundary, and only for that provider's own hosts. v2 is in progress: one Electron desktop for Claude Code, Codex and Grok agents on all my machines, with risky commands held until I approve them.", img: '/projects/bakery-v2.jpg',
+    what: "The Bakery is a harness for AI agents. One Rust daemon runs Claude, Grok, Gemini and OpenAI agents in sandboxed rooms.",
+    more: "A room never holds a real API key: the daemon swaps the key in at the room's boundary, and only for that provider's own hosts. v2 is in progress: one Electron desktop for Claude Code, Codex and Grok agents on all my machines, with risky commands held until I approve them.", img: '/projects/bakery-v2.jpg',
   },
   {
-    name: 'Candylane', kind: 'Windows rebuild tool (pre-alpha)', stack: 'Rust · PowerShell', href: 'https://github.com/thecandylane/candylane', go: 'Read the code',
-    what: 'Candylane rebuilds a whole Windows machine from one profile: packages, dotfiles, WSL, debloat and hardening. Secrets stay in an encrypted store and are never written into a profile, and every change records how to undo itself. The engine and the full apply-and-revert loop work today; the Windows half is in progress.',
+    name: 'Candylane', later: true, kind: 'Windows rebuild tool (pre-alpha)', stack: 'Rust · PowerShell', href: 'https://github.com/thecandylane/candylane', go: 'Read the code',
+    what: 'Candylane rebuilds a whole Windows machine from one profile: packages, dotfiles, WSL, debloat and hardening.',
+    more: 'Secrets stay in an encrypted store and are never written into a profile, and every change records how to undo itself. The engine and the full apply-and-revert loop work today; the Windows half is in progress.',
   },
   {
     name: 'L. Ellis Designs', kind: 'Client store', stack: 'Next.js · Stripe · Payload CMS', href: 'https://lellisdesigns.com', go: 'Visit the store', img: '/projects/lellis.jpg',
-    what: "L. Ellis Designs is an online store I built and host for a Baton Rouge business that makes custom 3-inch buttons. Customers order and pay through Stripe, and the site's content runs on Payload CMS.",
+    what: "L. Ellis Designs is an online store I built and host for a Baton Rouge business that makes custom 3-inch buttons.",
+    more: "Customers order and pay through Stripe, and the site's content runs on Payload CMS.",
   },
   {
-    name: 'Lookit', kind: 'Search engine (in progress)', stack: 'TypeScript · Postgres · Hono',
-    what: "Lookit is going to be a search engine for people and their agents, built on what communities actually recommend instead of ads, algorithms and influencers. Every verified member gets one pick per category, and every pick counts the same. Its first data comes from Biz-Radar, a database of every business in East Baton Rouge Parish built from the parish's open data, which will feed ref-radar too. It hasn't shipped yet.",
+    name: 'Lookit', later: true, kind: 'Search engine (in progress)', stack: 'TypeScript · Postgres · Hono',
+    what: "Lookit is going to be a search engine for people and their agents, built on what communities actually recommend instead of ads, algorithms and influencers. Every verified member gets one pick per category, and every pick counts the same.",
+    more: "Its first data comes from Biz-Radar, a database of every business in East Baton Rouge Parish built from the parish's open data, which will feed ref-radar too. It hasn't shipped yet.",
   },
 ];
 

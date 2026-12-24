@@ -1,5 +1,5 @@
 // Live numbers and one real answer from ref-radar (ref.lookit.space), read when the site is built.
-// ponytail: refreshed on each deploy, not live; switch to ISR only if the home page stops reading src/ at build.
+// ponytail: refreshed on each deploy. Only the refs count is live after that (RadarStats.js).
 const SITE = 'https://ref.lookit.space';
 export const SAMPLE = 'postgres test databases lang:go';
 
