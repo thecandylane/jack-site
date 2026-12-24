@@ -15,14 +15,6 @@ export function parts() {
 }
 const WINDOWS = { glow: -1 };
 
-// a free plot: a fence and a sign that waits for a page
-function fenced(b) {
-  b(0, 0, 0, 6.2, 0.06, 6.2, '#3aa364');
-  for (let i = 0; i <= 6; i++) for (const s of [-3, 3]) { b(-3 + i, 0, s, 0.16, 0.8, 0.16, '#f6ecd9'); b(s, 0, -3 + i, 0.16, 0.8, 0.16, '#f6ecd9'); }
-  for (const s of [-3, 3]) { b(0, 0.5, s, 6, 0.12, 0.1, '#f6ecd9'); b(s, 0.5, 0, 0.1, 0.12, 6, '#f6ecd9'); }
-  b(0.4, 0, 0, 0.2, 2.2, 0.2, '#8d6a42'); b(0.4, 1.5, 0.12, 2.2, 1, 0.12, '#ffe45c');
-}
-
 // Each plot is seven cells wide; x and z run from -3.5 to 3.5 and the visitor looks from +z.
 const DRAW = {
   forge(b, light) { // a brick hall with two chimneys and a fire inside
@@ -88,9 +80,17 @@ const DRAW = {
     for (const i of [0, 1, 3, 4, 5, 7, 8]) b(-2.08 + i * 0.52, 1.44, 1.2, 0.28, 0.14, 0.75, '#0a1247');
     for (const [i, color] of ['#ffe45c', '#5af2d6', '#ffb62e', '#46cdff'].entries()) b(-1.8 + i * 1.2, 1.8, 0.55, 0.3, 0.25, 0.3, color, { glow: 0.8 });
   },
-  'air-guitar': (b) => {
-    fenced(b); // and a guitar leaning on the sign
-    b(-1.6, 0, 0.9, 1.3, 1.1, 0.35, '#ff8644'); b(-1.6, 1.1, 0.9, 0.95, 0.8, 0.35, '#ff8644'); b(-1.6, 1.9, 0.9, 0.24, 1.9, 0.2, '#43210f'); b(-1.6, 3.8, 0.9, 0.42, 0.55, 0.2, '#f6ecd9');
+  'air-guitar'(b, light) { // an amplifier as large as a house, and a guitar that nobody holds
+    b(0, 0, 0, 6.2, 0.3, 5.4, '#2b3052');
+    b(0, 0.3, -1.3, 5.4, 3.6, 2.2, '#43210f'); b(0, 0.6, -0.18, 4.8, 2.2, 0.08, '#c9a46a'); b(0, 3, -0.18, 4.8, 0.7, 0.08, '#ffe45c', { glow: 0.6 });
+    for (let i = 0; i < 6; i++) b(-1.9 + i * 0.76, 3.15, -0.1, 0.36, 0.36, 0.12, '#0a1247');
+    for (const x of [-1.5, 1.5]) b(x, 3.9, -1.3, 0.3, 0.35, 0.8, '#f6ecd9'); b(0, 4.2, -1.3, 3.3, 0.2, 0.8, '#f6ecd9');
+    const g = (x, y, z, w, h, d, color, more) => b(x, y + 0.9, z + 1.2, w, h, d, color, { act: ACT.hover, k: 0.3, ...more });
+    g(0, 0, 0, 2.5, 1.3, 0.5, '#ff3ca8', { glow: 0.45 }); g(0, 1.3, 0, 1.6, 0.35, 0.5, '#ff3ca8', { glow: 0.45 }); g(0, 1.65, 0, 2, 0.8, 0.5, '#ff3ca8', { glow: 0.45 });
+    g(0, 0.4, 0.28, 0.9, 0.2, 0.08, '#ffffff'); g(0, 1.5, 0.28, 0.8, 0.3, 0.08, '#0a1247');
+    g(0, 2.45, 0, 0.42, 2.6, 0.28, '#8d6a42'); g(0, 5.05, 0, 0.75, 0.8, 0.28, '#f6ecd9');
+    for (const x of [-0.12, 0, 0.12]) g(x, 0.5, 0.36, 0.04, 4.9, 0.04, '#5af2d6', { glow: 1 });
+    light(0, 0.32, 1.2, 2.8, 0.02, 1.6, '#ff3ca8', { glow: 0.5 });
   },
 };
 

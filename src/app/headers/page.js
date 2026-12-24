@@ -66,7 +66,7 @@ export default function Headers() {
       <h2>The other headers</h2>
       <p>
         Six more headers go out on every response, each with a fixed value. They cover framing, MIME types, referrers,
-        device permissions and cross-origin isolation. One page has an exception, listed below the table.
+        device permissions and cross-origin isolation. Two pages have an exception, listed below the table.
       </p>
       <table style={{ tableLayout: 'fixed', width: '100%' }}>
         <colgroup>
@@ -89,7 +89,7 @@ export default function Headers() {
       </table>
       {PATH_HEADERS.map((h) => (
         <p key={h.source}>
-          <strong>The exception is <a href={h.source}>{h.source}</a></strong>, which sends <code>{`${h.key}: ${h.value}`}</code>. {h.note}
+          <strong><a href={h.source}>{h.source}</a> is an exception</strong>. It sends <code>{`${h.key}: ${h.value}`}</code>. {h.note}
         </p>
       ))}
       <p>{HSTS_NOTE}</p>

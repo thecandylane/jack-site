@@ -56,8 +56,11 @@ test('the CSP enforces Trusted Types and locks down the dangerous sinks', () => 
   assert.ok(CSP.includes(`frame-ancestors 'none'`));
 });
 
-test('only /music may ask for the microphone, and nothing else is loosened there', () => {
-  assert.deepEqual(PATH_HEADERS.map(({ source, key, value }) => [source, key, value]), [['/music', 'Permissions-Policy', 'camera=(), microphone=(self), geolocation=()']]);
+test('only /music may ask for the microphone and only /air for the camera, and nothing else is loosened there', () => {
+  assert.deepEqual(PATH_HEADERS.map(({ source, key, value }) => [source, key, value]), [
+    ['/music', 'Permissions-Policy', 'camera=(), microphone=(self), geolocation=()'],
+    ['/air', 'Permissions-Policy', 'camera=(self), microphone=(), geolocation=()'],
+  ]);
   assert.equal(SECURITY_HEADERS.find((h) => h.key === 'Permissions-Policy').value, 'camera=(), microphone=(), geolocation=()');
 });
 

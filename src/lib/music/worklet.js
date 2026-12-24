@@ -133,20 +133,26 @@ const RIFFS = {
 add('guitar', class extends Unit {
   static parameterDescriptors = [knob('bpm', 100, 20, 400), knob('tone', 0.55, 0, 1), knob('level', 0.8)];
   // Karplus and Strong's plucked string (1983): a burst of noise goes round a delay line that loses its highs.
-  strings = Array.from({ length: 6 }, () => ({ line: new Float32Array(4096), at: 0, len: 100, low: 0, keep: 0, left: 0, wait: -1, note: 0, ring: 0, hit: 1 }));
-  riff = 'picking'; beat = 0; next = 0; was = 0;
+  strings = Array.from({ length: 6 }, () => ({ line: new Float32Array(4096), at: 0, len: 100, want: 100, bend: 0, low: 0, keep: 0, left: 0, wait: -1, note: 0, ring: 0, hit: 1 }));
+  riff = 'picking'; beat = 0; next = 0; was = 0; last = null; glide = ease(0.01); // the string plucked last is the one that bends and slurs
   told(m) {
     if (m.riff) { this.riff = m.riff; this.beat = 0; this.next = 0; }
-    if (m.pluck !== undefined) this.pluck(m.pluck, 2.5, 0, m.hit);
+    if (m.pluck !== undefined) this.pluck(m.pluck, 2.5, (m.wait ?? 0) * sampleRate / 1000, m.hit);
+    if (m.over) this.glide = ease(m.over / 3000);
+    if (this.last && m.bend !== undefined) this.last.bend = m.bend;
+    if (this.last && m.slur !== undefined) { this.last.note = m.slur; this.last.keep = this.fade(this.last); }
+    if (m.mute) for (const s of this.strings) { s.keep *= 0.8; s.wait = -1; }
   }
   pluck(note, ring, wait, hit = 1) {
     const s = this.strings.find((x) => x.note === note) ?? this.strings.reduce((a, b) => (a.left < b.left ? a : b));
-    Object.assign(s, { note, ring, hit, wait: Math.round(wait), left: Math.round(wait + (ring + 0.15) * sampleRate) });
+    this.last = s;
+    Object.assign(s, { note, ring, hit, bend: 0, wait: Math.round(wait), left: Math.round(wait + (ring + 0.15) * sampleRate) });
   }
+  fade = (s) => 0.001 ** (1 / (440 * 2 ** ((s.note - 69) / 12) * Math.max(0.08, s.ring)));
+  size = (s, bright) => Math.min(4000, Math.max(2, sampleRate / (440 * 2 ** ((s.note + s.bend - 69) / 12)) - (1 - bright) / bright)); // the damping delays the wave a little too
   start(s, tone, bright) {
-    const hz = 440 * 2 ** ((s.note - 69) / 12);
-    s.len = Math.min(4000, Math.max(2, sampleRate / hz - (1 - bright) / bright)); // the damping delays the wave a little too
-    s.keep = 0.001 ** (1 / (hz * Math.max(0.08, s.ring)));
+    s.len = s.want = this.size(s, bright);
+    s.keep = this.fade(s);
     const n = Math.ceil(s.len) + 1, burst = new Float32Array(n), soft = 0.12 + 0.75 * tone, near = Math.max(1, Math.round(n * 0.17));
     let low = 0, top = 1e-6;
     for (let i = 0; i < n; i++) burst[i] = low += (Math.random() * 2 - 1 - low) * soft;
@@ -156,6 +162,7 @@ add('guitar', class extends Unit {
   }
   process([pitch, gate], [out], p) {
     const o = out[0], g = gate[0], r = RIFFS[this.riff], tone = p.tone[0], sixteenth = sampleRate * 15 / p.bpm[0], bright = 0.35 + 0.6 * tone;
+    for (const s of this.strings) if (s.left > 0 && s.wait < 0) s.want = this.size(s, bright);
     for (let i = 0; i < o.length; i++) {
       if (r) {
         while (this.next < r.hits.length && r.hits[this.next][0] <= this.beat) {
@@ -172,6 +179,7 @@ add('guitar', class extends Unit {
         if (s.wait >= 0 && s.wait-- === 0) this.start(s, tone, bright);
         if (s.left <= 0) continue;
         s.left--;
+        s.len += (s.want - s.len) * this.glide;
         const back = s.at - s.len, whole = Math.floor(back), part = back - whole;
         const v = s.line[(whole + 4096) & 4095] * (1 - part) + s.line[(whole + 4097) & 4095] * part;
         s.low += (v - s.low) * bright;

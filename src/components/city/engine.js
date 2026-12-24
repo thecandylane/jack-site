@@ -10,7 +10,7 @@ const mix = (a, b, t) => a + (b - a) * t, clamp = (v, lo, hi) => Math.max(lo, Ma
 const ramp = (lo, hi, v) => smooth(clamp((v - lo) / (hi - lo), 0, 1));
 const RISE = 2200; // ms the city takes to rise on a first visit
 const MOVE = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', KeyE: 'u', KeyQ: 'd' };
-const HIGH = { forge: 9.5, headers: 8.6, lab: 8.4, coolfolio: 7.6, blog: 8.4, you: 7.6, farmmind: 6.4, music: 6.2 }; // where a landmark's sign hangs, just over its roof
+const HIGH = { forge: 9.5, headers: 8.6, lab: 8.4, coolfolio: 7.6, blog: 8.4, you: 7.6, farmmind: 6.4, music: 6.2, 'air-guitar': 7.6 }; // where a landmark's sign hangs, just over its roof
 const typing = (el) => /^(input|textarea|select)$/i.test(el?.tagName ?? '');
 
 /** 0 by day and 1 by night, on the visitor's own clock. */

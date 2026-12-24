@@ -10,6 +10,7 @@ export default async function sitemap() {
     { url: `${SITE}/forge`, changeFrequency: 'monthly', priority: 0.9 },
     { url: `${SITE}/lab`, changeFrequency: 'monthly', priority: 0.8 },
     { url: `${SITE}/music`, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${SITE}/air`, changeFrequency: 'monthly', priority: 0.8 },
     { url: `${SITE}/you`, changeFrequency: 'monthly', priority: 0.8 },
     { url: `${SITE}/headers`, changeFrequency: 'monthly', priority: 0.6 },
     { url: `${SITE}/coolfolio`, changeFrequency: 'yearly', priority: 0.5 },

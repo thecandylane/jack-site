@@ -101,6 +101,7 @@ export function llmsText(posts) {
     `- Blog: ${SITE}/blog`,
     `- Lab: ${SITE}/lab`,
     `- Music (synth and pedal board in the browser): ${SITE}/music`,
+    `- Air guitar (played with your hands in front of the camera): ${SITE}/air`,
     `- Forge: ${SITE}/forge`,
     `- What this site sees: ${SITE}/you`,
     `- FarmMind showcase: ${SITE}/farmmind`,

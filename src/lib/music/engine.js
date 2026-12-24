@@ -224,12 +224,16 @@ export async function createEngine(ctx, worklet = new URL('./worklet.js', import
     p.cancelScheduledValues(t);
     if (n.glide > 0.002 && n.held.length > 1) p.setTargetAtTime(v, t, n.glide / 3); else p.setValueAtTime(v, t);
   };
+  const guitars = (message) => { // to every guitar whose riff is off and that no cable plays
+    for (const [m, n] of of('guitar')) if (m.choices.riff === 'off' && !patch.cables.some((c) => c[2] === m.id && c[3] === 'gate')) n.unit.port.postMessage(message);
+  };
+  const string = (note) => Math.max(24, Math.min(100, note));
   const gate = (n, v, wait = 0) => n.gate.setValueAtTime(v, ctx.currentTime + wait);
 
   return {
     ctx, on, sync,
-    /** Plays a MIDI note on every keyboard module, and on every guitar whose riff is off. `hit` is 0..1. */
-    noteOn(note, hit = 0.8) {
+    /** Plays a MIDI note on every keyboard module, and on every guitar whose riff is off. `hit` is 0..1; `wait`, in ms, is for the guitars alone. */
+    noteOn(note, hit = 0.8, wait = 0) {
       const height = 0.55 + 0.45 * hit;
       for (const [, n] of of('keys')) {
         n.pitch ??= n.outs.pitch.offset; n.gate ??= n.outs.gate.offset;
@@ -238,8 +242,13 @@ export async function createEngine(ctx, worklet = new URL('./worklet.js', import
         n.gate.cancelScheduledValues(0);
         if (n.held.length > 1) { gate(n, 0); gate(n, height, 0.004); } else gate(n, height); // over a held note: down and up, so the envelope starts over
       }
-      for (const [m, n] of of('guitar')) if (m.choices.riff === 'off' && !patch.cables.some((c) => c[2] === m.id && c[3] === 'gate')) n.unit.port.postMessage({ pluck: Math.max(24, Math.min(100, note)), hit: height });
+      guitars({ pluck: string(note), hit: height, wait });
     },
+    /** The guitar string plucked last goes to a new note, or is pushed up by semitones, while it rings. `over` is in ms. */
+    slur: (note, over = 20) => guitars({ slur: string(note), over }),
+    bend: (semitones, over = 40) => guitars({ bend: semitones, over }),
+    /** A hand laid on the guitar's strings. */
+    mute: () => guitars({ mute: true }),
     noteOff(note) {
       for (const [, n] of of('keys')) {
         const top = n.held.at(-1);

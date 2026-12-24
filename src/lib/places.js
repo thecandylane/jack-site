@@ -10,7 +10,7 @@ export const PLACES = [
   { key: 'farmmind', name: 'FarmMind', href: '/farmmind' },
   { key: 'you', name: 'You', href: '/you' },
   { key: 'music', name: 'Music', href: '/music' },
-  { key: 'air-guitar', name: 'Air guitar' },
+  { key: 'air-guitar', name: 'Air guitar', href: '/air' },
 ];
 
 // What the terminal and the city say to each other. City.js fills it in while the city stands; it is empty elsewhere.
