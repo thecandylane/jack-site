@@ -142,6 +142,7 @@ export default function Air() {
       if (r.gone) return;
       say('The camera is on. Getting the hand tracker, about 22 MB the first time.');
       const engine = await sound;
+      if (r.gone) return; // stopped while the sound woke up: start no worker that nobody would end
       r.worker = new Worker(new URL('./tracker.worker.js', import.meta.url));
       await new Promise((ok, no) => {
         r.worker.onmessage = ({ data }) => (data.ready ? ok() : no(new Error(data.error)));
