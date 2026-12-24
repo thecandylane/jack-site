@@ -1,17 +1,21 @@
 import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { program } from '../lib/playground.js';
 import * as ex from './exercises.js';
 
-// Runs an exercise the way <Playground/> does: the code, then its tests, in one scope.
+// Runs an exercise as <Playground/> does: the same program, in a made-up worker.
 function run(code, tests) {
-  const results = [], logs = [];
-  const show = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
-  const eq = (a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`got ${show(a)}, expected ${show(b)}`); };
-  const test = (name, fn) => { try { fn(); results.push({ name, ok: true }); } catch (e) { results.push({ name, ok: false, why: e.message }); } };
-  vm.runInNewContext(`${code}\n;\n${tests}`, { test, eq, console: { log: (...a) => logs.push(a.join(' ')) }, TextEncoder, crypto });
-  return { results, logs };
+  let answer; const self = { TextEncoder, crypto, console: {}, postMessage: (m) => { answer = JSON.parse(JSON.stringify(m)); } }; self.self = self;
+  vm.createContext(self);
+  try { vm.runInContext(program(code, tests), self); self.onmessage(); } catch (e) { if (!self.onerror) throw e; self.onerror(String(e)); }
+  return { results: answer.results, logs: answer.out.filter((o) => o.kind === 'log').map((o) => o.text), errors: answer.out.filter((o) => o.kind === 'err').map((o) => o.text) };
 }
+
+nodeTest('a program may use the names the harness uses, and an error keeps what came before it', () => {
+  const r = run("const out = 1, send = 2, results = 3; console.log('before'); test('a', () => eq(out, 1)); null.x;", '');
+  assert.deepEqual(r.logs, ['before']); assert.equal(r.results[0].ok, true); assert.match(r.errors[0], /TypeError/);
+});
 
 // Reference fixes. They live here, not in the posts, so the exercises aren't spoiled.
 const fixes = {

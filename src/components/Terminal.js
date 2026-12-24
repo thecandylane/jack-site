@@ -2,15 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PROJECTS } from '@/lib/site';
+import { PLACES, city } from '@/lib/places';
 
 // The site's terminal. Open it with ~ (or a #terminal link), close it with Esc. Every command answers with real data:
 // ref-radar search and its cyber feed, the blog, the projects. `familiar` starts the agent CTF (/api/agent),
-// `split` opens panes like a Herdr workspace, and `coolfolio` brings back the 2024 portfolio's dodging cards.
+// `split` opens panes like a Herdr workspace. On the home page it also steers the city: `go` flies, `ref` lights what it
+// found, `sky` sets the hour.
 const RADAR = 'https://ref.lookit.space';
 const SECTIONS = ['ref-radar', 'work', 'projects', 'about', 'security', 'writing', 'contact'];
 const HELP = [
   ['help', 'this list'],
   ['ref <what you need>', 'search ref-radar for who already built it'],
+  ['go <place>', 'fly somewhere in the city; go alone lists the places'],
+  ['sky day|night|clock', 'the hour in the city'],
   ['feed', "the newest items in ref-radar's cyber feed"],
   ['ls [posts|projects]', 'list what is on the site'],
   ['cat <post>', 'open a blog post'],
@@ -20,7 +24,7 @@ const HELP = [
   ['whoami', 'what your browser tells every site it visits'],
   ['familiar', 'talk to the familiar, the agent CTF on this site'],
   ['split', 'panes: terminal, live radar and feed side by side'],
-  ['coolfolio', 'the 2024 portfolio mode (try to click a card)'],
+  ['coolfolio', 'the 2024 portfolio (try to click a card)'],
   ['theme p7|p12', 'green or amber phosphor'],
   ['clear, exit', 'clear the screen, close the terminal'],
 ];
@@ -170,6 +174,7 @@ export default function Terminal({ posts }) {
         if (r.error) { print({ t: r.error, c: 'err' }); break; }
         if (r.weak) print({ t: 'No good match in the catalog. The closest it holds:', c: 'muted' });
         print(...r.refs.flatMap((x) => [{ t: `${x.id}  ${x.reuse ?? ''}  ${[x.lang, x.license].filter(Boolean).join(' · ')}`, href: x.href }, { t: `  ${x.why}`, c: 'muted' }]));
+        if (city.light) { const lit = await city.light(r.refs.map((x) => x.id)); print({ t: lit ? `${lit} of these ${r.refs.length} stand in the city. They are lit in yellow.` : 'None of these stands in the city yet.', c: 'agent' }); }
         break;
       }
       case 'feed': {
@@ -191,13 +196,20 @@ export default function Terminal({ posts }) {
       case 'farmmind': location.href = '/farmmind'; break;
       case 'familiar': setMode('familiar'); turns.current = []; print(...FAMILIAR_HELP.map((t) => ({ t, c: 'agent' }))); break;
       case 'split': case 'herdr': setSplit((s) => !s); if (!feed) loadFeed(); print({ t: split ? 'Panes closed.' : 'Panes open: terminal, radar, feed. Type split again to close.' }); break;
-      case 'coolfolio': {
-        const on = document.documentElement.classList.toggle('coolfolio');
-        window.dispatchEvent(new Event('coolfolio'));
-        print({ t: on ? 'coolfolio mode, as it was in 2024. Now try to click a card. Type coolfolio again to stop.' : 'Back to 2026.' });
-        if (on) setOpen(false);
+      case 'coolfolio': location.href = '/coolfolio'; break;
+      case 'go': {
+        const to = arg.toLowerCase();
+        if (!to) print({ t: [...PLACES.map((p) => p.key), 'harbour'].join('  ') }, { t: 'or an island, such as go security, or a ride: go train, go boat, go car', c: 'muted' });
+        else if (location.pathname !== '/') location.href = `/#go/${to.replace(/\W+/g, '-')}`;
+        else if (!city.go) print({ t: 'The city is not running in this browser.', c: 'err' });
+        else { const at = city.go(to); print(at ? { t: `Flying to ${at}. Esc closes the terminal, and once more goes back to the page.` } : { t: `No place called ${to}. go lists them.`, c: 'err' }); }
         break;
       }
+      case 'sky':
+        if (!['day', 'night', 'clock'].includes(arg)) print({ t: 'usage: sky day|night|clock', c: 'err' });
+        else if (!city.sky) print({ t: 'The city is on the home page.', c: 'err' });
+        else { city.sky(arg); print({ t: arg === 'clock' ? 'The city follows your clock.' : `It is ${arg} in the city.` }); }
+        break;
       case 'sudo': print({ t: 'jack is not in the sudoers file. This incident will be reported.', c: 'err' }); break;
       default: print({ t: `${cmd}: command not found. Type help.`, c: 'err' });
     }
@@ -225,7 +237,6 @@ export default function Terminal({ posts }) {
           ))}
         </aside>
       )}
-      <Coolfolio />
       {open && (
         <div ref={winRef} className={`term-win${split ? ' split' : ''}`} role="dialog" aria-label="Terminal"
           style={pos && !split ? { left: pos.x, top: pos.y, bottom: 'auto', transform: 'none' } : undefined}>
@@ -261,36 +272,4 @@ export default function Terminal({ posts }) {
       )}
     </>
   );
-}
-
-// coolfolio mode, from the 2024 portfolio (github.com/thecandylane/coolfolio): the cards slide away from the pointer.
-const DODGE = '.card, .tools > li, .stats > div, .jobs > li, .facts > li';
-function Coolfolio() {
-  useEffect(() => {
-    const at = new Map();
-    const move = (e) => {
-      if (!document.documentElement.classList.contains('coolfolio')) return;
-      for (const el of document.querySelectorAll(DODGE)) {
-        const r = el.getBoundingClientRect();
-        const dx = r.left + r.width / 2 - e.clientX, dy = r.top + r.height / 2 - e.clientY;
-        const d = Math.hypot(dx, dy) || 1;
-        const reach = Math.max(r.width, r.height) / 2 + 80;
-        if (d > reach) continue;
-        const [x, y] = at.get(el) ?? [0, 0];
-        const nx = Math.max(-innerWidth / 3, Math.min(innerWidth / 3, x + (dx / d) * 24));
-        const ny = Math.max(-300, Math.min(300, y + (dy / d) * 24));
-        at.set(el, [nx, ny]);
-        el.style.transform = `translate(${nx}px, ${ny}px) rotate(${nx / 40}deg)`;
-      }
-    };
-    const reset = () => {
-      if (document.documentElement.classList.contains('coolfolio')) return;
-      for (const el of at.keys()) el.style.transform = '';
-      at.clear();
-    };
-    addEventListener('pointermove', move, { passive: true });
-    addEventListener('coolfolio', reset);
-    return () => { removeEventListener('pointermove', move); removeEventListener('coolfolio', reset); };
-  }, []);
-  return null;
 }
