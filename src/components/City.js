@@ -29,7 +29,7 @@ export default function City({ refs, fields }) {
       <canvas ref={canvas} className="land" aria-hidden="true" />
       <nav ref={signs} className="signs" aria-label="Places in the city">
         {PLACES.map((p) => (p.href ? <a key={p.key} data-place={p.key} href={p.href}>{p.name}</a> : <b key={p.key} data-place={p.key}>{p.name}</b>))}
-        {fields.map((f) => <b key={f.key} data-field={f.key} style={{ '--f': f.color }} aria-hidden="true">{f.name}</b>)}
+        {fields.map((f) => <b key={f.key} data-field={f.key} aria-hidden="true">{f.name}</b>)}
       </nav>
       <div ref={hud} className="hud">
         <p><b ref={count}>{refs.toLocaleString('en-US')}</b> refs in ref-radar, one building each. Taller buildings have more GitHub stars.</p>

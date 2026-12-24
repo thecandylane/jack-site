@@ -101,7 +101,7 @@ export const plots = (plan) => PLACES.map((p, i) => ({ ...p, x: plan.town.x + (i
 export function standing(plan, { spot, tall }) {
   const solid = parts(), light = parts();
   for (let i = 0; i < 14; i++) plan.trees.push([plan.town.x + (plan.town.w - 1) * plan.pitch + 1 + (i * 5) % 7, plan.town.z + (plan.town.d - 1) * plan.pitch + 1 + (i * 3) % 7]); // the last block is a park
-  for (const p of plots(plan)) { const b = solid.on([p.x, 0.3, p.z]); DRAW[p.key]((x, y, z, w, h, d, color, more) => b(x, y, z, w, h, d, color, { glow: 0.28, ...more }), light.on([p.x, 0.3, p.z])); } // lit up, so one finds them at night
+  for (const p of plots(plan)) { const b = solid.on([p.x, 0.3, p.z]); DRAW[p.key]((x, y, z, w, h, d, color, more) => b(x, y, z, w, h, d, color, { glow: 0.62, ...more }), light.on([p.x, 0.3, p.z])); } // the only things here in colours of their own
   for (const [x, z] of plan.trees) { const s = 0.8 + ((x * 7 + z * 13) % 5) / 10; solid.on([x + 0.5, 0.3, z + 0.5])(0, 0, 0, 0.75 * s, 1.25 * s, 0.75 * s, (x + z) % 3 ? '#2fae66' : '#5cc95a', { tx: 0.15, tz: 0.15, yaw: x + z }); }
 
   for (const i of plan.cranes) {

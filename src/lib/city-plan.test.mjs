@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { LOTS, PITCH, pack, planCity } from './city-plan.mjs';
-import { along } from '../components/city/paths.js';
+import { along, rainfall } from '../components/city/paths.js';
 
 const now = Date.parse('2026-12-24T00:00:00Z');
 const topics = [['agents', 'ai'], ['robots', 'ai'], ['recon', 'cybersecurity'], ['soil', 'earth'], ['paint', 'creative']];
@@ -48,4 +48,12 @@ test('a way round a loop has no jumps and comes back to where it began', () => {
   }
   const end = along(loop, 0.42, round, 0.4), first = along(loop, 0.42, 0, 0.4);
   assert.ok(Math.hypot(end.x - first.x, end.z - first.z) < 0.01);
+});
+
+test('the newest names fall first, in rows the sky can hold, and never over the town', () => {
+  assert.ok(plan.sky[0].startsWith('r0 r1 r2'));
+  assert.ok(plan.sky.length <= 128 && plan.sky.every((row) => row.length <= 32 && /^[ -~]+$/.test(row)));
+  const { town, pitch } = plan, falls = rainfall(plan);
+  assert.ok(falls.length > 0);
+  for (let i = 0; i < falls.length; i += 4) assert.ok(falls[i] < town.x || falls[i] > town.x + town.w * pitch || falls[i + 1] < town.z || falls[i + 1] > town.z + town.d * pitch);
 });

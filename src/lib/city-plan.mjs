@@ -169,6 +169,14 @@ export function planCity(catalog, taxonomy, now = Date.parse(catalog.generated_a
     return [b.i, ...loop];
   });
 
+  /* ---- the names that fall from the sky: the refs added last, joined to rows of 32 letters ---- */
+  const sky = [];
+  for (const { r } of newest) {
+    const name = r.id.split(/[:/]/).pop().replace(/[^!-~]/g, ''), last = sky.length - 1;
+    if (!name || name.length > 30) continue;
+    if (last >= 0 && sky[last].length + name.length < 32) sky[last] += ` ${name}`; else if (sky.push(name) > 128) { sky.pop(); break; }
+  }
+
   return {
     w: w * PITCH, d: d * PITCH, pitch: PITCH, refs: buildings.length, day: new Date(now).toISOString().slice(0, 10), buildings,
     fields: KEYS.map((key) => { const s = islands.get(key), h = heart.get(key); return { key, name: FIELDS[key][0], color: FIELDS[key][1], n: s.refs, x: h ? h.x * PITCH : 0, z: h ? h.z * PITCH : 0, r: h ? Math.round(h.r) : 0 }; }),
@@ -178,7 +186,7 @@ export function planCity(catalog, taxonomy, now = Date.parse(catalog.generated_a
     trees: order.flatMap((s) => s.blocks.flatMap((b) => Array.from({ length: LOTS * LOTS }, (_, i) => [i % LOTS, Math.floor(i / LOTS)]).filter((p) => !b.lots.has(k(...p)) && rnd() < 0.34).map(([x, z]) => [b.x * PITCH + 1 + x, b.z * PITCH + 1 + z]))),
     topics: Object.fromEntries([...new Set(buildings.map((b) => b.topic))].map((t) => [t, label.get(t) ?? t])),
     cranes: cranes.map((b) => b.i), beacons: rising.slice(0, 40).map((b) => [b.i, week(b)]), newest: newest.slice(0, boats.length * 3).map((b) => b.i),
-    lines, boats, cars,
+    lines, boats, cars, sky,
   };
 }
 

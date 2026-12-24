@@ -1,26 +1,40 @@
-// The five programs that draw the city, in WebGL2. Everything is a box: instances say where it stands, how large it is,
+// The programs that draw the city, in WebGL2. Everything is a box: instances say where it stands, how large it is,
 // how much its top narrows, and how it moves. The movement is worked out in the shaders, so the page only sends the time.
+// The city is one phosphor, the page's accent colour (`ink`); only the town keeps colours of its own. The letters in the
+// sky, on the sea and in the windows are the names of the refs added last (plan.sky), in the site's 8x8 font.
+export const SKY_ROW = 32, SKY_ROWS = 128; // letters in a row of names, and rows
+const CELL = 32; // pixels of a letter in the atlas, 16 letters by 6
 const GLSL = `#version 300 es
 precision highp float;
-uniform mat4 vp; uniform vec3 eye, haze; uniform float night, time;
+uniform mat4 vp; uniform vec3 eye, haze, ink; uniform float night, time;
 `;
 // face: 0 top, 1 and 2 the long sides, 3 front, 4 back
 const LIGHT = `
 float shade(float face) { return face < 0.5 ? 1.0 : face < 1.5 ? 0.78 : face < 2.5 ? 0.7 : 0.54; }
 `;
 const PIXEL = `
+uniform sampler2D glyphs, names;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-vec3 dusk(vec3 c) { return mix(c, c * vec3(0.27, 0.29, 0.44), night); }
+// a thing in the phosphor's light: its own colour only shades it
+vec3 dusk(vec3 c) { float l = dot(c, vec3(0.35, 0.5, 0.15)); return mix(ink * l * l * 1.15, c * l, 0.22) * mix(0.95, 0.5, night); }
+float letter(vec2 id, vec2 at, float lod) { // the letter of a cell, drawn at a place in it, y up
+  float n = texelFetch(names, ivec2(int(mod(-id.y, ${SKY_ROW}.0)), int(mod(id.x, ${SKY_ROWS}.0))), 0).r * 255.0;
+  return textureLod(glyphs, (vec2(mod(n, 16.0), floor(n / 16.0)) + vec2(at.x, 1.0 - at.y)) / vec2(16.0, 6.0), clamp(lod, 0.0, 3.0)).r;
+}
+// Names down columns of cells. The letters stand still and a light falls through them: x is its trail, y its head.
+vec2 rain(vec2 p, float seed, float lod) {
+  vec2 id = floor(p); float a = hash(vec2(id.x, seed)), b = hash(vec2(id.x, seed + 7.0)), way = 30.0 + 34.0 * a;
+  float u = fract((id.y + time * (4.0 + 8.0 * b)) / way + a * 31.0 + b);
+  return step(0.3, hash(vec2(id.x, seed + 3.0))) * letter(vec2(id.x * 7.0 + seed, id.y), fract(p), lod) * vec2(pow(1.0 - u, 3.0), step(u * way, 1.0));
+}
 vec3 far(vec3 c, vec3 at) { return mix(c, haze, smoothstep(190.0, 900.0, distance(at, eye))); }
-// a wall with windows: u across it, y up. Some lamps go on and off now and then.
+// a wall whose windows are letters: u across it, y up. In a lit wall a light runs down them.
 vec3 windows(vec3 wall, vec2 at, float seed, float lit) {
-  vec2 g = vec2(at.x * 4.0, at.y * 2.3), id = floor(g), f = fract(g), wide = fwidth(g);
-  float glass = step(0.24, f.x) * step(f.x, 0.76) * step(0.3, f.y) * step(f.y, 0.78);
-  float r = hash(id + seed), on = lit * step(0.42, fract(r * 7.0 + floor(time * 0.12 + r * 9.0) * 0.37));
-  float near = clamp(1.35 - max(wide.x, wide.y) * 1.5, 0.0, 1.0);
-  vec3 pane = mix(wall * 0.55, mix(vec3(0.07, 0.09, 0.22), vec3(1.0, 0.84, 0.5), on), max(night, 0.0));
-  vec3 whole = mix(wall * 0.87, wall + vec3(1.0, 0.8, 0.45) * 0.26 * lit, night); // too far to see single windows
-  return mix(whole, mix(wall, pane, glass), near);
+  vec2 g = at * 3.6 + 0.5, id = floor(g), wide = fwidth(g); float size = max(wide.x, wide.y), r = hash(vec2(id.x, seed));
+  float near = clamp(1.35 - size * 1.5, 0.0, 1.0), run = pow(1.0 - fract((id.y + time * (1.5 + 3.0 * r)) / 17.0 + r * 9.0), 2.5);
+  float mark = letter(vec2(id.x + seed, id.y), fract(g), log2(size * ${CELL}.0));
+  vec3 pane = wall * 0.8 + mark * mix(ink * 0.16, mix(ink, vec3(1.0), run * run * 0.6) * (0.3 + 1.0 * run), lit);
+  return mix(wall + ink * lit * (0.05 + 0.2 * run), pane, near); // too far to read: only the light
 }
 out vec4 o;
 `;
@@ -120,33 +134,66 @@ void main() {
     c = mix(c, vec3(0.85, 0.88, 1.0), dash * clamp(1.0 - wide * 5.0, 0.0, 1.0));
     vec2 l = vec2(abs(fract(run.x / 4.5) - 0.5) * 4.5, near - 0.9); lamp = near < 1.6 ? exp(-dot(l, l) * 2.4) : 0.0; // one each half block, on both pavements
   }
-  o = vec4(far(dusk(c * k.y) + vec3(1.0, 0.72, 0.36) * lamp * night * 0.6, world), 1.0);
+  o = vec4(far(dusk(c * k.y) + mix(ink, vec3(1.0), 0.15) * lamp * night * 0.5, world), 1.0);
 }`];
+
+const AIR = `
+uniform float sharp; // pixels a radian takes
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y); }
+float dots(vec2 p) { p = floor(p); return fract(p.x * 0.5 + p.y * p.y * 0.75); }
+// what one sees in a direction: haze, clouds in a few shades like an old screen has them, and names that fall
+vec3 sky(vec3 d, bool clouds) {
+  float run = max(length(d.xz), 0.001), up = d.y / run, turn = atan(d.x, -d.z) / 6.28319, off = smoothstep(0.0, 0.12, up);
+  vec3 c = haze * mix(1.0, 0.22, smoothstep(0.0, 0.5, up));
+  if (clouds) {
+    vec2 q = d.xz / (d.y + 0.09 * run) * 0.9 + time * vec2(0.012, 0.02); float n = 0.0, k = 0.52, s = 1.0;
+    for (int i = 0; i < 5; i++) { n += k * noise(q * s + float(i) * 17.0); k *= 0.5; s *= 2.1; }
+    float body = smoothstep(0.42, 0.86, n), edge = smoothstep(0.36, 0.5, n) - smoothstep(0.5, 0.72, n), glow = pow(max(0.0, sin(time * 0.21) * sin(turn * 9.0 + time * 0.05)), 6.0);
+    float v = (body * (0.3 + 1.1 * exp(-up * 3.2)) + edge * 0.35 + glow * body * 1.4) * off, grid = dots(gl_FragCoord.xy / 3.0) + 0.25 * dots(gl_FragCoord.xy / 6.0);
+    c += ink * floor(v * 6.0 + grid * 0.8) / 6.0 * mix(0.3, 0.2, night);
+  }
+  for (int i = 0; i < (clouds ? 3 : 1); i++) { // the far ones are small, slow and dim
+    float n = i == 0 ? 230.0 : i == 1 ? 400.0 : 120.0; vec2 r = rain(vec2(turn * n, up * n / 6.28319), float(i) * 11.0 + 1.0, log2(${CELL}.0 * n / 6.28319 / sharp));
+    c += (ink * r.x + mix(ink, vec3(1.0), 0.6) * r.y) * off * (i == 0 ? 0.5 : i == 1 ? 0.32 : 0.62);
+  }
+  return c;
+}
+`;
 
 const SEA = [`
 layout(location=0) in vec3 p; uniform vec2 mid; out vec3 world;
-void main() { world = vec3(mid.x + (p.x * 2.0 - 1.0) * 1600.0, 0.0, mid.y + (p.z * 2.0 - 1.0) * 1600.0); gl_Position = vp * vec4(world, 1.0); }`, `in vec3 world; ${PIXEL}
+void main() { world = vec3(mid.x + (p.x * 2.0 - 1.0) * 1600.0, 0.0, mid.y + (p.z * 2.0 - 1.0) * 1600.0); gl_Position = vp * vec4(world, 1.0); }`, `in vec3 world; ${PIXEL} ${AIR}
 void main() {
   vec2 g = world.xz / 18.0, d = fwidth(g), l = abs(fract(g) - 0.5) / d; // the chart's grid
   float k = (1.0 - min(min(l.x, l.y), 1.0)) * clamp(1.0 - max(d.x, d.y) * 3.0, 0.0, 1.0);
   vec2 s = world.xz * vec2(0.5, 1.7), id = floor(s); float r = hash(id), wave = step(0.93, r) * step(0.35, abs(fract(s.x) - 0.5) + 0.36) * step(abs(fract(s.y) - 0.5), 0.13);
   wave *= max(0.0, sin(time * 0.9 + r * 400.0)) * clamp(1.0 - fwidth(s.y) * 1.2, 0.0, 1.0);
-  vec3 c = mix(vec3(0.106, 0.188, 0.659), vec3(0.24, 0.35, 0.86), k); c = mix(c, vec3(0.55, 0.66, 1.0), wave);
-  o = vec4(far(mix(c, c * vec3(0.3, 0.34, 0.46), night), world), 1.0);
+  vec3 to = normalize(world - eye); float graze = pow(1.0 - abs(to.y), 3.0); to.y = abs(to.y) + 0.004 * sin(world.z * 0.8 + time) * sin(world.x * 0.5 - time * 0.7);
+  o = vec4(far(ink * (0.022 + 0.07 * k + 0.4 * wave) + sky(to, false) * graze * 0.8, world), 1.0); // the names again, upside down
 }`];
 
-const SKY = [`layout(location=0) in vec3 p; out vec2 at; void main() { at = p.xz; gl_Position = vec4(p.xz * 2.0 - 1.0, 0.99999, 1.0); }`,
-  `in vec2 at; uniform float horizon; uniform vec2 size; ${PIXEL}
+const SKY = [`layout(location=0) in vec3 p; uniform vec3 ahead, across, above; out vec3 to;
+void main() { vec2 at = p.xz * 2.0 - 1.0; to = ahead + across * at.x + above * at.y; gl_Position = vec4(at, 0.99999, 1.0); }`,
+  `in vec3 to; ${PIXEL} ${AIR}
+void main() { o = vec4(sky(normalize(to), true), 1.0); }`];
+
+// The same names, falling between the islands: tall strips that turn to the eye.
+const FALL = [`
+layout(location=0) in vec3 p; layout(location=3) in vec4 at; // x, z, width, seed
+uniform float grow; out vec2 cell; out vec3 world; flat out float seed;
 void main() {
-  float up = clamp(at.y - horizon, 0.0, 1.0); vec3 c = mix(haze, mix(vec3(0.16, 0.27, 0.86), vec3(0.02, 0.035, 0.16), night), min(1.0, up * 2.6));
-  vec2 s = floor(at * size / 3.0); float r = hash(s); c += vec3(step(0.9982, r)) * night * smoothstep(0.02, 0.2, up) * (0.6 + 0.4 * sin(time * 1.3 + r * 9000.0));
-  o = vec4(c, 1.0);
+  vec2 to = normalize(at.xy - eye.xz), m = at.xy + vec2(-to.y, to.x) * at.z * (p.x - 0.5); float y = p.z * 80.0;
+  world = vec3(m.x, y, m.y); cell = vec2(p.x * 0.998 + 0.001, y / at.z); seed = at.w; gl_Position = grow > 0.99 ? vp * vec4(world, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+}`, `in vec2 cell; in vec3 world; flat in float seed; ${PIXEL}
+void main() {
+  float away = distance(world, eye); vec2 r = rain(vec2(seed + cell.x, cell.y), 5.0, log2(fwidth(cell.y) * ${CELL}.0));
+  o = vec4((ink * r.x + mix(ink, vec3(1.0), 0.6) * r.y) * smoothstep(30.0, 65.0, away) * (1.0 - smoothstep(150.0, 520.0, away)) * smoothstep(80.0, 55.0, world.y) * 0.75, 1.0);
 }`];
 
 /** What a loose part can do: swing like a crane's arm, rise like smoke, blink, hover, or fly in a circle on two wings. */
 export const ACT = { swing: 1, rise: 2, blink: 3, hover: 4, wingR: 5, wingL: 6 };
 
-export function makeGl(gl) {
+export function makeGl(gl, rows) {
   const program = ([vertex, fragment]) => {
     const p = gl.createProgram();
     for (const [type, src] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
@@ -157,8 +204,20 @@ export function makeGl(gl) {
     }
     gl.linkProgram(p);
     const at = {}; // uniform locations, looked up once
-    return { use: () => gl.useProgram(p), u: (name) => (at[name] ??= gl.getUniformLocation(p, name)) };
+    const u = (name) => (at[name] ??= gl.getUniformLocation(p, name));
+    gl.useProgram(p); gl.uniform1i(u('glyphs'), 0); gl.uniform1i(u('names'), 1);
+    return { use: () => gl.useProgram(p), u };
   };
+
+  /* ---- the letters: an atlas of the 96 printable ones, and the names as numbers into it ---- */
+  const texture = (unit, small, large) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, small); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, large); };
+  const sheet = Object.assign(document.createElement('canvas'), { width: 16 * CELL, height: 6 * CELL }), pen = sheet.getContext('2d');
+  pen.fillRect(0, 0, sheet.width, sheet.height); pen.fillStyle = '#fff'; pen.font = `${CELL}px Temple8, monospace`;
+  const rise = pen.measureText('M').fontBoundingBoxAscent;
+  for (let i = 0; i < 96; i++) pen.fillText(String.fromCharCode(32 + i), (i % 16) * CELL, Math.floor(i / 16) * CELL + rise);
+  texture(0, gl.LINEAR_MIPMAP_LINEAR, gl.NEAREST); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet); gl.generateMipmap(gl.TEXTURE_2D);
+  const text = Uint8Array.from({ length: SKY_ROW * SKY_ROWS }, (_, i) => (rows[Math.floor(i / SKY_ROW) % rows.length]?.charCodeAt(i % SKY_ROW) || 32) - 32);
+  texture(1, gl.NEAREST, gl.NEAREST); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, SKY_ROW, SKY_ROWS, 0, gl.RED, gl.UNSIGNED_BYTE, text);
 
   // one box, or two for the buildings: position, face, tier
   const quad = (a, b, c, d, face, tier) => [a, b, c, a, c, d].flatMap((v) => [...v, face, tier]);
@@ -187,11 +246,12 @@ export function makeGl(gl) {
   const floats = (...sizes) => { let from = 0; const layout = sizes.map((n, i) => { const at = [3 + i, n, gl.FLOAT, from]; from += n * 4; return at; }); return instances(from, layout); };
 
   return {
-    programs: { buildings: program(BUILDINGS), parts: program(PARTS), movers: program(MOVERS), ground: program(GROUND), sea: program(SEA), sky: program(SKY) },
+    programs: { buildings: program(BUILDINGS), parts: program(PARTS), movers: program(MOVERS), ground: program(GROUND), sea: program(SEA), sky: program(SKY), fall: program(FALL) },
     buildings: (data) => instances(8, [[3, 2, gl.UNSIGNED_SHORT, 0], [4, 4, gl.UNSIGNED_BYTE, 4]]).set(data),
     parts: (data) => floats(3, 3, 3, 4, 2, 3).set(data),
     movers: (data) => floats(4, 4, 4, 3, 3).set(data),
     ground: (data) => floats(3).set(data),
+    fall: (data) => floats(4).set(data),
     // one flat box without instances of its own, for the sea and the sky
     plain: (() => { const one = floats(3).set(new Float32Array(3)); return () => one.draw(6); })(),
   };

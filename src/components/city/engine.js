@@ -4,7 +4,7 @@
 import { makeGl } from './gl';
 import { plots, rgb, standing, parts } from './town';
 import { traffic } from './traffic';
-import { along } from './paths';
+import { along, rainfall } from './paths';
 
 const mix = (a, b, t) => a + (b - a) * t, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), smooth = (t) => t * t * (3 - 2 * t);
 const ramp = (lo, hi, v) => smooth(clamp((v - lo) / (hi - lo), 0, 1));
@@ -21,7 +21,7 @@ export async function startCity(ui) {
   const root = document.documentElement, cv = ui.canvas, off = new AbortController();
   const gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) return null;
-  const [plan, bytes] = await Promise.all([fetch('/city/plan.json').then((r) => r.json()), fetch('/city/buildings.bin').then((r) => r.arrayBuffer())]);
+  const [plan, bytes] = await Promise.all([fetch('/city/plan.json').then((r) => r.json()), fetch('/city/buildings.bin').then((r) => r.arrayBuffer()), document.fonts.load('32px Temple8').catch(() => {})]);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches, coarse = matchMedia('(pointer: coarse)').matches;
   const on = (el, type, fn, opts) => el.addEventListener(type, fn, { signal: off.signal, ...opts });
 
@@ -34,10 +34,11 @@ export async function startCity(ui) {
   const top = (i) => (i >= 0 ? 0.3 + tall(i) : i < -1 ? (HIGH[town[-2 - i].key] ?? 3.6) - 0.8 : 0);
   const spot = (i, up = 0) => [X(i) + 0.5, 0.3 + up, Z(i) + 0.5];
 
-  const { programs, ...make } = makeGl(gl), { rides, boxes } = traffic(plan), [solid, light] = standing(plan, { spot, tall });
+  const { programs, ...make } = makeGl(gl, plan.sky), { rides, boxes } = traffic(plan), [solid, light] = standing(plan, { spot, tall });
   const buildings = make.buildings(bytes), things = make.parts(solid), beams = make.parts(light), movers = make.movers(boxes), found = make.parts(new Float32Array(0));
-  const ground = make.ground(new Float32Array(plan.blocks.flat()));
+  const ground = make.ground(new Float32Array(plan.blocks.flat())), falls = make.fall(new Float32Array(rainfall(plan)));
   const palette = new Float32Array(plan.fields.flatMap((f) => rgb(f.color)));
+  let ink; const phosphor = () => { ink = rgb(getComputedStyle(root).getPropertyValue('--accent').trim()); }; phosphor(); // the switch in the bar turns the city too
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.CULL_FACE); gl.blendFunc(gl.ONE, gl.ONE);
 
   /* ---- the camera: where it is and where it wants to be ---- */
@@ -68,13 +69,13 @@ export async function startCity(ui) {
     Object.assign(goal, orbit(aim), { sx: narrow ? 0 : i === 0 ? mix(0.41, 0.36, t) : 0.36, sy: narrow ? (i === 0 ? mix(-0.6, 0.12, t) : 0.12) : mix(a.up, b.up, t) });
   }
 
-  let ray, horizon = 0.5; // ray: the direction a point of the screen looks in
+  let ray, view; // ray: the direction a point of the screen looks in; view: the same for the sky's shader
   function matrix() {
     const f = 1 / Math.tan(0.44), n = 0.4, z = 1500, asp = w / h, { yaw, pitch } = cam, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     const R = [cy, 0, sy], F = [sy * cp, sp, -cy * cp], U = [-sy * sp, cp, cy * sp], dot = (a) => -(a[0] * cam.x + a[1] * cam.y + a[2] * cam.z);
     for (let c = 0; c < 4; c++) { const rx = c < 3 ? R[c] : dot(R), u = c < 3 ? U[c] : dot(U), fw = c < 3 ? F[c] : dot(F); vp[c * 4] = (f / asp) * rx + cam.sx * fw; vp[c * 4 + 1] = f * u + cam.sy * fw; vp[c * 4 + 2] = ((z + n) / (z - n)) * fw - (c === 3 ? (2 * z * n) / (z - n) : 0); vp[c * 4 + 3] = fw; }
     ray = (px, py) => { const a = (((px / w) * 2 - 1 - cam.sx) * asp) / f, b = (1 - (py / h) * 2 - cam.sy) / f; return [0, 1, 2].map((k) => F[k] + R[k] * a + U[k] * b); };
-    horizon = (1 - f * Math.tan(pitch) + cam.sy) / 2;
+    view = { ahead: [0, 1, 2].map((k) => F[k] - (R[k] * cam.sx * asp + U[k] * cam.sy) / f), across: R.map((v) => (v * asp) / f), above: U.map((v) => v / f), sharp: (f * cv.height) / 2 };
   }
   const onScreen = (x, y, z) => { const q = vp[3] * x + vp[7] * y + vp[11] * z + vp[15]; return [((vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / q + 1) * w / 2, (1 - (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / q) * h / 2, q]; };
 
@@ -161,8 +162,8 @@ export async function startCity(ui) {
   function pace(dt) { slow += dt; if (++seen < 60) return; if (slow / seen > (coarse ? 0.045 : 0.024) && ratio > 1) { ratio = Math.max(1, ratio - 0.5); measure(); } slow = seen = 0; }
 
   function draw(grow) {
-    const night = sky ?? nightAt(new Date()), haze = [mix(0.3, 0.05, night), mix(0.42, 0.075, night), mix(0.96, 0.3, night)], up = born ? clamp((grow - LOG + 2) / 3, 0, 1) : 1;
-    const use = (p) => { p.use(); gl.uniformMatrix4fv(p.u('vp'), false, vp); gl.uniform3f(p.u('eye'), cam.x, cam.y, cam.z); gl.uniform3fv(p.u('haze'), haze); gl.uniform1f(p.u('night'), night); gl.uniform1f(p.u('time'), time); gl.uniform1f(p.u('grow'), up); return p; };
+    const night = mix(0.45, 1, sky ?? nightAt(new Date())), haze = ink.map((v) => v * mix(0.42, 0.09, night)), up = born ? clamp((grow - LOG + 2) / 3, 0, 1) : 1;
+    const use = (p) => { p.use(); gl.uniformMatrix4fv(p.u('vp'), false, vp); gl.uniform3f(p.u('eye'), cam.x, cam.y, cam.z); gl.uniform3fv(p.u('haze'), haze); gl.uniform3fv(p.u('ink'), ink); gl.uniform1f(p.u('sharp'), view.sharp); gl.uniform1f(p.u('night'), night); gl.uniform1f(p.u('time'), time); gl.uniform1f(p.u('grow'), up); return p; };
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     let p = use(programs.buildings); gl.uniform1f(p.u('grow'), grow); gl.uniform3fv(p.u('pal'), palette); gl.uniform3f(p.u('hand'), hand.x, hand.z, hand.up); gl.uniform1f(p.u('pick'), hand.block); buildings.draw(60);
     p = use(programs.parts); gl.uniform1f(p.u('beam'), 0); things.draw();
@@ -171,8 +172,8 @@ export async function startCity(ui) {
     for (const rim of [0, 1]) { gl.uniform1f(p.u('rim'), rim); ground.draw(); }
     gl.disable(gl.CULL_FACE);
     p = use(programs.sea); gl.uniform2f(p.u('mid'), plan.w / 2, plan.d / 2); make.plain();
-    p = use(programs.sky); gl.uniform1f(p.u('horizon'), horizon); gl.uniform2f(p.u('size'), cv.width / ratio, cv.height / ratio); make.plain();
-    gl.enable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.depthMask(false);
+    p = use(programs.sky); for (const k of ['ahead', 'across', 'above']) gl.uniform3fv(p.u(k), view[k]); make.plain();
+    gl.enable(gl.BLEND); gl.depthMask(false); use(programs.fall); falls.draw(6); gl.enable(gl.CULL_FACE);
     p = use(programs.parts); gl.uniform1f(p.u('beam'), 1); beams.draw(); gl.uniform1f(p.u('night'), 1); found.draw();
     gl.disable(gl.BLEND); gl.depthMask(true);
   }
@@ -235,10 +236,11 @@ export async function startCity(ui) {
   on(cv, 'wheel', (e) => { if (flying) { e.preventDefault(); riding = trip = null; move(-e.deltaY * (0.02 + goal.y * 0.002), 0, 0); wake(); } }, { passive: false });
   on(window, 'wheel', settle, { passive: true }); on(window, 'scroll', () => { if (narrow) hand.px = -1; wake(); }, { passive: true });
   on(document, 'visibilitychange', wake);
+  const seeInk = new MutationObserver(() => { phosphor(); wake(); }); seeInk.observe(root, { attributeFilter: ['class'] });
   const seeSize = new ResizeObserver(() => { measure(); wake(); }); seeSize.observe(document.querySelector('main')); on(window, 'resize', () => { measure(); wake(); });
   on(cv, 'webglcontextlost', () => { fly(false); stop(); root.classList.add('flat'); });
 
-  function stop() { off.abort(); seeSize.disconnect(); cancelAnimationFrame(raf); raf = 1; root.classList.remove('map', 'fly', 'start'); }
+  function stop() { off.abort(); seeSize.disconnect(); seeInk.disconnect(); cancelAnimationFrame(raf); raf = 1; root.classList.remove('map', 'fly', 'start'); }
 
   /* ---- what the terminal can ask ---- */
   const views = [...town.map((p) => ({ ...p, view: { x: p.x, z: p.z - 1, r: 25, yaw: -0.3, pitch: -0.3 } })), { key: 'harbour', name: 'Harbour', view: { ...harbour, r: 66, yaw: -0.24, pitch: -0.3 } }, ...plan.fields.map((f) => ({ ...f, view: { x: f.x, z: f.z, r: f.r * 1.4 + 16, yaw: -0.35, pitch: -0.42 } }))];
