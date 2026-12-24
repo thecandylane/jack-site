@@ -313,7 +313,8 @@ export default function Air() {
           <li><b>Solo:</b> pinch thumb and index finger as if you hold a pick, and pick up and down. Move the other hand away from you for low notes and closer for high ones.</li>
           <li><b>More notes:</b> one finger plays the note under your hand. Each extra finger goes one note up the scale. Change fingers without picking to slur.</li>
           <li><b>The neck</b> is drawn on the picture. The big dots are the root of the scale, and the lit one is where your hand is.</li>
-          <li><b>Bend:</b> pick a note, then push the neck hand across the neck. Shake it for vibrato.</li>
+          <li><b>Bend:</b> pick a note, then push the neck hand across the neck.</li>
+          <li><b>Vibrato:</b> shake the neck hand while the note rings.</li>
           <li><b>No camera:</b> press the neck, slide sideways to slur and up or down to bend. On a keyboard, A to &apos; are the notes, Z and X change the octave, Shift bends, and 1 to 4 are the chords.</li>
         </ul>
       </section>
