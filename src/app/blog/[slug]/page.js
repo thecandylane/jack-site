@@ -4,6 +4,7 @@ import { postJsonLd } from '@/lib/jsonld';
 import JsonLd from '@/components/JsonLd';
 import Radar from '@/components/Radar';
 
+export const dynamic = 'force-static'; // built once per deploy: the ref cards fetch with no-store, and the Worker has no src/content to render from
 export const dynamicParams = false; // only the posts in src/content/posts; anything else is a 404
 
 export function generateStaticParams() {
