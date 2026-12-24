@@ -14,6 +14,7 @@ export function parts() {
   return { on, data: () => new Float32Array(out) };
 }
 const WINDOWS = { glow: -1 };
+export const LEVEL = 1.4; // from one train line up to the next
 
 // Each plot is seven cells wide; x and z run from -3.5 to 3.5 and the visitor looks from +z.
 const DRAW = {
@@ -128,12 +129,17 @@ export function standing(plan, { spot, tall }) {
     solid.on(at)(0, 0, 0, 0.5, 0.6, 0.5, '#ffffff', { glow: 1, act: ACT.echo });
     light.on(at)(0, 0.5, 0, 0.55, 26, 0.55, '#ff5a7a', { glow: 0.9, act: ACT.echo });
   }
-  // rails over the streets; two lines on one street share them
-  const laid = new Set(), P = plan.pitch;
-  const rail = (x, z, w, d) => { if (laid.has(`${x},${z}`)) return; laid.add(`${x},${z}`); const b = solid.on([x, 0, z]); b(0, 3.7, 0, w || 0.62, 0.22, d || 0.62, '#dfe5ff'); b(-w * 0.25, 0, -d * 0.25, 0.26, 3.7, 0.26, '#8795cf'); b(w * 0.25, 0, d * 0.25, 0.26, 3.7, 0.26, '#8795cf'); };
-  for (const { loop: [x0, z0, x1, z1] } of plan.lines) {
-    for (let x = x0; x < x1; x += P) for (const z of [z0, z1]) rail(x + P / 2, z, P, 0);
-    for (let z = z0; z < z1; z += P) for (const x of [x0, x1]) rail(x, z + P / 2, 0, P);
+  // rails over the streets, each line at its own level, on gates the cars and the lower trains pass through
+  const P = plan.pitch, gates = new Map();
+  const rail = (x, z, w, d, y) => { solid.on([x, 0, z])(0, y, 0, w || 0.62, 0.22, d || 0.62, '#dfe5ff'); const key = `${x},${z}`, g = gates.get(key) ?? { x, z, w, ys: [] }; g.ys.push(y); gates.set(key, g); };
+  for (const { loop: [x0, z0, x1, z1], level } of plan.lines) {
+    const y = 3.7 + level * LEVEL;
+    for (let x = x0; x < x1; x += P) for (const z of [z0, z1]) rail(x + P / 2, z, P, 0, y);
+    for (let z = z0; z < z1; z += P) for (const x of [x0, x1]) rail(x, z + P / 2, 0, P, y);
+  }
+  for (const { x, z, w, ys } of gates.values()) {
+    const b = solid.on([x, 0, z]), a = w ? [0, 0.74] : [0.74, 0];
+    for (const s of [-1, 1]) b(s * a[0], 0, s * a[1], 0.12, Math.max(...ys) + 0.1, 0.12, '#8795cf'); for (const y of ys) b(0, y - 0.12, 0, w ? 0.16 : 1.6, 0.16, w ? 1.6 : 0.16, '#8795cf');
   }
   // birds over the harbour and the four largest islands
   const { town } = plan, flocks = [[town.x + 18, town.z + 4], ...[...plan.fields].sort((a, b) => b.n - a.n).slice(0, 4).map((f) => [f.x, f.z + f.r])];

@@ -252,7 +252,7 @@ export async function startCity(ui) {
     if (was && flying) {
       const dx = e.clientX - was[0], dy = e.clientY - was[1], s = 0.02 + goal.y * 0.0022, turn = riding ?? goal; moved += Math.abs(dx) + Math.abs(dy); trip = null;
       if (fingers.size > 1) { riding = null; const o = [...fingers].find(([k]) => k !== e.pointerId)[1], gap = Math.hypot(e.clientX - o[0], e.clientY - o[1]) - Math.hypot(was[0] - o[0], was[1] - o[1]); move(gap * s * 1.5 + dy * s, -dx * s, 0); }
-      else { turn.yaw += dx * 0.0035; turn.pitch = clamp(turn.pitch - dy * 0.0035, -1.5, 0.6); } // the view goes where the hand goes
+      else { turn.yaw -= dx * 0.0035; turn.pitch = clamp(turn.pitch - dy * 0.0035, -1.5, 0.6); } // to the side the city follows the hand, up and down the view does
       fingers.set(e.pointerId, [e.clientX, e.clientY]); if (moved > 6) hand.px = -1;
     } else if (e.pointerType === 'mouse') { hand.px = e.clientX; hand.py = e.clientY; load(); }
     wake();

@@ -26,6 +26,32 @@ const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export const shapeOf = (height, roll) => (height < 1.7 ? 0 : height < 3.4 ? 1 : height < 7 ? (roll < 0.6 ? 2 : 1) : roll < 0.3 ? 3 : roll < 0.75 ? 2 : 1);
 export const heightOf = (stars) => 0.45 + Math.log10((stars ?? 0) + 1) ** 2 * 0.55;
 
+/** Whether two rectangles of streets touch: they do not when they lie apart, or one well inside the other. */
+const meet = ([a, b, c, d], [e, f, g, h]) => !(c < e || g < a || d < f || h < b || (a < e && b < f && c > g && d > h) || (e < a && f < b && g > c && h > d));
+
+/* Traffic without a crash. All cars drive at one speed and keep to places GAP apart in a pattern that moves along every
+   street, so two of them can only meet at a crossing they reach at the same moment. There a car needs the quarters of the
+   crossing on the inside of its round: one where it turns, two where it drives on. Each car gets a start where nobody else
+   wants its quarters: rounds of L and M stretches bring two cars there together only if their starts agree modulo gcd(L, M). */
+export const GAP = 2.25;
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+function timetable() {
+  const seen = new Map(), places = PITCH / GAP;
+  return ([x0, z0, x1, z1], n) => {
+    const way = [];
+    for (let x = x0; x < x1; x++) way.push([x, z0]); for (let z = z0; z < z1; z++) way.push([x1, z]);
+    for (let x = x1; x > x0; x--) way.push([x, z1]); for (let z = z1; z > z0; z--) way.push([x0, z]);
+    const L = way.length, quarters = way.flatMap(([x, z], i) => [[x - 1, z - 1], [x, z - 1], [x - 1, z], [x, z]].filter(([a, b]) => a >= x0 && a < x1 && b >= z0 && b < z1).map((q) => [`${x},${z},${q}`, i]));
+    for (let t = 0; t < L * places; t++) {
+      const go = (n * 7 + t) % (L * places), at = Math.floor(go / places), key = (q) => `${q},${go % places}`;
+      if (quarters.some(([q, i]) => seen.get(key(q))?.some((o) => (i - at - o.due) % gcd(L, o.L) === 0))) continue;
+      for (const [q, i] of quarters) { if (!seen.has(key(q))) seen.set(key(q), []); seen.get(key(q)).push({ L, due: i - at }); }
+      return at * PITCH + (go % places) * GAP;
+    }
+    return null;
+  };
+}
+
 export function planCity(catalog, taxonomy, now = Date.parse(catalog.generated_at)) {
   const rnd = random(20261224);
   const field = new Map(taxonomy.nodes.filter((x) => x.level === 'domain').map((x) => [x.key, x.discipline]));
@@ -138,7 +164,9 @@ export function planCity(catalog, taxonomy, now = Date.parse(catalog.generated_a
     const [a, b] = pair.split(','), A = heart.get(a), B = heart.get(b);
     if (!A || !B || A.x === B.x || A.z === B.z || (stops.get(a) ?? 0) > 2 || (stops.get(b) ?? 0) > 2 || lines.length === 9) continue;
     stops.set(a, (stops.get(a) ?? 0) + 1); stops.set(b, (stops.get(b) ?? 0) + 1);
-    lines.push({ a, b, refs, loop: [Math.min(A.x, B.x), Math.min(A.z, B.z), Math.max(A.x, B.x), Math.max(A.z, B.z)].map((v) => v * PITCH) });
+    const loop = [Math.min(A.x, B.x), Math.min(A.z, B.z), Math.max(A.x, B.x), Math.max(A.z, B.z)].map((v) => v * PITCH), above = new Set(lines.filter((l) => meet(l.loop, loop)).map((l) => l.level));
+    let level = 0; while (above.has(level)) level++; // lines that cross or share a street run one over the other
+    lines.push({ a, b, refs, loop, level });
   }
 
   /* ---- boats: rectangles of open water, one around the town and one around each island that has it free ---- */
@@ -158,7 +186,7 @@ export function planCity(catalog, taxonomy, now = Date.parse(catalog.generated_a
   /* ---- cars: each one drives round the blocks beside the ref it stands for, and the sixteen that rose most drive through the town ---- */
   const land = new Map(order.flatMap((s) => s.blocks.map((b) => [k(b.x, b.z), s.key])));
   const corner = Math.min(...town.map((b) => b.x)), quay = Math.min(...town.map((b) => b.z));
-  const cars = rising.slice(0, 700).map((b, n) => {
+  const free = timetable(), cars = rising.slice(0, 700).map((b, n) => {
     if (n < 16) { const x = corner + (n % TOWN.w), z = quay + (n % TOWN.d); return [b.i, n % 4 ? x : corner, n % 4 ? z : quay, n % 4 ? x + 1 : corner + TOWN.w, n % 4 ? z + 1 : quay + TOWN.d]; }
     const x = Math.floor(b.x / PITCH), z = Math.floor(b.z / PITCH), loop = [x, z, x + 1, z + 1], here = land.get(k(x, z));
     for (let n = 0; n < 5; n++) { // let the round grow while it stays on its own island
@@ -167,7 +195,7 @@ export function planCity(catalog, taxonomy, now = Date.parse(catalog.generated_a
       if (ok) loop.splice(0, 4, ...next);
     }
     return [b.i, ...loop];
-  });
+  }).map(([i, ...loop], n) => [i, ...loop, free(loop, n)]).filter((car) => car[5] !== null);
 
   /* ---- the names that fall from the sky: the refs added last, joined to rows of 32 letters ---- */
   const sky = [];

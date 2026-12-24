@@ -45,7 +45,7 @@ a { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transpar
 @media (max-width: 379px) { #bar .brand { font-size: 12px; line-height: 24px; } } /* beside the terminal and menu buttons */
 #bar .brand:hover { background: var(--fg); color: var(--bg); }
 #bar nav { display: flex; gap: 0 2ch; white-space: nowrap; }
-#bar nav { text-transform: lowercase; } body:has(.city-page) #bar nav { text-transform: none; }
+#bar nav { text-transform: lowercase; }
 #bar details { position: relative; }
 #bar summary { padding: .2em 0; color: var(--muted); cursor: pointer; list-style: none; }
 #bar summary::-webkit-details-marker { display: none; }
@@ -313,12 +313,13 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 100; pointer-even
 .widget-t { display: flex; justify-content: space-between; margin-bottom: .4rem; font: 16px/1.2 var(--t); color: var(--accent); -webkit-font-smoothing: none; }
 .widget-t button { border: 0; background: none; color: var(--muted); cursor: pointer; font: inherit; }
 
-/* /coolfolio: the 2024 portfolio's concert background, and cards that dodge the pointer (Coolfolio.js) */
+/* /coolfolio: the 2024 portfolio's concert background, and cards that bounce away from the pointer (Coolfolio.js) */
 body:has(.coolfolio) { background: #000 url('/coolfolio/background.webp') center / cover fixed; }
 body:has(.coolfolio) .warp { opacity: .35; }
+.coolfolio { min-height: calc(100vh - 44px); overflow-y: clip; } /* the walls the cards bounce off */
 .coolfolio .cards { margin-top: 2rem; }
 .coolfolio .lead { width: fit-content; padding: .5rem .75rem; background: color-mix(in srgb, var(--bg) 85%, transparent); }
-.coolfolio .card { transition: transform .25s ease-out; background: color-mix(in srgb, var(--bg) 85%, transparent); }
+.coolfolio .card { transition: border-color .2s, box-shadow .2s; background: color-mix(in srgb, var(--bg) 85%, transparent); } .coolfolio .still .card { transition: transform .5s cubic-bezier(.3, 1.5, .6, 1); }
 .coolfolio .pick { width: auto; }
 
 /* /you */

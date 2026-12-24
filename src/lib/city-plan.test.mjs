@@ -39,6 +39,26 @@ test('a car stands for a ref that gained stars and keeps to land', () => {
   }
 });
 
+test('no car and no train ever drives through another', () => {
+  assert.ok(plan.lines.length > 1 && plan.cars.length > 60);
+  const streets = ({ loop: [x0, z0, x1, z1] }) => { const s = new Set(); for (let x = x0; x <= x1; x++) s.add(`${x},${z0}`).add(`${x},${z1}`); for (let z = z0; z <= z1; z++) s.add(`${x0},${z}`).add(`${x1},${z}`); return s; };
+  for (const [i, a] of plan.lines.entries()) for (const b of plan.lines.slice(0, i)) if (a.level === b.level) { // on one level: no street and no crossing in common
+    const there = streets(b); assert.ok(![...streets(a)].some((p) => there.has(p)), `${a.a}-${a.b} meets ${b.a}-${b.b}`);
+  }
+  const apart = (p, q) => { // two boxes on the ground, 0.92 by 0.42: is there an axis that keeps them apart?
+    const x = q.x - p.x, z = q.z - p.z, c = Math.abs(p.dx * q.dx + p.dz * q.dz), s = Math.abs(p.dx * q.dz - p.dz * q.dx), long = 0.46, wide = 0.21;
+    return [p, q].some((a) => Math.abs(x * a.dx + z * a.dz) > long + long * c + wide * s || Math.abs(z * a.dx - x * a.dz) > wide + wide * c + long * s);
+  };
+  for (let s = 0; s < 1500; s += 1.37) {
+    const cells = new Map();
+    for (const [, x0, z0, x1, z1, start] of plan.cars) {
+      const p = along([x0, z0, x1, z1].map((v) => v * PITCH), -0.42, start + s, 0.9), i = Math.floor(p.x / 2), j = Math.floor(p.z / 2);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of cells.get(`${i + a},${j + b}`) ?? []) assert.ok(apart(p, q), `two cars meet at ${p.x.toFixed(1)}, ${p.z.toFixed(1)} after ${s.toFixed(1)}`);
+      const key = `${i},${j}`; if (!cells.has(key)) cells.set(key, []); cells.get(key).push(p);
+    }
+  }
+});
+
 test('a way round a loop has no jumps and comes back to where it began', () => {
   const loop = [9, 18, 36, 45], round = 2 * (27 + 27) - 8 * 0.42;
   let last = along(loop, 0.42, 0, 0.4);

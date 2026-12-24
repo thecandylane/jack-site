@@ -1,16 +1,13 @@
 /* The home page: a city in one phosphor. components/City.js draws it in the accent colour; everything you read sits on solid ground.
    Everything here is scoped to that page, except the bar, which keeps its place and takes these colours. */
-@font-face { font-family: Geist; src: url('/fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
 
-body:has(.city-page) { --navy: var(--bg); --rule: var(--frame); --soft: var(--muted); --c: var(--accent); --sans: Geist, "Helvetica Neue", Arial, sans-serif; }
+body:has(.city-page) { --navy: var(--bg); --rule: var(--frame); --soft: var(--muted); --c: var(--accent); }
 html:has(.city-page) { scroll-padding-top: 90px; scroll-behavior: auto; } /* the camera makes the trip, the words are there at once */
-body:has(.city-page)::after { display: none; }
 
-/* the bar in the city's letters */
-body:has(.city-page) #bar { --mono: var(--sans); position: fixed; left: 0; right: 0; font-size: 16px; border-bottom: 0; text-transform: none; }
+body:has(.city-page) #bar { position: fixed; left: 0; right: 0; }
 @media (max-height: 500px) { body:has(.city-page) #bar { position: absolute; } }
 
-.city-page { position: relative; z-index: 2; pointer-events: none; padding: 0 clamp(0px, 3vw, 40px); font: 17px/1.55 var(--sans); color: var(--fg); }
+.city-page { position: relative; z-index: 2; pointer-events: none; padding: 0 clamp(0px, 3vw, 40px); font: 16px/1.6 var(--mono); color: var(--fg); }
 .city-page section { padding: 17vh 0; }
 .city-page #top { min-height: 100vh; display: flex; align-items: center; padding: 80px 0 0; }
 .sheet { pointer-events: auto; width: min(620px, 100%); padding: clamp(20px, 2.4vw, 36px); background: var(--navy); border-top: 8px solid var(--c); }
@@ -18,19 +15,19 @@ body:has(.city-page) #bar { --mono: var(--sans); position: fixed; left: 0; right
 .sheet > * + *, .sheet details > * + *, .projects article > div > * + * { margin-top: .7rem; }
 .city-page a { color: var(--fg); text-decoration: underline; text-decoration-color: var(--c); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .city-page a:hover { color: var(--c); }
-.city-page h1, .city-page h2, .city-page h3, .hud b, .city-page .stats dd { font-family: Temple8, monospace; font-weight: 400; -webkit-font-smoothing: none; font-synthesis: none; }
-.city-page h1 { font-size: clamp(24px, 2.9vw, 40px); line-height: 1.25; }
-.city-page h2 { font-size: clamp(22px, 2.2vw, 30px); line-height: 1.25; color: var(--c); }
+.city-page h1, .city-page h2, .city-page h3, .hud b, .city-page .stats dd { color: var(--c); text-shadow: var(--glow); font-family: Temple8, monospace; font-weight: 400; -webkit-font-smoothing: none; font-synthesis: none; }
+.city-page h1 { font-size: clamp(22px, 2.3vw, 32px); line-height: 1.3; }
+.city-page h2 { font-size: clamp(22px, 2.2vw, 30px); line-height: 1.25; }
 .city-page h3 { font-size: 17px; line-height: 1.45; }
-.city-page .soft { color: var(--soft); font-size: 16px; }
-.city-page .intro { font-size: 19px; }
+.city-page .soft { color: var(--soft); font-size: 15px; }
+.city-page .intro { font-size: 17px; }
 .city-page ul { padding-left: 1.2rem; } .city-page li + li { margin-top: .3rem; } .city-page li::marker { color: var(--c); }
 .city-page summary { width: fit-content; min-height: 32px; cursor: pointer; text-decoration: underline; text-decoration-color: var(--c); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .city-page summary::marker { color: var(--c); }
-.city-page pre { padding: .8rem 1rem; background: #000; white-space: pre-wrap; overflow-wrap: anywhere; } .city-page code { font: 15px/1.5 ui-monospace, Menlo, monospace; }
+.city-page pre { padding: .8rem 1rem; background: #000; white-space: pre-wrap; overflow-wrap: anywhere; } .city-page code { font: 15px/1.5 var(--mono); }
 .city-page .links { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
 .city-page .stats { display: flex; flex-wrap: wrap; gap: .75rem 2rem; border: 0; background: none; }
-.city-page .stats div { padding: 0; background: none; } .city-page .stats dt { color: var(--soft); font-size: 15px; } .city-page .stats dd { margin: 0; color: var(--fg); font-size: 22px; line-height: 1.35; text-shadow: none; animation: none; }
+.city-page .stats div { padding: 0; background: none; } .city-page .stats dt { color: var(--soft); font-size: 15px; } .city-page .stats dd { margin: 0; font-size: 22px; line-height: 1.35; animation: none; }
 .city-page .stats + .built { margin-top: .3rem; color: var(--soft); font-size: 15px; }
 .rows > div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: .1rem 1rem; padding: .6rem 0; border-top: 1px solid var(--rule); } .rows dt { font-weight: 700; } .rows dd { overflow-wrap: anywhere; }
 .city-page .writing { list-style: none; padding: 0; } .writing li { padding: .5rem 0; border-top: 1px solid var(--rule); } .city-page .writing li + li { margin: 0; } .writing time { margin-left: .5rem; color: var(--soft); font-size: 15px; white-space: nowrap; }
@@ -43,20 +40,20 @@ body:has(.city-page) #bar { --mono: var(--sans); position: fixed; left: 0; right
 
 /* the city and what floats over it; html.map says it is running */
 .land { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100lvh; touch-action: pan-y; }
-.signs { position: fixed; inset: 0; overflow: hidden; pointer-events: none; font: 600 15px/1.5 var(--sans); }
+.signs { position: fixed; inset: 0; overflow: hidden; pointer-events: none; font: 600 14px/1.5 var(--mono); }
 .signs > * { position: absolute; left: 0; top: 0; padding: 2px 8px; background: var(--navy); border-left: 6px solid var(--accent); color: var(--fg); font-weight: 600; white-space: nowrap; will-change: transform; }
 .signs > a { z-index: 1; padding: 4px 10px; border-left: 0; background: var(--accent); color: var(--navy); font-weight: 700; pointer-events: auto; } .signs > a:hover { background: var(--fg); }
 .signs > b[data-place] { border-left: 0; padding: 4px 10px; color: var(--soft); }
-.hud { position: fixed; z-index: 3; right: clamp(16px, 3vw, 40px); bottom: 24px; max-width: 340px; padding: .75rem 1rem 1rem; background: var(--navy); color: var(--soft); font: 15px/1.5 var(--sans); }
-.hud p b { display: block; color: var(--fg); font-size: 24px; line-height: 1.4; }
+.hud { position: fixed; z-index: 3; right: clamp(16px, 3vw, 40px); bottom: 24px; max-width: 340px; padding: .75rem 1rem 1rem; background: var(--navy); color: var(--soft); font: 14px/1.55 var(--mono); }
+.hud p b { display: block; font-size: 24px; line-height: 1.4; }
 .hud button { white-space: nowrap; }
 .hud summary { min-height: 32px; margin-top: .4rem; cursor: pointer; color: var(--fg); } .hud ul { padding-left: 1.1rem; } .hud li + li { margin-top: .35rem; }
-.keys-row { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .5rem; } .flying .keys-row { margin: 0; }
-.keys-row > *, .flying button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.1rem; border: 0; background: var(--accent); color: var(--navy); font: 700 16px var(--sans); cursor: pointer; }
+.keys-row { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; } .flying .keys-row { margin: 0; }
+.keys-row > *, .flying button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 .9rem; border: 0; background: var(--accent); color: var(--navy); font: 700 15px var(--mono); cursor: pointer; }
 .keys-row > :is(a, .sound) { background: var(--rule); color: var(--fg); } .keys-row > .sound[aria-pressed="true"] { background: var(--fg); color: var(--navy); } :is(.keys-row > *, .flying button):hover { background: var(--fg); color: var(--navy); }
-.flying { position: fixed; z-index: 6; right: clamp(16px, 3vw, 40px); bottom: 24px; display: grid; justify-items: start; gap: .7rem; max-width: min(400px, calc(100vw - 32px)); padding: .8rem 1rem 1rem; background: var(--navy); color: var(--fg); font: 15px/1.45 var(--sans); }
+.flying { position: fixed; z-index: 6; right: clamp(16px, 3vw, 40px); bottom: 24px; display: grid; justify-items: start; gap: .7rem; max-width: min(400px, calc(100vw - 32px)); padding: .8rem 1rem 1rem; background: var(--navy); color: var(--fg); font: 14px/1.5 var(--mono); }
 body:has(.city-page) .touch { display: none; } @media (pointer: coarse) { body:has(.city-page) .touch { display: block; } body:has(.city-page) .keys { display: none; } }
-.tip { position: fixed; z-index: 5; left: 0; top: 0; max-width: 90vw; padding: 6px 10px; overflow: hidden; text-overflow: ellipsis; background: var(--fg); color: var(--navy); font: 600 15px/1.45 var(--sans); white-space: nowrap; pointer-events: none; }
+.tip { position: fixed; z-index: 5; left: 0; top: 0; max-width: 90vw; padding: 6px 10px; overflow: hidden; text-overflow: ellipsis; background: var(--fg); color: var(--navy); font: 600 14px/1.45 var(--mono); white-space: nowrap; pointer-events: none; }
 .city-page :focus-visible, .signs :focus-visible, .hud :focus-visible, .flying :focus-visible { outline: 3px solid var(--fg); outline-offset: 3px; box-shadow: 0 0 0 3px var(--navy); }
 .hud[hidden], .flying[hidden], .tip[hidden], html:not(.map) :is(.land, .signs, .hud) { display: none; }
 .fly body { overflow: hidden; } .fly :is(.city-page, .hud) { visibility: hidden; } .fly .land { touch-action: none; }

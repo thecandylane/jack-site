@@ -1,7 +1,7 @@
 // What moves through the city, and what each of them stands for: a car is a ref that gained stars this week, a train
 // joins two islands that share refs, a boat brings one of the newest refs. The people on the pavements are only people,
 // but a white rabbit and one person in red walk among them (WALKERS in town.js, and what they do in engine.js).
-import { rgb } from './town';
+import { LEVEL, rgb } from './town';
 
 const PAINT = ['#ffffff', '#ffe45c', '#ff6fa8', '#46cdff', '#ff8644', '#a3de54'], pick = (i) => (i * 0.618034) % 1;
 const around = ([x0, z0, x1, z1]) => 2 * (x1 - x0 + z1 - z0);
@@ -13,16 +13,16 @@ export function traffic(plan) {
   const box = (v, ahead, [w, h, d], y, color, tx = 1, tz = 1, glow = 0) => boxes.push(...v.loop, v.start + ahead, v.speed, v.lane, v.bend, w, h, d, y, ...rgb(color), tx, tz, glow);
   const ride = (v) => { rides.push(v); return v; };
 
-  for (const [n, [ref, ...at]] of plan.cars.entries()) {
-    const loop = at.map((b) => b * plan.pitch), v = ride({ kind: 'car', ref, loop, start: pick(n) * around(loop), speed: 1.5 + pick(n * 7) * 1.6, lane: 0.42, bend: 0.4, y: 0.6, back: 4.5, up: 2 });
+  for (const [n, [ref, x0, z0, x1, z1, start]] of plan.cars.entries()) { // one speed for all: see the timetable in city-plan.mjs
+    const loop = [x0, z0, x1, z1].map((b) => b * plan.pitch), v = ride({ kind: 'car', ref, loop, start, speed: 2.2, lane: -0.42, bend: 0.9, y: 0.6, back: 4.5, up: 2 });
     box(v, 0, [0.92, 0.24, 0.42], 0.36, PAINT[n % PAINT.length], 1, 1, 1); box(v, -0.06, [0.52, 0.2, 0.38], 0.6, '#0a1247', 0.7, 0.8);
   }
   const color = Object.fromEntries(plan.fields.map((f) => [f.key, f.color])), most = Math.max(...plan.lines.map((l) => l.refs));
   for (const line of plan.lines) {
     const count = 1 + Math.round((line.refs / most) * 2); // more shared refs, more trains
     for (let k = 0; k < count; k++) {
-      const v = ride({ kind: 'train', line, loop: line.loop, start: (k / count) * around(line.loop), speed: 6.5, lane: 0, bend: 1.4, y: 4.4, back: 11, up: 3.4 });
-      for (let c = 0; c < 5; c++) { box(v, -c * 2.75, [2.6, 0.85, 0.72], 3.95, c % 2 ? color[line.b] : color[line.a], 1, 0.8, c === 0 || c === 4 ? 1 : 0.6); box(v, -c * 2.75, [2.1, 0.3, 0.76], 4.3, '#fff3c4', 1, 1, 1.9); }
+      const v = ride({ kind: 'train', line, loop: line.loop, start: (k / count) * around(line.loop), speed: 6.5, lane: 0, bend: 1.4, y: 4.4 + line.level * LEVEL, back: 11, up: 3.4 }), y = v.y - 0.45;
+      for (let c = 0; c < 5; c++) { box(v, -c * 2.75, [2.6, 0.85, 0.72], y, c % 2 ? color[line.b] : color[line.a], 1, 0.8, c === 0 || c === 4 ? 1 : 0.6); box(v, -c * 2.75, [2.1, 0.3, 0.76], y + 0.35, '#fff3c4', 1, 1, 1.9); }
     }
   }
   for (const [n, loop] of plan.boats.entries()) for (let k = 0; k < 3; k++) {

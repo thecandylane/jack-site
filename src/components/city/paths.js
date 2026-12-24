@@ -12,8 +12,9 @@ export function point([x0, z0, x1, z1], lane, s) {
   return [x0, z1 - (s - 2 * w - d)];
 }
 
-/** Where a vehicle is and which way it points: the middle between a point ahead and one behind, so it cuts corners. */
+/** Where a vehicle is and which way it points: the middle between a point ahead and one behind, so it cuts corners.
+    With a lane below zero it follows the middle of the street and keeps that far to the right of it. */
 export function along(loop, lane, s, bend) {
-  const a = point(loop, lane, s - bend), b = point(loop, lane, s + bend), dx = b[0] - a[0], dz = b[1] - a[1], n = Math.hypot(dx, dz) || 1;
-  return { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, dx: dx / n, dz: dz / n };
+  const a = point(loop, Math.max(lane, 0), s - bend), b = point(loop, Math.max(lane, 0), s + bend), n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dx = (b[0] - a[0]) / n, dz = (b[1] - a[1]) / n, side = Math.max(-lane, 0);
+  return { x: (a[0] + b[0]) / 2 - dz * side, z: (a[1] + b[1]) / 2 + dx * side, dx, dz };
 }

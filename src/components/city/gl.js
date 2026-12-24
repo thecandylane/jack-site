@@ -109,9 +109,9 @@ vec2 point(vec4 r, float s) {
   return s < w ? vec2(r.x + s, r.y) : s < w + d ? vec2(r.z, r.y + s - w) : s < 2.0 * w + d ? vec2(r.z - s + w + d, r.w) : vec2(r.x, r.w - s + 2.0 * w + d);
 }
 void main() {
-  vec4 r = loop + vec4(go.z, go.z, -go.z, -go.z); float s = go.x + go.y * time;
+  float lane = max(go.z, 0.0); vec4 r = loop + vec4(lane, lane, -lane, -lane); float s = go.x + go.y * time;
   vec2 a = point(r, s - go.w), b = point(r, s + go.w), f = normalize(b - a), m = (a + b) * 0.5;
-  vec2 q = vec2((p.x - 0.5) * size.x * mix(1.0, top.x, p.y), (p.z - 0.5) * size.z * mix(1.0, top.y, p.y));
+  vec2 q = vec2((p.x - 0.5) * size.x * mix(1.0, top.x, p.y), (p.z - 0.5) * size.z * mix(1.0, top.y, p.y) + max(-go.z, 0.0));
   world = vec3(m.x + f.x * q.x - f.y * q.y, size.w + p.y * size.y, m.y + f.y * q.x + f.x * q.y);
   // lamps: white in front, red behind
   float lamp = top.z * (face > 3.5 ? 1.0 : face > 2.5 ? 1.0 : 0.0); vec3 col = rgb * shade(face);
