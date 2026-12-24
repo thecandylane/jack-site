@@ -93,9 +93,9 @@ export const CSP_DIRECTIVES = [
   },
   {
     directive: `connect-src`,
-    value: `'self' https://ref.lookit.space https://api.pwnedpasswords.com https://registry.npmjs.org`,
+    value: `'self' https://ref.lookit.space https://api.pwnedpasswords.com https://registry.npmjs.org https://huggingface.co https://*.hf.co`,
     strength: `info`,
-    note: `Allowlist for fetch, XHR and WebSocket: this site, ref-radar's feed and search, Have I Been Pwned's k-anonymity prefix API, and the npm registry for the diff guard. Nothing else can be contacted.`,
+    note: `Allowlist for fetch, XHR and WebSocket: this site, ref-radar's feed and search, Have I Been Pwned's k-anonymity prefix API, the npm registry for the diff guard, and Hugging Face with its file servers for the model check. Nothing else can be contacted.`,
   },
   {
     directive: `frame-src`,

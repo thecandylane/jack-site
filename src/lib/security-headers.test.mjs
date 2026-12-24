@@ -12,7 +12,7 @@ const ORIGINAL_CSP = [
   `style-src 'self' 'unsafe-inline'`,
   `font-src 'self'`,
   `img-src 'self' data:`,
-  `connect-src 'self' https://ref.lookit.space https://api.pwnedpasswords.com https://registry.npmjs.org`,
+  `connect-src 'self' https://ref.lookit.space https://api.pwnedpasswords.com https://registry.npmjs.org https://huggingface.co https://*.hf.co`,
   `frame-src https://ref.lookit.space https://www.youtube-nocookie.com`, // the FarmMind showcase's click-to-load videos
   `worker-src 'self' blob:`,
   `object-src 'none'`,
