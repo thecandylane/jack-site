@@ -1,24 +1,17 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { program } from '@/lib/playground';
 
 // An editable JavaScript exercise for posts. The reader's code runs in a throwaway Web Worker: it can't touch the
 // page, its network APIs are removed, and it is stopped after two seconds. `tests` runs after the reader's code
 // in the same scope, using test(name, fn) and eq(actual, expected). Code never comes from the URL or storage,
 // only from the post and the reader's own typing.
-const HARNESS = `
-const out = [], show = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
-console.log = console.info = console.warn = console.error = (...a) => out.push({ kind: 'log', text: a.map(show).join(' ') });
-const results = [];
-function eq(a, b) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error('got ' + show(a) + ', expected ' + show(b)); }
-function test(name, fn) { try { fn(); results.push({ name, ok: true }); } catch (e) { results.push({ name, ok: false, why: e.message }); } }
-self.onmessage = (e) => {
-  for (const k of ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'importScripts', 'indexedDB', 'caches']) self[k] = undefined;
-  try { (0, eval)(e.data); } catch (err) { out.push({ kind: 'err', text: String(err) }); }
-  postMessage({ out, results });
-};`;
 const LIMIT = 2000;
-let workerUrl;
+// Trusted Types asks for a policy before a worker may start. All this one can do is put a program in a blob of our own.
+const rules = { createScriptURL: (text) => URL.createObjectURL(new Blob([text], { type: 'text/javascript' })) };
+let policy;
+const script = (text) => (policy ??= globalThis.trustedTypes?.createPolicy('playground', rules) ?? rules).createScriptURL(text);
 
 export default function Playground({ code, tests = '', title = 'playground', lines }) {
   const start = code.replace(/^\n+|\s+$/g, '') + '\n';
@@ -58,14 +51,12 @@ export default function Playground({ code, tests = '', title = 'playground', lin
   }, [start]);
 
   const run = () => {
-    workerUrl ??= URL.createObjectURL(new Blob([HARNESS], { type: 'text/javascript' }));
-    const w = new Worker(workerUrl);
-    const stop = setTimeout(() => {
-      w.terminate();
-      setRes({ out: [{ kind: 'err', text: `Stopped after ${LIMIT / 1000} seconds. Is there a loop that never ends?` }], results: [] });
-    }, LIMIT);
-    w.onmessage = (e) => { clearTimeout(stop); w.terminate(); setRes(e.data); };
-    w.postMessage(`${view.current.state.doc.toString()}\n;\n${tests}`);
+    const url = script(program(view.current.state.doc.toString(), tests)), w = new Worker(url);
+    const done = (r) => { clearTimeout(stop); w.terminate(); URL.revokeObjectURL(String(url)); setRes(r); };
+    const stop = setTimeout(() => done({ out: [{ kind: 'err', text: `Stopped after ${LIMIT / 1000} seconds. Is there a loop that never ends?` }], results: [] }), LIMIT);
+    w.onmessage = (e) => done(e.data);
+    w.onerror = (e) => done({ out: [{ kind: 'err', text: e.message }], results: [] });
+    w.postMessage('done?');
   };
   const reset = () => {
     view.current.dispatch({ changes: { from: 0, to: view.current.state.doc.length, insert: start } });
