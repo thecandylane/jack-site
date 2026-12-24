@@ -289,9 +289,9 @@ export default function Music() {
         {missing && (
           <div className="mu-pd">
             <p>
-              <code>main.pd</code> is saved. It opens in Pure Data on any computer. On a Raspberry Pi with Patchbox OS, make a folder for it
+              <code>main.pd</code> is saved. It is written for plain Pure Data. On a Raspberry Pi with Patchbox OS, make a folder for it
               in <code>/usr/local/puredata-patches/</code>, put the file there, and pick the Pure Data module in <code>patchbox</code>.
-              It has not been tried on a Pi yet.
+              It has not been tried in Pure Data or on a Pi yet.
             </p>
             {missing.length > 0 ? <><p>These parts do not come along:</p><ul>{missing.map((m) => <li key={m}>{m}</li>)}</ul></> : <p>Every module of this patch came along.</p>}
           </div>
