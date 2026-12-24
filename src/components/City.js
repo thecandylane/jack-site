@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PLACES, city } from '@/lib/places';
+import { rain } from './city/sound';
 
 // The city of refs behind the home page: what it needs in the page, and its start. The engine loads on its own, after
 // the words. Without WebGL or scripts nothing of this shows, and the page reads as a plain page.
 export default function City({ refs, fields }) {
   const canvas = useRef(null), signs = useRef(null), hud = useRef(null), count = useRef(null), fly = useRef(null), flying = useRef(null), land = useRef(null), tip = useRef(null);
+  const [wet, setWet] = useState(false);
 
   useEffect(() => {
     let gone = false, engine;
@@ -21,9 +23,10 @@ export default function City({ refs, fields }) {
       else if (e) { engine = e; Object.assign(city, e); }
       else flat();
     }).catch((e) => { flat(); console.warn('The city could not start.', e); });
-    return () => { gone = true; engine?.stop(); for (const k of Object.keys(city)) delete city[k]; };
+    return () => { gone = true; rain(false); engine?.stop(); for (const k of Object.keys(city)) delete city[k]; };
   }, []);
 
+  const sound = <button type="button" className="sound" aria-label="Rain sound" aria-pressed={wet} onClick={() => { rain(!wet); setWet(!wet); }}>Rain</button>;
   return (
     <>
       <canvas ref={canvas} className="land" aria-hidden="true" />
@@ -38,16 +41,17 @@ export default function City({ refs, fields }) {
           <ul>
             <li>A building with lit windows is a ref that still gets commits. A dark one has had none for half a year.</li>
             <li>Cars are refs that gained stars this week. Trains run between islands that share refs, and boats bring in the newest ones.</li>
-            <li>Cranes stand on refs that were added in the last two weeks. Red lights mark the ones that gained the most stars this week.</li>
-            <li>Day and night follow your clock. The people and the birds are only there for company.</li>
+            <li>Cranes stand on refs that were added in the last two weeks. Red lights mark the ones that gained the most stars this week, and flash when the radar passes them.</li>
+            <li>The names falling from the clouds are the refs added last.</li>
+            <li>Day and night, the sun and the moon follow your clock, and the moon has its real phase. The people and the birds are only there for company.</li>
           </ul>
         </details>
-        <div className="keys-row"><button type="button" ref={fly}>Fly over it</button><a className="button" href="#terminal">Terminal</a></div>
+        <div className="keys-row"><button type="button" ref={fly}>Fly over it</button><a className="button" href="#terminal">Terminal</a>{sound}</div>
       </div>
       <div ref={flying} className="flying" hidden>
         <p className="keys">Drag to look. Move with W A S D or the arrows, and go up or down with E and Q. Click a car, a train or a boat to ride along.</p>
         <p className="touch">Drag to look, use two fingers to move, and tap a car, a train or a boat to ride along.</p>
-        <button type="button" ref={land}>Back to the page</button>
+        <div className="keys-row"><button type="button" ref={land}>Back to the page</button>{sound}</div>
       </div>
       <p ref={tip} className="tip" hidden />
     </>

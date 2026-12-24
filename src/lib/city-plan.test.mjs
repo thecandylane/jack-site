@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { LOTS, PITCH, pack, planCity } from './city-plan.mjs';
-import { along, rainfall } from '../components/city/paths.js';
+import { along } from '../components/city/paths.js';
+import { heaven, phaseOf, weather } from '../components/city/sky.js';
 
 const now = Date.parse('2026-12-24T00:00:00Z');
 const topics = [['agents', 'ai'], ['robots', 'ai'], ['recon', 'cybersecurity'], ['soil', 'earth'], ['paint', 'creative']];
@@ -53,7 +54,15 @@ test('a way round a loop has no jumps and comes back to where it began', () => {
 test('the newest names fall first, in rows the sky can hold, and never over the town', () => {
   assert.ok(plan.sky[0].startsWith('r0 r1 r2'));
   assert.ok(plan.sky.length <= 128 && plan.sky.every((row) => row.length <= 32 && /^[ -~]+$/.test(row)));
-  const { town, pitch } = plan, falls = rainfall(plan);
-  assert.ok(falls.length > 0);
-  for (let i = 0; i < falls.length; i += 4) assert.ok(falls[i] < town.x || falls[i] > town.x + town.w * pitch || falls[i + 1] < town.z || falls[i + 1] > town.z + town.d * pitch);
+  const { town, pitch } = plan, { falls, slabs } = weather({ ...plan, w: 441, d: 333 });
+  assert.ok(falls.length > 0 && falls.length % 6 === 0 && slabs.length % 10 === 0);
+  for (let i = 0; i < falls.length; i += 6) assert.ok(falls[i] < town.x || falls[i] > town.x + town.w * pitch || falls[i + 1] < town.z || falls[i + 1] > town.z + town.d * pitch);
+});
+
+test('the moon has its real phase, and a full one is up at night', () => {
+  const near = (a, b) => Math.abs(((a - b + 1.5) % 1) - 0.5) < 0.035;
+  assert.ok(near(phaseOf(new Date('2024-04-08T18:21:00Z')), 0)); // the eclipses of April 2024 and March 2025
+  assert.ok(near(phaseOf(new Date('2025-03-14T06:55:00Z')), 0.5));
+  const full = new Date('2025-03-14T06:55:00Z'), up = (v) => v[1] > 0;
+  assert.ok(up(heaven(full, 23).moon) && !up(heaven(full, 23).sun) && up(heaven(full, 12).sun) && !up(heaven(full, 12).moon));
 });

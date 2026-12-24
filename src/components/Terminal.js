@@ -36,6 +36,12 @@ const FAMILIAR_HELP = [
   "What you type is sent to Google's Gemini API to run the familiar. Don't type anything private.",
 ];
 
+const RABBIT = [ // what the white rabbit in the city leads to
+  { t: 'You followed the white rabbit. Two challenges are hidden on this site.', c: 'agent' },
+  { t: '1  The familiar: an AI agent that guards a flag. Type familiar to talk to it.' },
+  { t: '2  The Forge: a small JavaScript engine with four planted bugs. Open it here.', href: '/forge' },
+];
+
 const setPhosphor = (p) => {
   document.documentElement.classList.toggle('p12', p === 'p12');
   try { localStorage.setItem('phosphor', p); } catch {}
@@ -81,9 +87,11 @@ export default function Terminal({ posts }) {
     const hash = () => { if (location.hash === '#terminal') setOpen(true); };
     addEventListener('keydown', key);
     addEventListener('hashchange', hash);
+    const rabbit = () => { setOpen(true); print(...RABBIT); };
+    addEventListener('rabbit', rabbit);
     hash();
-    return () => { removeEventListener('keydown', key); removeEventListener('hashchange', hash); };
-  }, []);
+    return () => { removeEventListener('keydown', key); removeEventListener('hashchange', hash); removeEventListener('rabbit', rabbit); };
+  }, [print]);
   useEffect(() => { if (open) { wasOpen.current = true; inputRef.current?.focus(); } else if (wasOpen.current) { wasOpen.current = false; document.getElementById('term-toggle')?.focus(); } if (!open && location.hash === '#terminal') window.history.replaceState(null, '', location.pathname); }, [open]);
   useEffect(() => { outRef.current?.scrollTo(0, outRef.current.scrollHeight); }, [lines, open]);
 
@@ -192,6 +200,7 @@ export default function Terminal({ posts }) {
           { t: 'That is the short version. The full list of what you carry everywhere:', c: 'muted' }, { t: '/you', href: '/you' });
         break;
       }
+      case 'rabbit': print(...RABBIT); break;
       case 'forge': location.href = '/forge'; break;
       case 'farmmind': location.href = '/farmmind'; break;
       case 'familiar': setMode('familiar'); turns.current = []; print(...FAMILIAR_HELP.map((t) => ({ t, c: 'agent' }))); break;

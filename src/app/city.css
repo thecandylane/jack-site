@@ -51,9 +51,9 @@ body:has(.city-page) #bar { --mono: var(--sans); position: fixed; left: 0; right
 .hud p b { display: block; color: var(--fg); font-size: 24px; line-height: 1.4; }
 .hud button { white-space: nowrap; }
 .hud summary { min-height: 32px; margin-top: .4rem; cursor: pointer; color: var(--fg); } .hud ul { padding-left: 1.1rem; } .hud li + li { margin-top: .35rem; }
-.keys-row { display: flex; gap: .6rem; margin-top: .5rem; }
+.keys-row { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .5rem; } .flying .keys-row { margin: 0; }
 .keys-row > *, .flying button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.1rem; border: 0; background: var(--accent); color: var(--navy); font: 700 16px var(--sans); cursor: pointer; }
-.keys-row > a { background: var(--rule); color: var(--fg); } :is(.keys-row > *, .flying button):hover { background: var(--fg); color: var(--navy); }
+.keys-row > :is(a, .sound) { background: var(--rule); color: var(--fg); } .keys-row > .sound[aria-pressed="true"] { background: var(--fg); color: var(--navy); } :is(.keys-row > *, .flying button):hover { background: var(--fg); color: var(--navy); }
 .flying { position: fixed; z-index: 6; right: clamp(16px, 3vw, 40px); bottom: 24px; display: grid; justify-items: start; gap: .7rem; max-width: min(400px, calc(100vw - 32px)); padding: .8rem 1rem 1rem; background: var(--navy); color: var(--fg); font: 15px/1.45 var(--sans); }
 body:has(.city-page) .touch { display: none; } @media (pointer: coarse) { body:has(.city-page) .touch { display: block; } body:has(.city-page) .keys { display: none; } }
 .tip { position: fixed; z-index: 5; left: 0; top: 0; max-width: 90vw; padding: 6px 10px; overflow: hidden; text-overflow: ellipsis; background: var(--fg); color: var(--navy); font: 600 15px/1.45 var(--sans); white-space: nowrap; pointer-events: none; }

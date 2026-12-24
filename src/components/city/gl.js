@@ -6,7 +6,10 @@ export const SKY_ROW = 32, SKY_ROWS = 128; // letters in a row of names, and row
 const CELL = 32; // pixels of a letter in the atlas, 16 letters by 6
 const GLSL = `#version 300 es
 precision highp float;
-uniform mat4 vp; uniform vec3 eye, haze, ink; uniform float night, time;
+uniform mat4 vp; uniform vec3 eye, haze, ink; uniform vec2 mid; uniform float night, time;
+// the radar over the middle of the city: how many turns ago its beam passed a place
+float swept(vec2 at) { vec2 d = at - mid; return fract((time * 0.45 - atan(d.y, d.x)) / 6.28319); }
+vec2 drift(float k) { return vec2(sin(time * 0.031 + k * 6.3) * 9.0, cos(time * 0.024 + k * 9.0) * 7.0); } // a cloud's, and that of all that falls from it
 `;
 // face: 0 top, 1 and 2 the long sides, 3 front, 4 back
 const LIGHT = `
@@ -27,7 +30,8 @@ vec2 rain(vec2 p, float seed, float lod) {
   float u = fract((id.y + time * (4.0 + 8.0 * b)) / way + a * 31.0 + b);
   return step(0.3, hash(vec2(id.x, seed + 3.0))) * letter(vec2(id.x * 7.0 + seed, id.y), fract(p), lod) * vec2(pow(1.0 - u, 3.0), step(u * way, 1.0));
 }
-vec3 far(vec3 c, vec3 at) { return mix(c, haze, smoothstep(190.0, 900.0, distance(at, eye))); }
+float dots(vec2 p) { p = floor(p); return fract(p.x * 0.5 + p.y * p.y * 0.75); }
+vec3 far(vec3 c, vec3 at) { return mix(c, haze, smoothstep(190.0 + eye.y * 1.4, 900.0 + eye.y * 3.0, distance(at, eye))); } // clear from high up
 // a wall whose windows are letters: u across it, y up. In a lit wall a light runs down them.
 vec3 windows(vec3 wall, vec2 at, float seed, float lit) {
   vec2 g = at * 3.6 + 0.5, id = floor(g), wide = fwidth(g); float size = max(wide.x, wide.y), r = hash(vec2(id.x, seed));
@@ -75,18 +79,19 @@ const PARTS = [`
 layout(location=0) in vec3 p; layout(location=1) in float face;
 layout(location=3) in vec3 at; layout(location=4) in vec3 off; layout(location=5) in vec3 size; layout(location=6) in vec4 turn; // top x, top z, yaw, glow
 layout(location=7) in vec2 act; layout(location=8) in vec3 rgb;
-uniform float grow; flat out vec4 c; out vec3 world; out vec2 wall; flat out vec2 w; ${LIGHT}
+uniform float grow; uniform vec3 stand; uniform vec2 way; flat out vec4 c; out vec3 world; out vec2 wall; flat out vec2 w; ${LIGHT} // stand and way: where a walker is and where it heads
 void main() {
   vec3 q = vec3((p.x - 0.5) * size.x * mix(1.0, turn.x, p.y), p.y * size.y, (p.z - 0.5) * size.z * mix(1.0, turn.y, p.y)), o2 = off;
   float yaw = turn.z, swing = 0.0, glow = turn.w, t = time, k = act.y; int a = int(act.x);
   if (a == 1) swing = k + sin(t * 0.22 + k * 3.0) * 1.5;
   if (a == 2) { float s = fract(t * 0.09 + k); q *= (0.4 + s * 1.5) * smoothstep(1.0, 0.75, s); o2.y += s * 7.0; o2.x += s * s * 3.0; }
   if (a == 3) glow *= 0.35 + 0.65 * pow(0.5 + 0.5 * sin(t * 2.4 + k * 6.3), 2.0);
+  if (a == 7) glow *= 0.22 + 1.1 * exp(-swept(at.xz) * 7.0);
   if (a == 4) o2 += vec3(sin(t * 0.7 + k * 6.3) * 0.8, sin(t * 1.1 + k * 9.0) * 0.45, cos(t * 0.5 + k * 4.0) * 0.4);
   if (a == 5 || a == 6) { swing = k + t * 0.16; float up = sin(t * 7.0 + k * 20.0) * 0.45; q.y += (a == 5 ? p.x : 1.0 - p.x) * up; o2.y += sin(t * 0.4 + k) * 1.5; }
   float cy = cos(yaw), sy = sin(yaw), cs = cos(swing), ss = sin(swing);
   q = o2 + vec3(q.x * cy - q.z * sy, q.y, q.x * sy + q.z * cy); q.xz = vec2(q.x * cs - q.z * ss, q.x * ss + q.z * cs);
-  world = at + q * vec3(1.0, grow, 1.0); wall = vec2(face < 2.5 ? (p.x - 0.5) * size.x : (p.z - 0.5) * size.z, p.y * size.y);
+  world = at + q * vec3(1.0, grow, 1.0); world = stand + vec3(world.x * way.x - world.z * way.y, world.y, world.x * way.y + world.z * way.x); wall = vec2(face < 2.5 ? (p.x - 0.5) * size.x : (p.z - 0.5) * size.z, p.y * size.y);
   c = vec4(rgb * shade(face), glow); w = vec2(k * 255.0, glow < 0.0 && face > 0.5 ? 1.0 : 0.0); gl_Position = vp * vec4(world, 1.0);
 }`, `flat in vec4 c; in vec3 world; in vec2 wall; flat in vec2 w; uniform float beam; ${PIXEL}
 void main() {
@@ -118,7 +123,7 @@ void main() { o = vec4(far(mix(dusk(c.rgb), c.rgb, clamp(c.a, 0.0, 1.0)), world)
 // A city block's ground: street, kerb and yard are read off the position on the lattice, so blocks join without a seam.
 const GROUND = [`
 layout(location=0) in vec3 p; layout(location=1) in float face; layout(location=3) in vec3 at;
-uniform float grow, rim; uniform vec2 mid; out vec3 world; flat out vec2 k; ${LIGHT}
+uniform float grow, rim; out vec3 world; flat out vec2 k; ${LIGHT}
 void main() {
   float m = 1.0 + rim * 1.5; vec2 a = at.xy * 9.0 - m, b = at.xy * 9.0 + 9.0 + m; float top = rim > 0.5 ? 0.16 : 0.3;
   world = vec3(mix(a.x, b.x, p.x), p.y * top - 0.02, mix(a.y, b.y, p.z)); k = vec2(at.z, shade(face));
@@ -140,18 +145,29 @@ void main() {
 const AIR = `
 uniform float sharp; // pixels a radian takes
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y); }
-float dots(vec2 p) { p = floor(p); return fract(p.x * 0.5 + p.y * p.y * 0.75); }
+uniform vec3 sun, moon; uniform float phase;
+// where a direction falls on a disc in the sky, in radii and in coarse steps like the letters
+vec2 disc(vec3 d, vec3 to, float r) { vec3 side = normalize(cross(to, vec3(0, 1, 0))); vec2 q = dot(d, to) > 0.0 ? vec2(dot(d, side), dot(d, cross(side, to))) / r : vec2(99.0); return (floor(q * 9.0) + 0.5) / 9.0; }
+const vec3 SEAS[9] = vec3[9](vec3(-0.3, 0.48, 0.32), vec3(0.24, 0.42, 0.21), vec3(0.42, 0.13, 0.24), vec3(-0.62, 0.12, 0.27), vec3(0.72, 0.29, 0.12), vec3(-0.22, -0.32, 0.2), vec3(0.66, -0.08, 0.16), vec3(0.45, -0.22, 0.11), vec3(-0.52, -0.38, 0.12)); // the dark plains of the moon, where they are
+vec3 lights(vec3 d) {
+  vec2 s = disc(d, sun, 0.052), m = disc(d, moon, 0.046); float a = length(s), b = length(m), ray = atan(s.y, s.x) / 6.28319 * 12.0;
+  float day = step(a, 1.0) + 0.7 * step(1.25, a) * step(a, 1.75 + 0.2 * sin(time * 1.3)) * step(abs(fract(ray) - 0.5), 0.17);
+  float turn = cos(6.28319 * phase), rim = sqrt(max(0.0, 1.0 - m.y * m.y)), full = step(b, 1.0) * (phase < 0.5 ? step(turn * rim, m.x) : step(m.x, -turn * rim));
+  float sea = 0.0; for (int i = 0; i < 9; i++) sea = max(sea, step(distance(m, SEAS[i].xy), SEAS[i].z));
+  return mix(ink, vec3(1.0), 0.72) * (day + full * (1.0 - 0.45 * sea)) + ink * (0.06 * step(b, 1.0) + 0.5 * exp(-a * 0.9) + 0.32 * exp(-b * 1.1));
+}
 // what one sees in a direction: haze, clouds in a few shades like an old screen has them, and names that fall
 vec3 sky(vec3 d, bool clouds) {
   float run = max(length(d.xz), 0.001), up = d.y / run, turn = atan(d.x, -d.z) / 6.28319, off = smoothstep(0.0, 0.12, up);
-  vec3 c = haze * mix(1.0, 0.22, smoothstep(0.0, 0.5, up));
+  vec3 c = haze * mix(1.0, 0.22, smoothstep(0.0, 0.5, up)), shine = lights(d);
   if (clouds) {
     vec2 q = d.xz / (d.y + 0.09 * run) * 0.9 + time * vec2(0.012, 0.02); float n = 0.0, k = 0.52, s = 1.0;
     for (int i = 0; i < 5; i++) { n += k * noise(q * s + float(i) * 17.0); k *= 0.5; s *= 2.1; }
     float body = smoothstep(0.42, 0.86, n), edge = smoothstep(0.36, 0.5, n) - smoothstep(0.5, 0.72, n), glow = pow(max(0.0, sin(time * 0.21) * sin(turn * 9.0 + time * 0.05)), 6.0);
     float v = (body * (0.3 + 1.1 * exp(-up * 3.2)) + edge * 0.35 + glow * body * 1.4) * off, grid = dots(gl_FragCoord.xy / 3.0) + 0.25 * dots(gl_FragCoord.xy / 6.0);
-    c += ink * floor(v * 6.0 + grid * 0.8) / 6.0 * mix(0.3, 0.2, night);
+    c += ink * floor(v * 6.0 + grid * 0.8) / 6.0 * mix(0.3, 0.2, night); shine *= 1.0 - 0.75 * min(1.0, v);
   }
+  c += shine;
   for (int i = 0; i < (clouds ? 3 : 1); i++) { // the far ones are small, slow and dim
     float n = i == 0 ? 230.0 : i == 1 ? 400.0 : 120.0; vec2 r = rain(vec2(turn * n, up * n / 6.28319), float(i) * 11.0 + 1.0, log2(${CELL}.0 * n / 6.28319 / sharp));
     c += (ink * r.x + mix(ink, vec3(1.0), 0.6) * r.y) * off * (i == 0 ? 0.5 : i == 1 ? 0.32 : 0.62);
@@ -161,15 +177,26 @@ vec3 sky(vec3 d, bool clouds) {
 `;
 
 const SEA = [`
-layout(location=0) in vec3 p; uniform vec2 mid; out vec3 world;
+layout(location=0) in vec3 p; out vec3 world;
 void main() { world = vec3(mid.x + (p.x * 2.0 - 1.0) * 1600.0, 0.0, mid.y + (p.z * 2.0 - 1.0) * 1600.0); gl_Position = vp * vec4(world, 1.0); }`, `in vec3 world; ${PIXEL} ${AIR}
+float lanes(float f, float soft) { f = abs(f); return 1.0 - smoothstep(0.014, 0.014 + soft, min(f, abs(f - 0.13))); }
+// from high up the sea is a circuit board: tiles of three lanes that always meet at their edges, and a chip here and there
+float board(vec2 at) {
+  vec2 g = at / 15.0, q = fract(g), c = abs(q - 0.5); float r = hash(floor(g) + 3.0), soft = max(fwidth(g.x), fwidth(g.y)) * 1.2, edge = max(c.x, c.y);
+  if (r < 0.7) { if (r < 0.35) q.x = 1.0 - q.x; return lanes(abs(q.x - q.y) - 0.5, soft * 1.4); }
+  float cross = max(lanes(q.x - 0.5, soft), lanes(q.y - 0.5, soft)); if (r < 0.86) return cross;
+  return edge < 0.29 ? 0.35 + 0.65 * smoothstep(0.03, 0.0, abs(edge - 0.27)) : cross;
+}
 void main() {
   vec2 g = world.xz / 18.0, d = fwidth(g), l = abs(fract(g) - 0.5) / d; // the chart's grid
   float k = (1.0 - min(min(l.x, l.y), 1.0)) * clamp(1.0 - max(d.x, d.y) * 3.0, 0.0, 1.0);
   vec2 s = world.xz * vec2(0.5, 1.7), id = floor(s); float r = hash(id), wave = step(0.93, r) * step(0.35, abs(fract(s.x) - 0.5) + 0.36) * step(abs(fract(s.y) - 0.5), 0.13);
   wave *= max(0.0, sin(time * 0.9 + r * 400.0)) * clamp(1.0 - fwidth(s.y) * 1.2, 0.0, 1.0);
   vec3 to = normalize(world - eye); float graze = pow(1.0 - abs(to.y), 3.0); to.y = abs(to.y) + 0.004 * sin(world.z * 0.8 + time) * sin(world.x * 0.5 - time * 0.7);
-  o = vec4(far(ink * (0.022 + 0.07 * k + 0.4 * wave) + sky(to, false) * graze * 0.8, world), 1.0); // the names again, upside down
+  float high = smoothstep(55.0, 150.0, eye.y), age = swept(world.xz), r2 = distance(world.xz, mid), beam = exp(-age * 15.0) * smoothstep(520.0, 330.0, r2), ring = 1.0 - min(abs(fract(r2 / 55.0) - 0.5) / fwidth(r2 / 55.0), 1.0);
+  float light = 0.022 + 0.07 * k * (1.0 - high) + 0.4 * wave * (1.0 - high) + beam * (0.09 + 0.3 * ring) + 0.35 * smoothstep(0.003, 0.0, age) * beam;
+  if (high > 0.0) { float t = board(world.xz); light += high * t * (0.2 + 0.7 * beam + 0.9 * pow(fract((world.x + world.z * 0.7) * 0.011 - time * 0.13), 14.0)) * smoothstep(900.0, 300.0, r2); }
+  o = vec4(far(ink * light + sky(to, false) * graze * 0.8, world), 1.0); // the names again, upside down
 }`];
 
 const SKY = [`layout(location=0) in vec3 p; uniform vec3 ahead, across, above; out vec3 to;
@@ -179,19 +206,37 @@ void main() { o = vec4(sky(normalize(to), true), 1.0); }`];
 
 // The same names, falling between the islands: tall strips that turn to the eye.
 const FALL = [`
-layout(location=0) in vec3 p; layout(location=3) in vec4 at; // x, z, width, seed
-uniform float grow; out vec2 cell; out vec3 world; flat out float seed;
+layout(location=0) in vec3 p; layout(location=3) in vec4 at; layout(location=4) in vec2 from; // x, z, width, seed; the cloud's height and drift
+uniform float grow; out vec2 cell; out vec3 world; flat out float seed, top;
 void main() {
-  vec2 to = normalize(at.xy - eye.xz), m = at.xy + vec2(-to.y, to.x) * at.z * (p.x - 0.5); float y = p.z * 80.0;
+  vec2 a = at.xy + drift(from.y), to = normalize(a - eye.xz), m = a + vec2(-to.y, to.x) * at.z * (p.x - 0.5); float y = p.z * from.x; top = from.x;
   world = vec3(m.x, y, m.y); cell = vec2(p.x * 0.998 + 0.001, y / at.z); seed = at.w; gl_Position = grow > 0.99 ? vp * vec4(world, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
-}`, `in vec2 cell; in vec3 world; flat in float seed; ${PIXEL}
+}`, `in vec2 cell; in vec3 world; flat in float seed, top; ${PIXEL}
 void main() {
   float away = distance(world, eye); vec2 r = rain(vec2(seed + cell.x, cell.y), 5.0, log2(fwidth(cell.y) * ${CELL}.0));
-  o = vec4((ink * r.x + mix(ink, vec3(1.0), 0.6) * r.y) * smoothstep(30.0, 65.0, away) * (1.0 - smoothstep(150.0, 520.0, away)) * smoothstep(80.0, 55.0, world.y) * 0.75, 1.0);
+  o = vec4((ink * r.x + mix(ink, vec3(1.0), 0.6) * r.y) * smoothstep(30.0, 65.0, away) * (1.0 - smoothstep(150.0, 520.0, away)) * smoothstep(top + 1.0, top - 6.0, world.y) * 0.8 * (1.0 - 0.8 * smoothstep(70.0, 170.0, eye.y)), 1.0);
 }`];
 
-/** What a loose part can do: swing like a crane's arm, rise like smoke, blink, hover, or fly in a circle on two wings. */
-export const ACT = { swing: 1, rise: 2, blink: 3, hover: 4, wingR: 5, wingL: 6 };
+// The clouds: flat boxes with ragged edges, written over with the names they let fall. Seen from above they thin out.
+const CLOUD = [`
+layout(location=0) in vec3 p; layout(location=1) in float face;
+layout(location=3) in vec4 at; layout(location=4) in vec3 off; layout(location=5) in vec3 size;
+uniform float grow; out vec3 world; out vec2 wall; flat out vec2 k; ${LIGHT}
+void main() {
+  vec3 q = off + vec3((p.x - 0.5) * size.x, p.y * size.y, (p.z - 0.5) * size.z); world = at.xyz + q; world.xz += drift(at.w);
+  wall = (face < 0.5 ? q.xz : face < 2.5 ? q.xy : q.zy) / 1.3 + at.w * 640.0; k = vec2(at.w, face < 0.5 && size.y < 0.0 ? 0.6 : shade(face));
+  gl_Position = grow > 0.99 ? vp * vec4(world, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+}`, `in vec3 world; in vec2 wall; flat in vec2 k; ${PIXEL}
+void main() {
+  vec2 id = floor(wall); float away = distance(world, eye), size = max(fwidth(wall.x), fwidth(wall.y)), r = hash(vec2(id.x, k.x));
+  float there = mix(0.95, 0.24, smoothstep(50.0, 130.0, eye.y)) * smoothstep(14.0, 45.0, away);
+  if (hash(id + 2.0) < 0.14 || dots(gl_FragCoord.xy / 2.0) + 0.12 > there) discard;
+  float run = pow(1.0 - fract((id.y + time * (1.0 + 2.0 * r)) / 13.0 + r * 9.0), 3.0), mark = letter(id, fract(wall), log2(size * ${CELL}.0)) * clamp(1.5 - size * 1.4, 0.0, 1.0);
+  o = vec4(far(haze * 0.7 + ink * k.y * (0.17 + 0.07 * hash(id)) + mark * mix(ink, vec3(1.0), run * 0.5) * (0.2 + 0.8 * run) * k.y, world), 1.0);
+}`];
+
+/** What a loose part can do: swing like a crane's arm, rise like smoke, blink, hover, fly in a circle on two wings, or flash when the radar passes. */
+export const ACT = { swing: 1, rise: 2, blink: 3, hover: 4, wingR: 5, wingL: 6, echo: 7 };
 
 export function makeGl(gl, rows) {
   const program = ([vertex, fragment]) => {
@@ -246,12 +291,13 @@ export function makeGl(gl, rows) {
   const floats = (...sizes) => { let from = 0; const layout = sizes.map((n, i) => { const at = [3 + i, n, gl.FLOAT, from]; from += n * 4; return at; }); return instances(from, layout); };
 
   return {
-    programs: { buildings: program(BUILDINGS), parts: program(PARTS), movers: program(MOVERS), ground: program(GROUND), sea: program(SEA), sky: program(SKY), fall: program(FALL) },
+    programs: { buildings: program(BUILDINGS), parts: program(PARTS), movers: program(MOVERS), ground: program(GROUND), sea: program(SEA), sky: program(SKY), fall: program(FALL), cloud: program(CLOUD) },
     buildings: (data) => instances(8, [[3, 2, gl.UNSIGNED_SHORT, 0], [4, 4, gl.UNSIGNED_BYTE, 4]]).set(data),
     parts: (data) => floats(3, 3, 3, 4, 2, 3).set(data),
     movers: (data) => floats(4, 4, 4, 3, 3).set(data),
     ground: (data) => floats(3).set(data),
-    fall: (data) => floats(4).set(data),
+    fall: (data) => floats(4, 2).set(data),
+    cloud: (data) => floats(4, 3, 3).set(data),
     // one flat box without instances of its own, for the sea and the sky
     plain: (() => { const one = floats(3).set(new Float32Array(3)); return () => one.draw(6); })(),
   };

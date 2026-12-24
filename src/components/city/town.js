@@ -94,6 +94,21 @@ const DRAW = {
   },
 };
 
+/** The two who walk through the town in colours of their own. They face along x; engine.js says where they are. */
+export const WALKERS = {
+  rabbit(b) {
+    const w = '#ffffff', on = { glow: 1 };
+    b(0, 0.16, 0, 0.74, 0.42, 0.42, w, { ...on, tx: 0.8, tz: 0.8 }); b(-0.2, 0.1, 0, 0.44, 0.46, 0.5, w, { ...on, tx: 0.7, tz: 0.8 }); b(0.42, 0.46, 0, 0.36, 0.32, 0.32, w, { ...on, tx: 0.85, tz: 0.85 }); b(-0.46, 0.28, 0, 0.18, 0.18, 0.18, w, on);
+    for (const z of [-0.09, 0.09]) { b(0.33, 0.76, z, 0.1, 0.5, 0.1, w, { ...on, tx: 0.6, tz: 0.6 }); b(0.385, 0.8, z, 0.02, 0.32, 0.05, '#ff9ac0', on); b(0.5, 0.62, z * 1.75, 0.08, 0.08, 0.03, '#ff2a4a', on); b(-0.12, 0, z * 1.9, 0.38, 0.13, 0.12, w, on); b(0.27, 0, z * 1.5, 0.13, 0.2, 0.1, w, on); }
+  },
+  person(b) {
+    const red = '#ff1a30', on = { glow: 1 };
+    for (const z of [-0.055, 0.055]) b(0, 0, z, 0.09, 0.18, 0.08, '#1c1024', on);
+    b(0, 0.14, 0, 0.3, 0.34, 0.34, red, { ...on, tx: 0.55, tz: 0.65 }); b(0, 0.46, 0, 0.17, 0.2, 0.25, red, { ...on, tz: 1.15 }); for (const z of [-0.17, 0.17]) b(0, 0.36, z, 0.09, 0.3, 0.07, red, on);
+    b(0, 0.67, 0, 0.16, 0.17, 0.16, '#f0b48a', on); b(-0.03, 0.7, 0, 0.17, 0.18, 0.19, '#2a140a', on);
+  },
+};
+
 /** The middle of each plot, in the order of PLACES. */
 export const plots = (plan) => PLACES.map((p, i) => ({ ...p, x: plan.town.x + (i % plan.town.w) * plan.pitch + 4.5, z: plan.town.z + Math.floor(i / plan.town.w) * plan.pitch + 4.5 }));
 
@@ -109,9 +124,9 @@ export function standing(plan, { spot, tall }) {
     b(0, 0, 0, 0.32, 4.4, 0.32, '#ffe45c'); b(1.5, 4, 0, 5.4, 0.3, 0.3, '#ffe45c', swing); b(-1.3, 3.5, 0, 0.7, 0.6, 0.5, '#0a1247', swing); b(3.2, 1.8, 0, 0.08, 2.2, 0.08, '#cdd6ff', swing);
   }
   for (const [i] of plan.beacons) {
-    const at = spot(i, tall(i)), k = (i % 17) / 17;
-    solid.on(at)(0, 0, 0, 0.5, 0.6, 0.5, '#ffffff', { glow: 1, act: ACT.blink, k });
-    light.on(at)(0, 0.5, 0, 0.55, 26, 0.55, '#ff5a7a', { glow: 0.75, act: ACT.blink, k });
+    const at = spot(i, tall(i));
+    solid.on(at)(0, 0, 0, 0.5, 0.6, 0.5, '#ffffff', { glow: 1, act: ACT.echo });
+    light.on(at)(0, 0.5, 0, 0.55, 26, 0.55, '#ff5a7a', { glow: 0.9, act: ACT.echo });
   }
   // rails over the streets; two lines on one street share them
   const laid = new Set(), P = plan.pitch;

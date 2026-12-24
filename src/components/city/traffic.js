@@ -1,5 +1,6 @@
 // What moves through the city, and what each of them stands for: a car is a ref that gained stars this week, a train
-// joins two islands that share refs, a boat brings one of the newest refs. The people on the pavements are only people.
+// joins two islands that share refs, a boat brings one of the newest refs. The people on the pavements are only people,
+// but a white rabbit and one person in red walk among them (WALKERS in town.js, and what they do in engine.js).
 import { rgb } from './town';
 
 const PAINT = ['#ffffff', '#ffe45c', '#ff6fa8', '#46cdff', '#ff8644', '#a3de54'], pick = (i) => (i * 0.618034) % 1;
@@ -33,5 +34,10 @@ export function traffic(plan) {
     const v = { loop, start: pick(n) * around(loop), speed: (n % 2 ? 1 : -1) * (0.22 + pick(n * 3) * 0.2), lane: 0.9 + pick(n * 5) * 0.12, bend: 0.05 };
     box(v, 0, [0.13, 0.24, 0.16], 0.31, PAINT[(n * 5) % PAINT.length]); box(v, 0, [0.11, 0.12, 0.11], 0.55, n % 3 ? '#f0b48a' : '#7a4a2c');
   }
-  return { rides, boxes: new Float32Array(boxes) };
+  const { town: t, pitch: P } = plan, all = [t.x, t.z, t.x + t.w * P, t.z + t.d * P];
+  const walkers = [
+    { kind: 'rabbit', loop: all, start: around(all) * 0.52, speed: 2.4, lane: 0.95, bend: 0.3, y: 0.8, back: 5.2, up: 1.9, wide: 14 },
+    { kind: 'person', loop: [t.x + P, t.z + P, t.x + 3 * P, t.z + 2 * P], start: P * 4, speed: 0.42, lane: 0.98, bend: 0.1, y: 0.75, back: 3, up: 0.8, wide: 8 },
+  ].map(ride);
+  return { rides, walkers, boxes: new Float32Array(boxes) };
 }
