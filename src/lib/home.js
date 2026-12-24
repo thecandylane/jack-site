@@ -1,11 +1,12 @@
 // The home page's words. page.js lays them out; nothing here knows how it looks.
+import { EMAIL } from './contact.js';
+
 export const RADAR = 'https://ref.lookit.space';
 
 // The copy follows the owner's LinkedIn wording. Work, security and education copy is factual and resume-style, without
 // leading "I"; only the personal ABOUT paragraphs speak in first person.
-// Laid out by Pretext around the draggable radar disc (FlowText).
 export const INTRO = "My recent specialty is improving agent and human collaboration while developing secure software. "
-  + "I'm an engineer at FarmMind, I build ref-radar on the side, and my degree is a bachelor's in computer science from LSU, with a cybersecurity concentration, December 2026.";
+  + "I'm a software engineer at FarmMind, and I build ref-radar on the side. I graduated from LSU on December 17, 2026 with a bachelor's in computer science and a cybersecurity concentration.";
 
 export const ABOUT = [
   "I've worked on custom 3D printer and PC builds, Klipper and GPU overclocking, custom MIDI software in Max/MSP and Pure Data, "
@@ -27,7 +28,7 @@ export const TOOLS = [
 
 export const WORK = [
   {
-    role: 'AI and Cyber Engineer', org: 'FarmMind', when: 'April 2026 to present', href: 'https://farmmind.org', more: '/farmmind',
+    role: 'Software Engineer', org: 'FarmMind', when: 'April 2026 to present', href: 'https://farmmind.org', more: '/farmmind',
     what: 'A Baton Rouge company making farming and agriculture a more forgiving industry. Platform features, uptime and user protection.',
     points: [
       'Led fully offline speech-to-speech and document translation on on-device speech-to-text, text-to-speech and translation models (ONNX, sherpa-onnx). Credited publicly by FarmMind.',
@@ -87,7 +88,7 @@ export const SECURITY = [
 ];
 
 export const EDUCATION = [
-  ['Louisiana State University', "Bachelor of Science in computer science, cybersecurity concentration, College of Engineering, December 2026."],
+  ['Louisiana State University', "Bachelor of Science in computer science, cybersecurity concentration, College of Engineering. Graduated December 17, 2026."],
   ['Honors and clubs', "Board of Supervisors Scholarship, S&B Engineers and Constructors Scholarship, President's Honor Roll. Co-founded and led the Web Application Development Club, 2024 to 2025. Member of the Security Society."],
   ['Coursework', 'Computer networks, operating systems, cryptography, reverse engineering and software exploitation, and AI and LLM development.'],
   ['Baton Rouge Community College', 'Computer science with a cybersecurity concentration, 2023 to 2024.'],
@@ -104,7 +105,7 @@ export const CERTS = [
 ];
 
 export const CONTACT = [
-  ['Email', 'jschli3@lsu.edu', 'mailto:jschli3@lsu.edu'],
+  ['Email', EMAIL, `mailto:${EMAIL}`],
   ['Resume', 'security engineering, one page PDF', '/Jack_Schliewe_Resume.pdf'],
   ['Resume (AI)', 'AI engineering, one page PDF', '/Jack_Schliewe_Resume_AI.pdf'],
   ['Resume (full-stack)', 'full-stack, one page PDF', '/Jack_Schliewe_Resume_FullStack.pdf'],

@@ -37,3 +37,6 @@ next-env.d.ts
 /.open-next/
 /.wrangler/
 .dev.vars*
+
+# drawn up from ref-radar's catalog before each build (scripts/city.mjs)
+/public/city/

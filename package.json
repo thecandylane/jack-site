@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/city.mjs --keep",
     "dev": "next dev",
+    "prebuild": "node scripts/city.mjs",
     "build": "next build",
     "start": "next start",
     "test": "node --test src/lib/ src/content/",

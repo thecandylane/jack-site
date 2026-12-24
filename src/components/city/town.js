@@ -1,0 +1,130 @@
+// The buildings of this site's own town, and the other loose parts of the city: trees, cranes, rails, beacons, birds.
+// A part is a box: where it stands, how large it is, how its top narrows, and what it does (ACT in gl.js).
+import { PLACES } from '@/lib/places';
+import { ACT } from './gl';
+
+export const rgb = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255);
+
+/** Collects parts for one buffer. `x, y, z` is the middle of the box's floor, seen from `at`. */
+export function parts() {
+  const out = [];
+  const on = (at) => (x, y, z, w, h, d, color, { tx = 1, tz = 1, yaw = 0, glow = 0, act = 0, k = 0 } = {}) => {
+    out.push(...at, x, y, z, w, h, d, tx, tz, yaw, glow, act, k, ...rgb(color));
+  };
+  return { on, data: () => new Float32Array(out) };
+}
+const WINDOWS = { glow: -1 };
+
+// a free plot: a fence and a sign that waits for a page
+function fenced(b) {
+  b(0, 0, 0, 6.2, 0.06, 6.2, '#3aa364');
+  for (let i = 0; i <= 6; i++) for (const s of [-3, 3]) { b(-3 + i, 0, s, 0.16, 0.8, 0.16, '#f6ecd9'); b(s, 0, -3 + i, 0.16, 0.8, 0.16, '#f6ecd9'); }
+  for (const s of [-3, 3]) { b(0, 0.5, s, 6, 0.12, 0.1, '#f6ecd9'); b(s, 0.5, 0, 0.1, 0.12, 6, '#f6ecd9'); }
+  b(0.4, 0, 0, 0.2, 2.2, 0.2, '#8d6a42'); b(0.4, 1.5, 0.12, 2.2, 1, 0.12, '#ffe45c');
+}
+
+// Each plot is seven cells wide; x and z run from -3.5 to 3.5 and the visitor looks from +z.
+const DRAW = {
+  forge(b, light) { // a brick hall with two chimneys and a fire inside
+    b(0, 0, -0.4, 5.8, 2.5, 4, '#b23c34');
+    for (const x of [-1.93, 0, 1.93]) b(x, 2.5, -0.4, 1.93, 1.1, 4, '#7d2622', { tx: 0 });
+    for (const [x, k] of [[-1.9, 0], [1.9, 0.5]]) {
+      b(x, 0, -2.7, 1, 7.6, 1, '#d9604a', { tx: 0.72, tz: 0.72 }); b(x, 7.6, -2.7, 0.95, 0.35, 0.95, '#5c1b1a');
+      for (let i = 0; i < 5; i++) b(x, 7.8, -2.7, 0.8, 0.8, 0.8, '#c9d2f2', { act: ACT.rise, k: k * 0.2 + i / 5 });
+    }
+    b(0, 0, 1.62, 2, 1.7, 0.1, '#ff9a2e', { glow: 1, act: ACT.blink, k: 0.2 });
+    light(0, 0.02, 2.6, 2.6, 0.02, 2, '#ff7a1e', { glow: 0.5, act: ACT.blink, k: 0.2 });
+    b(2.3, 0, 2.6, 0.7, 0.55, 0.5, '#2b3052'); b(2.3, 0.55, 2.6, 1.5, 0.4, 0.6, '#454c78');
+  },
+  lab(b) { // a white laboratory under a large green flask
+    b(0, 0, 0, 5.6, 1.9, 4.6, '#eef2ff', WINDOWS); b(0, 1.9, 0, 5.9, 0.2, 4.9, '#aebcf0');
+    for (const yaw of [0, Math.PI / 4]) {
+      b(0, 2.1, 0, 3.6, 3, 3.6, '#43dd8b', { tx: 0.3, tz: 0.3, yaw, glow: 0.55 });
+      b(0, 5.1, 0, 1.08, 1.5, 1.08, '#d6fff0', { yaw, glow: 0.3 }); b(0, 6.6, 0, 1.5, 0.28, 1.5, '#ffffff', { yaw, glow: 0.3 });
+    }
+    for (let i = 0; i < 4; i++) b(0, 6.8, 0, 0.5, 0.5, 0.5, '#8dffc4', { act: ACT.rise, k: i / 4, glow: 0.8 });
+  },
+  headers(b) { // a gatehouse: what may come in and what may not
+    for (const x of [-2.2, 2.2]) {
+      b(x, 0, 0, 2, 5, 2.2, '#aebbe8'); b(x, 5, 0, 2.4, 0.5, 2.6, '#8795cf'); b(x, 5.5, 0, 2.3, 2, 2.5, '#46cdff', { tx: 0, tz: 0 });
+      b(x, 2.9, 1.12, 0.45, 0.9, 0.05, '#ffd98a', { glow: 0.9 });
+    }
+    b(0, 0, 0, 2.6, 3.7, 1.4, '#97a5dc'); for (const x of [-0.95, 0, 0.95]) b(x, 3.7, 0, 0.5, 0.45, 1.4, '#aebbe8');
+    b(0, 0, 0.72, 1.6, 2.3, 0.08, '#141c4d'); for (const x of [-0.5, 0, 0.5]) b(x, 0, 0.8, 0.1, 2.3, 0.06, '#ffe45c', { glow: 0.3 });
+  },
+  coolfolio(b, light) { // the concert of 2024: a stage, a screen, and cards that will not be caught
+    b(0, 0, 0, 6.4, 0.6, 4.6, '#1c1440'); b(0, 0.6, -1.9, 5.4, 4, 0.2, '#c23cff', { glow: 0.85, act: ACT.blink, k: 0.6 });
+    for (const x of [-3, 3]) b(x, 0.6, -1.6, 0.4, 5.6, 0.4, '#8f9bd8'); b(0, 6, -1.6, 6.6, 0.4, 0.5, '#8f9bd8');
+    for (const [i, color] of ['#ffffff', '#ffe45c', '#5af2d6', '#ff8dba', '#ffb62e'].entries()) b(-2.2 + i * 1.1, 1.8 + (i % 2) * 1.6, 0.6 + (i % 3) * 0.5, 1.15, 0.8, 0.08, color, { act: ACT.hover, k: i / 5, glow: 0.7 });
+    for (const [x, color] of [[-1.9, '#ff3ca8'], [0, '#5a7dff'], [1.9, '#ffb62e']]) light(x, 0.6, -0.4, 2.2, 5.4, 2, color, { tx: 0.08, tz: 0.08, glow: 0.3, act: ACT.blink, k: x });
+  },
+  blog(b) { // a pile of books
+    let y = 0;
+    for (const [w, d, h, color, yaw] of [[5.6, 4, 1.15, '#ff6fa8', 0.05], [5, 3.6, 0.95, '#46cdff', -0.14], [5.2, 3.5, 1.2, '#ffe45c', 0.12], [4.2, 3, 0.9, '#43dd8b', -0.25]]) {
+      b(0, y, 0, w, 0.16, d, color, { yaw }); b(0, y + 0.16, 0, w * 0.94, h - 0.32, d * 0.93, '#fbf6e6', { yaw }); b(0, y + h - 0.16, 0, w, 0.16, d, color, { yaw });
+      y += h;
+    }
+    b(1.1, y, 0.2, 0.3, 2.6, 0.3, '#ffb62e', { yaw: 0.4 }); b(1.1, y + 2.6, 0.2, 0.3, 0.6, 0.3, '#fbf6e6', { yaw: 0.4, tx: 0, tz: 0 });
+  },
+  you(b) { // a statue of the visitor
+    b(0, 0, 0, 3.6, 0.8, 3.6, '#8795cf'); b(0, 0.8, 0, 2.6, 0.6, 2.6, '#aebbe8');
+    for (const x of [-0.38, 0.38]) b(x, 1.4, 0, 0.6, 1.9, 0.7, '#2a3fc4');
+    b(0, 3.3, 0, 1.6, 1.9, 0.85, '#ff8dba'); for (const x of [-1.05, 1.05]) b(x, 3.5, 0, 0.44, 1.65, 0.6, '#f0b48a');
+    b(0, 5.25, 0, 1.05, 1.1, 1, '#f0b48a'); b(0, 6.2, 0, 1.15, 0.35, 1.1, '#43210f');
+  },
+  farmmind(b) { // a red barn, a silo and some rows of green
+    b(-0.7, 0, -0.8, 3.8, 2, 3.8, '#d8402f'); b(-0.7, 2, -0.8, 4.1, 1, 4, '#f5efe0', { tx: 0.62 }); b(-0.7, 3, -0.8, 2.54, 0.8, 4, '#f5efe0', { tx: 0 });
+    b(-0.7, 0, 1.12, 1.5, 1.5, 0.08, '#f5efe0'); for (const yaw of [0, Math.PI / 4]) { b(2.2, 0, -1.4, 1.4, 4.4, 1.4, '#c9d2f2', { yaw }); b(2.2, 4.4, -1.4, 1.4, 0.8, 1.4, '#15a47e', { yaw, tx: 0.2, tz: 0.2 }); }
+    for (let i = 0; i < 7; i++) b(-3 + i, 0, 2.5, 0.4, 0.35, 1.5, i % 2 ? '#a3de54' : '#43dd8b');
+  },
+  music(b) { // two speaker stacks and a keyboard between them
+    b(0, 0, 0, 6.2, 0.3, 5.4, '#2b3052');
+    for (const [x, k] of [[-2.2, 0], [2.2, 0.5]]) {
+      b(x, 0.3, -1.3, 1.7, 4.8, 1.6, '#5a2fb8');
+      for (const [y, r] of [[0.6, 1.25], [2.1, 1.25], [3.7, 0.8]]) { b(x, y, -0.48, r, r, 0.08, '#0a1247'); b(x, y + r * 0.3, -0.42, r * 0.4, r * 0.4, 0.08, '#ff8dba', { glow: 1, act: ACT.blink, k }); }
+    }
+    b(0, 0.3, 1.3, 5.6, 1, 1.9, '#ff6fa8'); b(0, 1.3, 0.55, 5.6, 0.5, 0.4, '#ff6fa8');
+    for (let i = 0; i < 10; i++) b(-2.34 + i * 0.52, 1.3, 1.5, 0.46, 0.14, 1.3, '#ffffff', { glow: 0.5 });
+    for (const i of [0, 1, 3, 4, 5, 7, 8]) b(-2.08 + i * 0.52, 1.44, 1.2, 0.28, 0.14, 0.75, '#0a1247');
+    for (const [i, color] of ['#ffe45c', '#5af2d6', '#ffb62e', '#46cdff'].entries()) b(-1.8 + i * 1.2, 1.8, 0.55, 0.3, 0.25, 0.3, color, { glow: 0.8 });
+  },
+  'air-guitar': (b) => {
+    fenced(b); // and a guitar leaning on the sign
+    b(-1.6, 0, 0.9, 1.3, 1.1, 0.35, '#ff8644'); b(-1.6, 1.1, 0.9, 0.95, 0.8, 0.35, '#ff8644'); b(-1.6, 1.9, 0.9, 0.24, 1.9, 0.2, '#43210f'); b(-1.6, 3.8, 0.9, 0.42, 0.55, 0.2, '#f6ecd9');
+  },
+};
+
+/** The middle of each plot, in the order of PLACES. */
+export const plots = (plan) => PLACES.map((p, i) => ({ ...p, x: plan.town.x + (i % plan.town.w) * plan.pitch + 4.5, z: plan.town.z + Math.floor(i / plan.town.w) * plan.pitch + 4.5 }));
+
+/** Everything that stands: [solid parts, beams of light]. `tall(i)` is the height of a building, `spot(i)` its place. */
+export function standing(plan, { spot, tall }) {
+  const solid = parts(), light = parts();
+  for (let i = 0; i < 14; i++) plan.trees.push([plan.town.x + (plan.town.w - 1) * plan.pitch + 1 + (i * 5) % 7, plan.town.z + (plan.town.d - 1) * plan.pitch + 1 + (i * 3) % 7]); // the last block is a park
+  for (const p of plots(plan)) { const b = solid.on([p.x, 0.3, p.z]); DRAW[p.key]((x, y, z, w, h, d, color, more) => b(x, y, z, w, h, d, color, { glow: 0.28, ...more }), light.on([p.x, 0.3, p.z])); } // lit up, so one finds them at night
+  for (const [x, z] of plan.trees) { const s = 0.8 + ((x * 7 + z * 13) % 5) / 10; solid.on([x + 0.5, 0.3, z + 0.5])(0, 0, 0, 0.75 * s, 1.25 * s, 0.75 * s, (x + z) % 3 ? '#2fae66' : '#5cc95a', { tx: 0.15, tz: 0.15, yaw: x + z }); }
+
+  for (const i of plan.cranes) {
+    const b = solid.on([...spot(i, tall(i))]), k = (i % 63) / 10, swing = { act: ACT.swing, k };
+    b(0, 0, 0, 0.32, 4.4, 0.32, '#ffe45c'); b(1.5, 4, 0, 5.4, 0.3, 0.3, '#ffe45c', swing); b(-1.3, 3.5, 0, 0.7, 0.6, 0.5, '#0a1247', swing); b(3.2, 1.8, 0, 0.08, 2.2, 0.08, '#cdd6ff', swing);
+  }
+  for (const [i] of plan.beacons) {
+    const at = spot(i, tall(i)), k = (i % 17) / 17;
+    solid.on(at)(0, 0, 0, 0.5, 0.6, 0.5, '#ffffff', { glow: 1, act: ACT.blink, k });
+    light.on(at)(0, 0.5, 0, 0.55, 26, 0.55, '#ff5a7a', { glow: 0.75, act: ACT.blink, k });
+  }
+  // rails over the streets; two lines on one street share them
+  const laid = new Set(), P = plan.pitch;
+  const rail = (x, z, w, d) => { if (laid.has(`${x},${z}`)) return; laid.add(`${x},${z}`); const b = solid.on([x, 0, z]); b(0, 3.7, 0, w || 0.62, 0.22, d || 0.62, '#dfe5ff'); b(-w * 0.25, 0, -d * 0.25, 0.26, 3.7, 0.26, '#8795cf'); b(w * 0.25, 0, d * 0.25, 0.26, 3.7, 0.26, '#8795cf'); };
+  for (const { loop: [x0, z0, x1, z1] } of plan.lines) {
+    for (let x = x0; x < x1; x += P) for (const z of [z0, z1]) rail(x + P / 2, z, P, 0);
+    for (let z = z0; z < z1; z += P) for (const x of [x0, x1]) rail(x, z + P / 2, 0, P);
+  }
+  // birds over the harbour and the four largest islands
+  const { town } = plan, flocks = [[town.x + 18, town.z + 4], ...[...plan.fields].sort((a, b) => b.n - a.n).slice(0, 4).map((f) => [f.x, f.z + f.r])];
+  for (const [f, [x, z]] of flocks.entries()) for (let i = 0; i < 9; i++) {
+    const row = Math.ceil(i / 2), k = f + (row * 1.9 + (i % 2) * 0.4) / (16 + f), b = solid.on([x, 13 + f * 1.5, z]), r = 17 + f + (i % 2 ? 1 : -1) * row * 1.1;
+    b(r + 0.4, 0, 0, 0.85, 0.07, 0.34, '#ffffff', { act: ACT.wingR, k, glow: 0.5 }); b(r - 0.4, 0, 0, 0.85, 0.07, 0.34, '#ffffff', { act: ACT.wingL, k, glow: 0.5 });
+  }
+  return [solid.data(), light.data()];
+}

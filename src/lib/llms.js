@@ -50,7 +50,7 @@ export function llmsText(posts) {
   const lines = [
     '# Jack Schliewe',
     '',
-    '> AI developer and security engineer in Baton Rouge, Louisiana. Builds ref-radar, prior art for coding agents.',
+    '> Software engineer in Baton Rouge, Louisiana. Builds ref-radar, prior art for coding agents.',
     '',
     '## Engineering profile',
     '',

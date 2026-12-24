@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 import { sweeps } from '@/lib/sweeps';
 
-// Phosphor characters falling behind every page. Pressing empty space drops a small log into the rain: each
+// Phosphor characters falling behind every page but the home page. Pressing empty space drops a small log into the rain: each
 // character that reaches it leaves its stream and is flung off to the side, like water off a log. Characters are
 // conserved: the log never creates or deletes one, and a flung character keeps its glyph and brightness. Dragging
 // moves the log; after you let go it stays a moment, then fades.
@@ -12,7 +13,12 @@ const CELL = 18, PER_COL = 2, GLYPHS = 'ｱｲｳｴｵｶｷｸｹｺｻｼｽ�
 const LOG_W = 90, LOG_HOLD = 1400, MAX_BITS = 600, GRAVITY = 0.25;
 const pick = () => GLYPHS[(Math.random() * GLYPHS.length) | 0];
 
+/** The rain falls inside the site. The home page is outside, where the city is. */
 export default function MatrixRain() {
+  return usePathname() === '/' ? null : <Rain />;
+}
+
+function Rain() {
   const ref = useRef(null);
 
   useEffect(() => {

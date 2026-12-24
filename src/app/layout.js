@@ -15,13 +15,13 @@ const jetbrains = JetBrains_Mono({
 
 export const metadata = {
   metadataBase: new URL('https://schliewesystems.com'),
-  title: 'Jack Schliewe · AI developer and security engineer',
+  title: 'Jack Schliewe · Software engineer',
   description: 'Jack Schliewe builds AI software and tests its security. He makes ref-radar, prior art for coding agents, at ref.lookit.space.',
   authors: [{ name: 'Jack Schliewe' }],
   robots: { index: true, follow: true },
   alternates: { canonical: '/', types: { 'application/rss+xml': [{ url: '/blog/rss.xml', title: 'Jack Schliewe' }] } },
   openGraph: {
-    title: 'Jack Schliewe · AI developer and security engineer',
+    title: 'Jack Schliewe · Software engineer',
     description: 'Jack Schliewe builds AI software and tests its security. He makes ref-radar, prior art for coding agents, at ref.lookit.space.',
     url: 'https://schliewesystems.com',
     siteName: 'Jack Schliewe',
@@ -30,7 +30,7 @@ export const metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Jack Schliewe · AI developer and security engineer',
+    title: 'Jack Schliewe · Software engineer',
     description: 'Jack Schliewe builds AI software and tests its security. He makes ref-radar, prior art for coding agents, at ref.lookit.space.',
   },
 };
