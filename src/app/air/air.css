@@ -35,3 +35,4 @@
   .air-now .big { font-size: 48px; }
   .air-chords span { font-size: 10px; }
 }
+.air-code { margin-top: 1rem; padding-top: .25rem; border-top: 1px solid var(--frame); scroll-margin-top: 120px; }

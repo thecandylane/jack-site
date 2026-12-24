@@ -2,9 +2,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CHORDS, SCALES, TUNING, createPlayer, noteAt, notesOf, rake } from '@/lib/air/hands';
 import { DEFAULT, KEYS, advice, cameraError, capoOf, chordName, guitarBoard, nameOf, rootOf } from '@/lib/air/guitar';
-import { packPatch, unpackPatch } from '@/lib/music/patch';
+import { chainOf, dropModule, editModule, fitCode, packPatch, setChain, unpackPatch } from '@/lib/music/patch';
+import { programOf } from '@/lib/music/faust';
+import { keepBoard, keptBoard } from '@/lib/music/keep';
 import { createEngine } from '@/lib/music/engine';
+import { titleOf } from '../music/Board';
 import Neck, { stepsOf } from './Neck';
+import Sound from './Sound';
 
 const MODES = [['auto', 'Pinch to solo'], ['chords', 'Chords'], ['solo', 'Solo']];
 const BONES = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 10, 11, 12], [9, 13, 14, 15, 16], [13, 17, 18, 19, 20], [0, 17]];
@@ -48,20 +52,35 @@ function follow(video, worker, answer) {
 export default function Air() {
   const [state, setState] = useState('off'), [note, say] = useState('Press start, or play the neck below with a mouse or the keys.'), [tip, setTip] = useState('');
   const [set, setSet] = useState({ key: 'A', scale: 'Minor pentatonic', mode: 'auto', lefty: false }), [volume, setVolume] = useState(0.8);
-  const [now, setNow] = useState(QUIET), [lag, setLag] = useState(null), [shared, setShared] = useState(null);
-  const video = useRef(null), canvas = useRef(null), audio = useRef(null), run = useRef(null), patch = useRef(null), live = useRef({}), upstroke = useRef(false);
-  patch.current ??= DEFAULT();
+  const [now, setNow] = useState(QUIET), [lag, setLag] = useState(null);
+  const [board, setBoard] = useState(DEFAULT), [from, setFrom] = useState('Air guitar'), [mine, setMine] = useState(null); // from is null on the visitor's own board
+  const [editing, setEditing] = useState(null), [version, setVersion] = useState(0); // version goes up when code is compiled
+  const video = useRef(null), canvas = useRef(null), audio = useRef(null), run = useRef(null), patch = useRef(board), yours = useRef(null), live = useRef({}), upstroke = useRef(false);
   const root = rootOf(set.key), capo = capoOf(set.key, set.scale), scale = SCALES[set.scale];
   live.current = { ...set, root, capo, notes: scale, volume };
 
   // ---------- sound ----------
+  const hush = () => { const a = audio.current; if (a?.engine) { a.engine.volume(0); a.sleep = setTimeout(() => a.ctx.suspend(), 150); } };
   /** The engine, awake. The first call must come from a click or a key press. */
   const wake = useCallback(() => {
     let a = audio.current;
     if (!a) {
       if (navigator.audioSession) navigator.audioSession.type = 'playback'; // an iPhone's silent switch would mute the page
       const ctx = new AudioContext({ latencyHint: 'interactive' });
-      a = audio.current = { ctx, ready: createEngine(ctx).then((e) => { e.sync(patch.current); e.on.bad = () => e.restart(); e.volume(live.current.volume); a.engine = e; return e; }) };
+      let bad = 0;
+      a = audio.current = { ctx, ready: createEngine(ctx).then((e) => {
+        e.sync(patch.current); e.volume(live.current.volume);
+        e.on.error = (id, text) => { const m = patch.current.modules.find((x) => x.id === id); if (m) say(`${titleOf(m)}: ${text}.`); };
+        e.on.bad = () => {
+          e.restart();
+          if (++bad <= 5) return;
+          bad = 0;
+          const why = 'A pedal keeps making numbers that are not sound, so the page stopped. Take that pedal off or choose another board.';
+          if (run.current) stop(why); else { hush(); say(why); }
+        };
+        a.engine = e;
+        return e;
+      }) };
       a.ready.catch((e) => { audio.current = null; say(`This browser could not start the sound: ${e.message}`); });
     }
     clearTimeout(a.sleep);
@@ -100,8 +119,7 @@ export default function Air() {
     r.worker?.terminate(); // never close(): on close the library would send its usage counts
     if (video.current) video.current.srcObject = null;
     canvas.current?.getContext('2d').clearRect(0, 0, canvas.current.width, canvas.current.height);
-    const a = audio.current;
-    if (a?.engine) { a.engine.volume(0); a.sleep = setTimeout(() => a.ctx.suspend(), 150); }
+    hush();
     setState('off'); setTip(''); setLag(null); setNow(QUIET); say(why);
   }, []);
 
@@ -163,7 +181,7 @@ export default function Air() {
         const step = f.picking ? f.under : null, chord = f.picking ? null : i, up = Math.round(f.bend * 10) / 10;
         return n.step === step && n.chord === chord && n.bend === up ? n : { step, chord, bend: up };
       });
-      draw(canvas.current, v, hands, f, live.current.lefty, done - struck < 140);
+      draw(canvas.current, v, hands, f, live.current, done - struck < 140);
     });
 
     r.clock = setInterval(() => {
@@ -180,24 +198,58 @@ export default function Air() {
   }
   useEffect(() => { run.current?.tune?.(); }, [set]);
 
-  // ---------- the visitor's own board, from a link of the music page ----------
+  // ---------- the board: the page's own, a ready-made one, or the visitor's from a link, from this tab or changed here ----------
+  const put = useCallback((next, name) => {
+    patch.current = next;
+    if (name === null) { yours.current = next; setMine(next); }
+    setBoard(next); setFrom(name);
+    audio.current?.engine?.sync(next);
+  }, []);
+  const sounds = useRef(null);
+  sounds.current ??= {
+    box: (el) => el?.scrollIntoView({ block: 'nearest' }),
+    change(fn) {
+      const next = fn(patch.current);
+      if (next === patch.current) return;
+      put(next, null);
+      keepBoard(next).then((kept) => { if (kept && location.hash.startsWith('#p=')) history.replaceState(null, '', location.pathname); }); // or a reload would open the link's older board
+    },
+    turn: (id, port, v) => sounds.current.change((p) => editModule(p, id, (m) => ({ knobs: { ...m.knobs, [port]: v } }))),
+    stomp: (id) => sounds.current.change((p) => editModule(p, id, (m) => ({ on: !m.on }))),
+    code: setEditing,
+    pick(b) { setEditing(null); put(guitarBoard(b.make()), b.name); say(`You are playing through “${b.name}”.`); },
+    back() { setEditing(null); put(yours.current, null); say('Your board is back.'); },
+    open: async () => { location.href = `/music#p=${await packPatch(patch.current)}`; },
+  };
+  sounds.current.compiled = (text, program) => { // CodeBox shows an error thrown here
+    const own = patch.current.modules.find((m) => m.id === editing);
+    if (!program.ins) {
+      const why = 'This code makes its own sound and has no input, so a guitar cannot go through it. The music page can play it.';
+      if (own.code === text) { sounds.current.change((p) => dropModule(setChain(p, chainOf(p).ids.filter((x) => x !== own.id)), own.id)); say(`${why} It is off the floor.`); }
+      throw new Error(why);
+    }
+    setVersion((v) => v + 1);
+    sounds.current.change((p) => fitCode(editModule(p, own.id, () => ({ code: text })), own.id));
+  };
+
   useEffect(() => {
-    const read = async () => {
-      if (!location.hash.startsWith('#p=')) return;
+    const read = async (first) => {
+      const link = location.hash.startsWith('#p=');
+      if (!link && first !== true) return;
       try {
-        const sent = await unpackPatch(location.hash.slice(3)), next = guitarBoard(sent), code = sent.modules.some((m) => m.type === 'faust' && m.code);
-        if (!next.modules.some((m) => m.type === 'guitar')) throw new Error('This board has no output.');
-        patch.current = next;
-        audio.current?.engine?.sync(next);
-        setShared(next.name || 'Your board');
-        say(`Playing through the board from the link. ${code ? 'It holds code someone wrote. That module is passed over here.' : 'Press start.'}`);
+        const sent = link ? await unpackPatch(location.hash.slice(3)) : await keptBoard();
+        if (!sent || (!link && yours.current)) return;
+        const next = guitarBoard(sent), code = next.modules.some((m) => m.type === 'faust' && m.code && !programOf(m.code));
+        if (!chainOf(next).out) throw new Error('This board has no output.');
+        setEditing(null);
+        put(next, null);
+        say(`Playing through ${link ? 'the board from the link' : 'the board you changed last in this tab'}. ${code ? 'It holds code someone wrote. The sound passes it by until you read and compile it below.' : 'Press start.'}`);
       } catch (e) { say(`${e.message} The page kept its own guitar.`); }
     };
-    read();
+    read(true);
     addEventListener('hashchange', read);
     return () => removeEventListener('hashchange', read);
-  }, []);
-  const edit = async () => { location.href = `/music#p=${await packPatch(patch.current)}`; };
+  }, [put]);
 
   useEffect(() => {
     const off = () => stop();
@@ -205,7 +257,7 @@ export default function Air() {
     return () => { removeEventListener('pagehide', off); off(); audio.current?.ctx.close(); audio.current = null; };
   }, [stop]);
 
-  const on = state !== 'off', put = (more) => setSet((s) => ({ ...s, ...more }));
+  const on = state !== 'off', choose = (more) => setSet((s) => ({ ...s, ...more }));
   const ringing = now.step === null ? null : noteAt(now.step, scale, root), total = lag && (lag.reach ?? 0) + lag.find + lag.out;
   return (
     <div className="mu air" onPointerDown={(e) => e.stopPropagation() /* a press here is not a press on the falling letters */}>
@@ -217,10 +269,10 @@ export default function Air() {
       <p className="air-size">Start opens your camera and downloads the hand tracker from this site, about 22 MB the first time. The pictures are read on your computer and then dropped. None are sent or stored.</p>
 
       <div className="mu-bar">
-        <label>key <select value={set.key} onChange={(e) => put({ key: e.target.value })}>{KEYS.map((k) => <option key={k}>{k}</option>)}</select></label>
-        <label>scale <select value={set.scale} onChange={(e) => put({ scale: e.target.value })}>{Object.keys(SCALES).map((s) => <option key={s}>{s}</option>)}</select></label>
-        <span className="mu-bar air-modes" role="group" aria-label="How to play">{MODES.map(([id, name]) => <button key={id} type="button" className="mu-btn" aria-pressed={set.mode === id} onClick={() => put({ mode: id })}>{name}</button>)}</span>
-        <button type="button" className="mu-btn" aria-pressed={set.lefty} onClick={() => put({ lefty: !set.lefty })}>Left-handed</button>
+        <label>key <select value={set.key} onChange={(e) => choose({ key: e.target.value })}>{KEYS.map((k) => <option key={k}>{k}</option>)}</select></label>
+        <label>scale <select value={set.scale} onChange={(e) => choose({ scale: e.target.value })}>{Object.keys(SCALES).map((s) => <option key={s}>{s}</option>)}</select></label>
+        <span className="mu-bar air-modes" role="group" aria-label="How to play">{MODES.map(([id, name]) => <button key={id} type="button" className="mu-btn" aria-pressed={set.mode === id} onClick={() => choose({ mode: id })}>{name}</button>)}</span>
+        <button type="button" className="mu-btn" aria-pressed={set.lefty} onClick={() => choose({ lefty: !set.lefty })}>Left-handed</button>
       </div>
 
       <div className="air-stage">
@@ -260,22 +312,19 @@ export default function Air() {
           <li><b>Chords:</b> strum with an open hand. The other hand picks the chord by how many fingers you stretch, thumb not counted. A fist mutes.</li>
           <li><b>Solo:</b> pinch thumb and index finger as if you hold a pick, and pick up and down. Move the other hand away from you for low notes and closer for high ones.</li>
           <li><b>More notes:</b> one finger plays the note under your hand. Each extra finger goes one note up the scale. Change fingers without picking to slur.</li>
-          <li><b>Bend:</b> pick a note, then push the neck hand up or down.</li>
+          <li><b>The neck</b> is drawn on the picture. The big dots are the root of the scale, and the lit one is where your hand is.</li>
+          <li><b>Bend:</b> pick a note, then push the neck hand across the neck. Shake it for vibrato.</li>
           <li><b>No camera:</b> press the neck, slide sideways to slur and up or down to bend. On a keyboard, A to &apos; are the notes, Z and X change the octave, Shift bends, and 1 to 4 are the chords.</li>
         </ul>
       </section>
 
-      <section className="mu-box">
-        <h2>The sound</h2>
-        <p>{shared ? `You are playing through “${shared}”.` : 'You are playing through a compressor, a drive, a speaker, an echo and a reverb.'} The music page can change every pedal, and has a button that brings the board back here.</p>
-        <div className="mu-bar"><button type="button" className="mu-btn" onClick={edit}>change the pedals</button></div>
-      </section>
+      <Sound board={board} from={from} mine={Boolean(mine)} version={version} editing={editing} act={sounds.current} say={say} />
     </div>
   );
 }
 
-/** Draws the hands, and the line where the strings hang under the strumming hand. */
-function draw(c, v, hands, f, lefty, struck) {
+/** Draws the hands, the neck between them, and the line where the strings hang under the strumming hand. */
+function draw(c, v, hands, f, { lefty, notes }, struck) {
   if (!c) return;
   if (c.width !== v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; }
   const g = c.getContext('2d'), look = getComputedStyle(c), { width: w, height: h } = c;
@@ -296,4 +345,13 @@ function draw(c, v, hands, f, lefty, struck) {
       g.lineWidth = w / 200;
     }
   });
+  if (!f.neck) return;
+  const dot = ({ x, y }, r) => { g.beginPath(); g.arc(x * w, y * h, r, 0, 7); g.fill(); };
+  g.strokeStyle = g.fillStyle = look.getPropertyValue('--fg');
+  g.lineWidth = w / 320;
+  g.beginPath(); g.moveTo(f.neck[0].x * w, f.neck[0].y * h); g.lineTo(f.neck.at(-1).x * w, f.neck.at(-1).y * h); g.stroke();
+  if (!f.picking) return; // a chord sounds the same anywhere on the neck
+  f.neck.forEach((p, i) => dot(p, i % notes.length ? w / 130 : w / 70));
+  const at = f.under === null ? null : f.neck[f.under - Math.max(0, CHORDS.indexOf(f.chord) - 1)]; // each extra finger sounds one note above the hand
+  if (at) { g.fillStyle = look.getPropertyValue('--bg'); dot(at, w / 34); g.fillStyle = neck; dot(at, w / 44); }
 }

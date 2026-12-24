@@ -96,13 +96,15 @@ test('chords hold the right notes and a rake runs the right way', () => {
 
 // ---------- solo ----------
 const BODY = 0.05;
-/** A picking hand at 3 Hz that stops after `stop` ms, and a fretting hand that follows where(ms) => { apart, y, up }, with `apart` in hands. */
-function solo(where, ms, { stop = Infinity, shake = 0, ...settings } = {}) {
+/** A picking hand at 3 Hz that stops after `stop` ms, and a fretting hand that follows where(ms) => { apart, y, up }: hands along the neck and across it. `tilt` lifts the neck, in degrees. */
+function solo(where, ms, { stop = Infinity, shake = 0, tilt = 0, ...settings } = {}) {
+  const c = Math.cos(tilt * Math.PI / 180), s = Math.sin(tilt * Math.PI / 180);
   const player = createPlayer(settings), out = [], rand = noise();
   for (let i = 0, t = 0; t <= ms; t = ++i * FRAME) {
     const { apart, y = 0, up = 1 } = where(t);
     const pick = hand(BODY, 0.6 + SIZE * swing(3, 0.25)(Math.min(t, stop)), { pinched: true });
-    const fret = hand(BODY + (apart + shake * rand()) * SIZE / ASPECT, 0.5 - SIZE * (y + shake * rand()), { up });
+    const a = apart + shake * rand(), b = y + shake * rand();
+    const fret = hand(BODY + (a * c - b * s) * SIZE / ASPECT, 0.6 - SIZE * (a * s + b * c), { up });
     out.push({ t, ...player.frame([pick, fret], t) });
   }
   return out;
@@ -152,4 +154,30 @@ test('a shaking hand on the neck holds its note in tune', () => {
 test('a fist mutes the string', () => {
   const frames = solo((t) => ({ apart: 5, up: t < 1500 ? 1 : 0 }), 3000);
   assert.ok(frames.filter((f) => f.t > 1700).every((f) => f.note === null && !f.played));
+});
+
+test('on a neck that is held at an angle, a slide is a slide and a push across it is a bend', () => {
+  for (const tilt of [-20, 20, 45]) {
+    const slide = solo((t) => ({ apart: 6.6 - 4.2 * Math.max(0, t - 1000) / 9000 }), 10_000, { tilt }).filter((f) => f.t > 1000);
+    assert.deepEqual(slide.map((f) => f.note).filter((n, i, all) => n && n !== all[i - 1]), [0, 3, 5, 7, 10, 12, 15, 17, 19, 22].map((s) => 45 + s), `${tilt} degrees`);
+    assert.ok(Math.max(...slide.map((f) => f.bend)) < 0.3, `${tilt} degrees: ${Math.max(...slide.map((f) => f.bend))}`);
+    const push = solo((t) => ({ apart: 5, y: t < 1500 ? 0 : 0.6 }), 2500, { stop: 1200, tilt });
+    assert.ok(push.at(-1).bend > 1.8, `${tilt} degrees: ${push.at(-1).bend}`);
+  }
+});
+
+test('a hand that shakes on the neck gives vibrato at its own speed', () => {
+  for (const hz of [4, 5, 6]) {
+    const bends = solo((t) => ({ apart: 5, y: t < 1500 ? 0 : 0.2 * Math.sin(2 * Math.PI * hz * (t - 1500) / 1000) }), 4500, { stop: 1200 }).filter((f) => f.t >= 1500).map((f) => f.bend);
+    const waves = bends.filter((b, i) => b > 0 && !(bends[i - 1] > 0)).length;
+    assert.ok(Math.abs(waves - 3 * hz) <= 1, `${hz} Hz: ${waves} waves in 3 seconds`);
+    assert.ok(Math.max(...bends) > 0.3 && Math.max(...bends) < 0.8, `${Math.max(...bends)}`);
+  }
+});
+
+test('the marks on the picture lie where the hand must be to play them', () => {
+  const { neck, note } = solo(() => ({ apart: 4.7 }), 3000, { tilt: 30 }).at(-1), at = [4.7 * Math.cos(Math.PI / 6), 4.7 * Math.sin(Math.PI / 6)];
+  const near = neck.map((m) => Math.hypot((m.x - BODY) * ASPECT / SIZE - at[0], (0.6 - m.y) / SIZE - at[1])), i = near.indexOf(Math.min(...near));
+  assert.equal(neck.length, 10);
+  assert.equal(note, 45 + [0, 3, 5, 7, 10, 12, 15, 17, 19, 22][i]);
 });

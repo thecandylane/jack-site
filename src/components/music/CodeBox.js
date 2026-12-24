@@ -32,7 +32,7 @@ export default function CodeBox({ target, name, code, onDone, onNew }) {
       <textarea id="faust-code" value={draft} maxLength={LIMITS.code} onChange={(e) => setDraft(e.target.value)} spellCheck={false} autoCapitalize="off" autoCorrect="off" rows={16} />
       <div className="mu-bar">
         <button type="button" className="mu-btn go" disabled={state.busy} onClick={go}>{target ? 'compile it' : 'compile and plug it in'}</button>
-        {target && <button type="button" className="mu-btn" onClick={onNew}>make a new one instead</button>}
+        {target && onNew && <button type="button" className="mu-btn" onClick={onNew}>make a new one instead</button>}
         <p role="status" className={state.bad ? 'bad' : ''}>{state.text}</p>
       </div>
     </div>

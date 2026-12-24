@@ -47,10 +47,10 @@ export const TUNING = {
   lead: 50, // ms: how far ahead a moving hand is followed, to win back part of the camera's delay
   strum: { edge: 0.15, speed: 2.5 }, // edge, hands: how far past the strings counts as through.
   pick: { edge: 0.08, speed: 2 }, // speed, hands a second: slower than this, the hand passes in silence
-  drift: 3000, // ms: how slowly the strings follow a hand that is not swinging
+  drift: 3000, // ms: how slowly the strings follow a hand that is not swinging, and the neck a guitar that is tilted
   gap: 200, // ms: a hand lost for longer than this starts afresh
   hold: 60, // ms: how long a finger shape must last before it counts
-  near: 2.5, far: 6.5, // hands between the wrists: the high and the low end of the neck. Two octaves lie between them
+  near: 2.5, far: 6.5, // hands between the wrists, along the neck: the high and the low end of the neck. Two octaves lie between them
   bend: [0.08, 0.5, 2], // hands of push where a bend begins and ends, and the semitones it reaches
   ring: 4000, // ms: how long after a pick the note can still be bent or hammered
 };
@@ -87,7 +87,9 @@ export function createPlayer(settings = {}) {
   let fingers = 0, picking = false, wasPinched = false;
   let line = null, turn = null, side = 0, last = null; // the strings' height, where the swing last turned, the pick's side (-1 above, 1 below) and last spot
   let body = null, size = null, place = 0; // where the guitar's body is, a hand's length, the place on the neck in scale notes
-  let held = null; // the note that rings in a solo: { step, y, t }
+  let neck = null; // which way the neck points, as { x, y } of length 1. A guitar is seldom held level
+  let held = null; // the note that rings in a solo: { step, x, y, t }
+  let way = 0, out = 0; // which side the string is pushed to, and when it was last off its place
 
   // Which hand is which goes by place, not by the tracker's left/right label, which flips when a hand turns over. In the
   // camera's own picture a right-handed player's strumming hand is on the left.
@@ -112,7 +114,7 @@ export function createPlayer(settings = {}) {
     const y = (p[THUMB_TIP].y + p[INDEX_TIP].y) / 2; // where a pick would be
     const dt = last ? t - last.t : Infinity, x = p[WRIST].x * T.aspect;
     if (dt <= 0) return null; // the same picture twice
-    if (dt > T.gap) { line = turn = y; side = 0; last = { y, t, v: 0 }; body = x; size = hand; return null; }
+    if (dt > T.gap) { line = turn = y; side = 0; last = { y, t, v: 0 }; body = { x, y: p[WRIST].y }; size = hand; neck = null; return null; }
     const v = (y - last.y) / dt; // picture heights per ms
     const { edge, speed: least } = picking ? T.pick : T.strum;
     if (v * last.v < 0) { // the hand turned round: the strings lie in the middle of its swing
@@ -121,7 +123,8 @@ export function createPlayer(settings = {}) {
     }
     last = { y, t, v: v || last.v };
     line += (y - line) * ease(dt, T.drift);
-    body += (x - body) * ease(dt, 1000);
+    body.x += (x - body.x) * ease(dt, 1000);
+    body.y += (p[WRIST].y - body.y) * ease(dt, T.drift); // slower, because this is the way it swings
     size += (hand - size) * ease(dt, 1000);
     const off = (y + v * T.lead - line) / hand, speed = Math.abs(v) * 1000 / hand;
     const now = off > edge ? 1 : off < -edge ? -1 : side;
@@ -130,18 +133,37 @@ export function createPlayer(settings = {}) {
     return speed >= least && Math.sign(v) === now ? { dir: now > 0 ? 'down' : 'up', speed, at: t } : null;
   }
 
-  /** How far the ringing string is pushed, in semitones. Up and down both raise it, as on a guitar. */
+  /** Follows the line from the body to the fretting hand. It turns slowly, so a push across the neck does not count as a turn. */
+  function aim(t) {
+    const x = seen.fret.x * T.aspect - body.x, y = seen.fret.y - body.y, d = Math.hypot(x, y);
+    if (d < size) return; // hands this close say nothing about the neck
+    const k = neck ? ease(t - neck.t, T.drift) : 1, nx = (neck?.x ?? 0) * (1 - k) + k * x / d, ny = (neck?.y ?? 0) * (1 - k) + k * y / d, l = Math.hypot(nx, ny) || 1;
+    neck = { x: nx / l, y: ny / l, t };
+  }
+
+  /** How far the ringing string is pushed across the neck, in semitones. Both ways raise it, as on a guitar. */
   function bent(t) {
-    if (!held || !seen.fret || t - held.t > T.ring) return 0;
+    if (!held || !neck || t - held.t > T.ring) return 0;
     const [from, to, most] = T.bend;
-    return most * clamp((Math.abs(seen.fret.y - held.y) / size - from) / (to - from), 0, 1);
+    const push = (neck.x * (seen.fret.y - held.y) - neck.y * (seen.fret.x - held.x) * T.aspect) / size;
+    // A shaking hand is vibrato: only the side it went to first raises the note, or it would wobble twice as fast as the hand.
+    if (Math.abs(push) > from) { way ||= Math.sign(push); out = t; } else if (t - out > 250) way = 0;
+    return most * clamp((way * push - from) / (to - from), 0, 1);
+  }
+
+  const grid = () => { const count = 2 * SCALES[T.scale].length; return { most: count - 1, wide: (T.far - T.near) / count }; };
+  /** Where each place in the scale lies in the picture, low to high, or null before both hands were seen. */
+  function marks() {
+    if (!neck) return null;
+    const { most, wide } = grid();
+    return Array.from({ length: most + 1 }, (_, i) => { const far = (T.far - (i + 0.5) * wide) * size; return { x: (body.x + neck.x * far) / T.aspect, y: body.y + neck.y * far }; });
   }
 
   /** The place in the scale that the fretting hand holds, or null for a muted string. */
   function step() {
-    if (!fingers || !seen.fret || body === null) return null;
-    const most = 2 * SCALES[T.scale].length - 1, wide = (T.far - T.near) / (most + 1);
-    const at = (T.far - Math.abs(seen.fret.x * T.aspect - body) / size) / wide;
+    if (!fingers || !neck) return null;
+    const { most, wide } = grid();
+    const at = (T.far - ((seen.fret.x * T.aspect - body.x) * neck.x + (seen.fret.y - body.y) * neck.y) / size) / wide;
     if (at < place - 0.25 || at > place + 1.25) place = clamp(Math.floor(at), 0, most); // a shaking hand stays where it is
     return place + fingers - 1;
   }
@@ -151,11 +173,11 @@ export function createPlayer(settings = {}) {
     const bend = bent(t), s = bend > 0.3 && !hit ? held.step : step(); // a bent string keeps its note
     if (s === null) { held = null; return null; }
     if (hit) {
-      held = held?.step === s && bend > 0 ? { ...held, t } : { step: s, y: seen.fret.y, t }; // a bent note can be picked again
+      held = held?.step === s && bend > 0 ? { ...held, t } : { step: s, x: seen.fret.x, y: seen.fret.y, t }; // a bent note can be picked again
       return { kind: 'pick', note: noteOf(s), ...hit };
     }
     if (!held || t - held.t > T.ring || s === held.step) return null;
-    held = { step: s, y: seen.fret.y, t: held.t };
+    held = { step: s, x: seen.fret.x, y: seen.fret.y, t: held.t };
     return { kind: 'slur', note: noteOf(s), at: t }; // a hammer-on, a pull-off or a slide: the string rings on
   }
 
@@ -172,10 +194,11 @@ export function createPlayer(settings = {}) {
         picking = T.mode === 'auto' ? held : T.mode === 'solo';
       }
       const hit = strum ? listen(strum.points, t) : null;
+      if (strum && fret && body) aim(t);
       if (!picking) held = null;
       const played = picking ? solo(hit, t) : hit && { kind: 'strum', chord: CHORDS[fingers], ...hit };
       const under = picking ? (bent(t) > 0.3 ? held.step : step()) : null; // the place in the scale under the hand, also before it is picked
-      return { played, bend: bent(t), under, note: held && noteOf(held.step), chord: CHORDS[fingers], picking, line, sees: { strum: !!strum, fret: !!fret } };
+      return { played, bend: bent(t), under, note: held && noteOf(held.step), chord: CHORDS[fingers], picking, line, neck: marks(), sees: { strum: !!strum, fret: !!fret } };
     },
   };
 }

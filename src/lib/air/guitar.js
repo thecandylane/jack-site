@@ -1,7 +1,7 @@
 // What /air needs besides the hands and the sound: the board it plays through, keys and chord names, and what to tell
 // a player whose hands cannot be followed. Plain data in and out, so all of it runs in a test.
-import { cutCable, dropModule, editModule, setSource } from '../music/patch.js';
-import { board } from '../music/starters.js';
+import { chainOf, cutCable, dropModule, editModule, setSource } from '../music/patch.js';
+import { STARTERS, board } from '../music/starters.js';
 import { SCALES } from './hands.js';
 
 export const DEFAULT = () => board('Air guitar', {
@@ -20,6 +20,9 @@ export function guitarBoard(patch) {
   }
   return patch;
 }
+
+/** The boards to choose from: this page's own one, and the ready-made ones that have pedals in front of the output. */
+export const BOARDS = [{ name: 'Air guitar', make: DEFAULT }, ...STARTERS.filter((s) => chainOf(s.make()).ids.length)];
 
 export const KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 export const nameOf = (midi) => KEYS[midi % 12];

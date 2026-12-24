@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { MODULES, fromTurn } from '@/lib/music/modules';
 import { LIMITS, addCable, addLast, addModule, chainOf, editModule, fitCode, makeModule, packPatch, readPatch, setSource, unpackPatch } from '@/lib/music/patch';
 import { programOf, specOf } from '@/lib/music/faust';
+import { keepBoard, keptBoard } from '@/lib/music/keep';
 import { createEngine } from '@/lib/music/engine';
 import { STARTERS } from '@/lib/music/starters';
 import { toPd } from '@/lib/music/pd';
@@ -44,8 +45,9 @@ export default function Music() {
     lastKey.current = key;
     touched.current = true;
     put(next);
+    keepBoard(next);
   }, [put]);
-  const undo = () => { const was = old.current.pop(); if (!was) return; lastKey.current = null; setPast(old.current.length); put(was); say('Undone.'); };
+  const undo = () => { const was = old.current.pop(); if (!was) return; lastKey.current = null; setPast(old.current.length); put(was); if (touched.current) keepBoard(was); say('Undone.'); };
   useEffect(() => { sound.current?.sync(patch); }, [patch, version]);
 
   // ---------- play and stop ----------
@@ -100,15 +102,19 @@ export default function Music() {
 
   // ---------- links ----------
   useEffect(() => {
-    const read = async () => {
-      if (!location.hash.startsWith('#p=')) return;
+    const read = async (first) => {
+      if (!location.hash.startsWith('#p=')) {
+        const kept = first === true && await keptBoard();
+        if (kept && !touched.current) { open(kept, null); say('This is the board you changed last in this tab. Press play to hear it.'); }
+        return;
+      }
       try {
         const next = await unpackPatch(location.hash.slice(3)), code = next.modules.filter((m) => m.type === 'faust' && m.code && !programOf(m.code)).length;
         open(next, null);
         say(`This patch came from the link. ${code ? 'It holds code someone wrote. The code does not run until you open it and press compile.' : 'Press play to hear it.'}`);
       } catch (e) { say(`${e.message} The page opened its first patch instead.`); }
     };
-    read();
+    read(true);
     addEventListener('hashchange', read);
     return () => removeEventListener('hashchange', read);
   }, [open]);

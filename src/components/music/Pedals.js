@@ -6,7 +6,8 @@ import { programOf, specOf } from '@/lib/music/faust';
 import { Choice, Extra, titleOf } from './Board';
 import Knob from './Knob';
 
-export default function Pedals({ patch, act, say, plugged, version }) {
+/** `air` is the air guitar's page: the hands play there, so there is no guitar to plug in and no riff or tempo to pick. */
+export default function Pedals({ patch, act, say, plugged, version, air }) {
   const { out, ids, heads } = chainOf(patch), by = Object.fromEntries(patch.modules.map((m) => [m.id, m]));
   const [drag, setDrag] = useState(null), row = useRef(null);
   if (!out) return <p className="mu-note">The pedals sit in front of the output, and this patch has none. Add an Output on the board first.</p>;
@@ -23,20 +24,20 @@ export default function Pedals({ patch, act, say, plugged, version }) {
     act.change((p) => addLast(p, type));
     say(`${MODULES[type].name} added at the end. ${MODULES[type].does}`);
   };
-  const knobs = (m) => Object.entries(specOf(m).knobs).map(([port, k]) => <Knob key={port} k={k} value={m.knobs[port] ?? k.def} owner={titleOf(m)} id={m.id} port={port} onTurn={act.turn} />);
+  const knobs = (m) => Object.entries(specOf(m).knobs).filter(([port]) => !(air && m.type === 'guitar' && port === 'bpm')).map(([port, k]) => <Knob key={port} k={k} value={m.knobs[port] ?? k.def} owner={titleOf(m)} id={m.id} port={port} onTurn={act.turn} />);
   const source = heads.length === 1 && ['guitar', 'input'].includes(by[heads[0][0]].type) ? by[heads[0][0]] : null;
 
   return (
     <div>
-      <div className="mu-bar">
+      {!air && <div className="mu-bar">
         <button type="button" className="mu-btn" aria-pressed={source?.type === 'guitar'} onClick={() => act.change((p) => setSource(p, 'guitar'))}>use the built-in guitar</button>
         <button type="button" className="mu-btn" aria-pressed={plugged} onClick={act.plugIn}>plug in my guitar</button>
-      </div>
+      </div>}
       <div className="mu-row" ref={row}>
         <section className="mu-src" aria-label="What plays">
           <h3>{source ? titleOf(source) : 'The board'}</h3>
-          {source ? <>{specOf(source).choices && <Choice m={source} spec={specOf(source)} owner={titleOf(source)} act={act} />}<div className="knobs">{knobs(source)}</div></>
-            : <p>{heads.length ? 'The sound from the patch board goes into the first pedal.' : 'Nothing is plugged in. Pick a guitar above.'}</p>}
+          {source ? <>{!air && specOf(source).choices && <Choice m={source} spec={specOf(source)} owner={titleOf(source)} act={act} />}<div className="knobs">{knobs(source)}</div></>
+            : <p>{heads.length ? 'The sound from the patch board goes into the first pedal.' : air ? 'No cable reaches the first pedal. The patch board on the music page can plug one in.' : 'Nothing is plugged in. Pick a guitar above.'}</p>}
         </section>
         {ids.map((id, i) => {
           const m = by[id], spec = specOf(m), owner = titleOf(m), d = drag?.id === id ? drag : null;

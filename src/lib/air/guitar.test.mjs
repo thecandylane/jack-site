@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { STARTERS } from '../music/starters.js';
 import { chainOf, readPatch } from '../music/patch.js';
 import { CHORDS } from './hands.js';
-import { DEFAULT, advice, capoOf, chordName, guitarBoard, rootOf } from './guitar.js';
+import { BOARDS, DEFAULT, advice, capoOf, chordName, guitarBoard, rootOf } from './guitar.js';
 
 test('every board gets a guitar that the hands can play, and stays a valid patch', () => {
   for (const make of [DEFAULT, ...STARTERS.map((s) => s.make)]) {
@@ -14,6 +14,14 @@ test('every board gets a guitar that the hands can play, and stays a valid patch
   }
   assert.equal(chainOf(guitarBoard(STARTERS.find((s) => s.name === 'Loud guitar').make())).ids.length, 5); // its pedals stay
   assert.ok(!guitarBoard(STARTERS.find((s) => s.name === 'Keys to play').make()).modules.some((m) => m.type === 'keys'));
+});
+
+test('every board to choose from has pedals with the guitar in front of them', () => {
+  assert.ok(BOARDS.some((b) => b.name === 'Clean guitar') && BOARDS.some((b) => b.name === 'Loud guitar'));
+  for (const b of BOARDS) {
+    const p = guitarBoard(b.make()), { ids, heads } = chainOf(p);
+    assert.ok(ids.length && heads.length === 1 && /^guitar/.test(heads[0][0]), b.name);
+  }
 });
 
 test('the chords follow the key', () => {
