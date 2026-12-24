@@ -74,6 +74,7 @@ function Rain() {
     };
 
     const frame = () => {
+      if (document.documentElement.dataset.busy) { raf = requestAnimationFrame(frame); return; } // a page that needs every millisecond holds the rain still
       if (log && !log.held) {
         log.fade = Math.max(0, 1 - (performance.now() - log.at) / LOG_HOLD);
         if (log.fade === 0) log = null;

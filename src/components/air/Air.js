@@ -113,6 +113,7 @@ export default function Air() {
     if (!r) return;
     run.current = null;
     r.gone = true;
+    delete document.documentElement.dataset.busy;
     clearInterval(r.clock);
     r.unfollow?.();
     r.stream?.getTracks().forEach((t) => t.stop());
@@ -128,6 +129,7 @@ export default function Air() {
     if (!navigator.mediaDevices?.getUserMedia) return say('This browser cannot open a camera. The keys below play the same guitar.');
     if (document.featurePolicy?.allowsFeature('camera') === false) return say('This page needs a full load before it may ask for the camera. Reload it and press start again.');
     const r = run.current = { gone: false, hands: [], reach: [], find: [], every: [], last: 0, light: 1, tip: '' };
+    document.documentElement.dataset.busy = 'camera'; // the rain behind the page holds still and leaves its time to the hands
     setState('starting'); say('Asking for the camera.');
     const sound = wake();
     try {
