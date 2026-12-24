@@ -50,6 +50,12 @@ export const PATH_HEADERS = [
     value: `camera=(), microphone=(self), geolocation=()`,
     note: `Lets this page alone ask for the microphone, so a guitar can be played through the pedals. Only this site's own code may ask, never a frame, and the sound stays in the browser.`,
   },
+  {
+    source: `/air`,
+    key: `Permissions-Policy`,
+    value: `camera=(self), microphone=(), geolocation=()`,
+    note: `Lets this page alone ask for the camera, so an air guitar can follow the player's hands. Only this site's own code may ask, never a frame, and the picture stays in the browser.`,
+  },
 ];
 
 // The Content-Security-Policy, split into directives. `directive` + ` ` + `value`, joined with '; ',
@@ -65,7 +71,7 @@ export const CSP_DIRECTIVES = [
     directive: `script-src`,
     value: `'self' 'unsafe-inline' 'wasm-unsafe-eval'`,
     strength: `weak`,
-    note: `The one weak directive. It keeps 'unsafe-inline' because every page here is prerendered and Next streams its hydration payload as inline scripts; a per-request CSP nonce needs request-time rendering, which the read-only static-asset cache on the Worker cannot do. 'unsafe-eval' is gone (no component evaluates a string); 'wasm-unsafe-eval' stays only for the in-browser WASM engines (YARA-X, QuickJS, the FarmMind Auto-Draw model and the Faust compiler on the music page). Trusted Types, enforced below, is what keeps this from being a free pass for injected markup.`,
+    note: `The one weak directive. It keeps 'unsafe-inline' because every page here is prerendered and Next streams its hydration payload as inline scripts; a per-request CSP nonce needs request-time rendering, which the read-only static-asset cache on the Worker cannot do. 'unsafe-eval' is gone (no component evaluates a string); 'wasm-unsafe-eval' stays only for the in-browser WASM engines (YARA-X, QuickJS, the FarmMind Auto-Draw model, the Faust compiler on the music page and the hand tracker on the air guitar page). Trusted Types, enforced below, is what keeps this from being a free pass for injected markup.`,
   },
   {
     directive: `style-src`,

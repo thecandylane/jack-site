@@ -282,6 +282,7 @@ export default function Music() {
           <button type="button" className="mu-btn" onClick={share}>copy a link to this patch</button>
           <button type="button" className="mu-btn" aria-pressed={Boolean(taping)} onClick={record}>{taping ? `stop recording ${Math.floor(taping / 60)}:${String(taping % 60).padStart(2, '0')}` : 'record a WAV file'}</button>
           <button type="button" className="mu-btn" onClick={pd}>download for Pure Data</button>
+          <button type="button" className="mu-btn" onClick={async () => { location.href = `/air#p=${await packPatch(patch)}`; }}>play it on the air guitar</button>
           <button type="button" className="mu-btn" aria-pressed={Boolean(midi)} onClick={() => ('requestMIDIAccess' in navigator ? connectMidi() : say('This browser has no Web MIDI. Chrome, Edge and Firefox have it.'))}>connect MIDI</button>
           {midi?.length > 0 && <button type="button" className="mu-btn" aria-pressed={mapping} onClick={() => { aim.current = null; setMapping(!mapping); say(mapping ? 'Mapping is off.' : 'Turn a knob on the page or press a pedal switch, then move the control on your MIDI device.'); }}>map a control</button>}
         </div>

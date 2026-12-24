@@ -17,6 +17,7 @@ const MORE = [
   ['forge', '/forge'],
   ['lab', '/lab'],
   ['music', '/music'],
+  ['air', '/air'],
   ['headers', '/headers'],
   ['you', '/you'],
 ];

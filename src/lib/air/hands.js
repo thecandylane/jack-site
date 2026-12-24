@@ -174,7 +174,8 @@ export function createPlayer(settings = {}) {
       const hit = strum ? listen(strum.points, t) : null;
       if (!picking) held = null;
       const played = picking ? solo(hit, t) : hit && { kind: 'strum', chord: CHORDS[fingers], ...hit };
-      return { played, bend: bent(t), note: held && noteOf(held.step), chord: CHORDS[fingers], picking, line, sees: { strum: !!strum, fret: !!fret } };
+      const under = picking ? (bent(t) > 0.3 ? held.step : step()) : null; // the place in the scale under the hand, also before it is picked
+      return { played, bend: bent(t), under, note: held && noteOf(held.step), chord: CHORDS[fingers], picking, line, sees: { strum: !!strum, fret: !!fret } };
     },
   };
 }
