@@ -50,7 +50,7 @@ ref-radar answers "who already built this, where do I start reading, and can I r
 - [Three bugs, one model](https://schliewesystems.com/blog/three-bugs-one-model) (2026-11-17). Three V8 bugs from 2026, the chain from a memory bug to code execution, and which steps the Forge can reproduce.
 - [What 194 flagged repos look like](https://schliewesystems.com/blog/what-194-flagged-repos-look-like) (2026-11-17). An agent read all 194 repos ref-radar had flagged on 17 November 2026. 50 were attack tools, 68 were wrong flags, and two rules caused most of the mistakes.
 - [Writing an engine to break it](https://schliewesystems.com/blog/writing-an-engine-to-break-it) (2026-11-17). The Forge layout, the length bug that does not resize its block, and why the score runs in a Worker instead of the browser.
-- [How this site is built](https://schliewesystems.com/blog/how-this-site-is-built) (2026-11-16). Posts are MDX files in git. The intro paragraph wraps around a radar you can drag. Every repo a post mentions is a live card from ref-radar.
+- [How this site is built](https://schliewesystems.com/blog/how-this-site-is-built) (2026-11-16). Posts are MDX files in git. The home page is a city with one building for every ref in ref-radar. Every repo a post mentions is a card from there too.
 - [The familiar: an agent CTF on this site](https://schliewesystems.com/blog/the-familiar-agent-ctf) (2026-11-16). This site has an AI agent with tools, and a flag hidden on its host. The agent will refuse to give it to you. Your job is to make it anyway.
 
 ## This site
