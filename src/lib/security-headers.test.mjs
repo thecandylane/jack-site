@@ -2,7 +2,7 @@
 // Never import next.config.mjs here: importing it runs initOpenNextCloudflareForDev().
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SECURITY_HEADERS, CSP_DIRECTIVES } from './security-headers.js';
+import { SECURITY_HEADERS, PATH_HEADERS, CSP_DIRECTIVES } from './security-headers.js';
 
 // The exact array next.config.mjs used before the data moved here, joined the same way. This pins the
 // refactor to a byte-for-byte identical CSP header without ever importing the config.
@@ -54,6 +54,11 @@ test('the CSP enforces Trusted Types and locks down the dangerous sinks', () => 
   assert.ok(CSP.includes(`object-src 'none'`));
   assert.ok(CSP.includes(`base-uri 'none'`));
   assert.ok(CSP.includes(`frame-ancestors 'none'`));
+});
+
+test('only /music may ask for the microphone, and nothing else is loosened there', () => {
+  assert.deepEqual(PATH_HEADERS.map(({ source, key, value }) => [source, key, value]), [['/music', 'Permissions-Policy', 'camera=(), microphone=(self), geolocation=()']]);
+  assert.equal(SECURITY_HEADERS.find((h) => h.key === 'Permissions-Policy').value, 'camera=(), microphone=(), geolocation=()');
 });
 
 test('SECURITY_HEADERS contains the expected keys and each has a note', () => {

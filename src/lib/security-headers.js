@@ -41,6 +41,17 @@ export const SECURITY_HEADERS = [
   },
 ];
 
+// Where one page sends another value than the rest. next.config.mjs sets these after the headers above, and the
+// last value wins. A visitor still has to press a button and answer the browser's own question.
+export const PATH_HEADERS = [
+  {
+    source: `/music`,
+    key: `Permissions-Policy`,
+    value: `camera=(), microphone=(self), geolocation=()`,
+    note: `Lets this page alone ask for the microphone, so a guitar can be played through the pedals. Only this site's own code may ask, never a frame, and the sound stays in the browser.`,
+  },
+];
+
 // The Content-Security-Policy, split into directives. `directive` + ` ` + `value`, joined with '; ',
 // is byte-for-byte the CSP header next.config.mjs sends. `strength` is one of strong | weak | info.
 export const CSP_DIRECTIVES = [
@@ -54,7 +65,7 @@ export const CSP_DIRECTIVES = [
     directive: `script-src`,
     value: `'self' 'unsafe-inline' 'wasm-unsafe-eval'`,
     strength: `weak`,
-    note: `The one weak directive. It keeps 'unsafe-inline' because every page here is prerendered and Next streams its hydration payload as inline scripts; a per-request CSP nonce needs request-time rendering, which the read-only static-asset cache on the Worker cannot do. 'unsafe-eval' is gone (no component evaluates a string); 'wasm-unsafe-eval' stays only for the in-browser WASM engines (YARA-X, QuickJS and the FarmMind Auto-Draw model). Trusted Types, enforced below, is what keeps this from being a free pass for injected markup.`,
+    note: `The one weak directive. It keeps 'unsafe-inline' because every page here is prerendered and Next streams its hydration payload as inline scripts; a per-request CSP nonce needs request-time rendering, which the read-only static-asset cache on the Worker cannot do. 'unsafe-eval' is gone (no component evaluates a string); 'wasm-unsafe-eval' stays only for the in-browser WASM engines (YARA-X, QuickJS, the FarmMind Auto-Draw model and the Faust compiler on the music page). Trusted Types, enforced below, is what keeps this from being a free pass for injected markup.`,
   },
   {
     directive: `style-src`,

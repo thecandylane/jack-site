@@ -16,6 +16,7 @@ const LINKS = [
 const MORE = [
   ['forge', '/forge'],
   ['lab', '/lab'],
+  ['music', '/music'],
   ['headers', '/headers'],
   ['you', '/you'],
 ];

@@ -4,7 +4,7 @@ import remarkGfm from 'remark-gfm';
 import rehypeShiki from '@shikijs/rehype';
 import { createCssVariablesTheme } from 'shiki/core';
 import rehypePele from './src/lib/rehype-pele.mjs';
-import { SECURITY_HEADERS, CSP_DIRECTIVES } from './src/lib/security-headers.js';
+import { SECURITY_HEADERS, PATH_HEADERS, CSP_DIRECTIVES } from './src/lib/security-headers.js';
 import { initOpenNextCloudflareForDev } from '@opennextjs/cloudflare';
 
 initOpenNextCloudflareForDev(); // bindings (rate limits, request.cf) in next dev
@@ -28,7 +28,7 @@ const nextConfig = {
   // loads its 14 MB wasm from public/autodraw/ort/.
   transpilePackages: ['@huggingface/transformers'],
   webpack(config, { isServer }) {
-    if (isServer) config.resolve.alias['@huggingface/transformers'] = false;
+    if (isServer) Object.assign(config.resolve.alias, { '@huggingface/transformers': false, '@grame/faustwasm': false }); // the Faust compiler of /music, browser only too
     else config.resolve.alias['onnxruntime-web/webgpu$'] = fileURLToPath(new URL('./node_modules/onnxruntime-web/dist/ort.wasm.min.mjs', import.meta.url));
     return config;
   },
@@ -49,6 +49,7 @@ const nextConfig = {
           },
         ],
       },
+      ...PATH_HEADERS.map(({ source, key, value }) => ({ source, headers: [{ key, value }] })), // last, so these win
     ];
   },
 };

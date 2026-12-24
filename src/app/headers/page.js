@@ -1,5 +1,5 @@
 import { pageMeta } from '@/lib/site';
-import { SECURITY_HEADERS, CSP_DIRECTIVES, HSTS_NOTE } from '@/lib/security-headers';
+import { SECURITY_HEADERS, PATH_HEADERS, CSP_DIRECTIVES, HSTS_NOTE } from '@/lib/security-headers';
 
 export const dynamic = 'force-static';
 
@@ -66,7 +66,7 @@ export default function Headers() {
       <h2>The other headers</h2>
       <p>
         Six more headers go out on every response, each with a fixed value. They cover framing, MIME types, referrers,
-        device permissions and cross-origin isolation.
+        device permissions and cross-origin isolation. One page has an exception, listed below the table.
       </p>
       <table style={{ tableLayout: 'fixed', width: '100%' }}>
         <colgroup>
@@ -87,6 +87,11 @@ export default function Headers() {
           ))}
         </tbody>
       </table>
+      {PATH_HEADERS.map((h) => (
+        <p key={h.source}>
+          <strong>The exception is <a href={h.source}>{h.source}</a></strong>, which sends <code>{`${h.key}: ${h.value}`}</code>. {h.note}
+        </p>
+      ))}
       <p>{HSTS_NOTE}</p>
 
       <p>

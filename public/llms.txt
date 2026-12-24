@@ -58,6 +58,7 @@ ref-radar answers "who already built this, where do I start reading, and can I r
 - Home: https://schliewesystems.com/
 - Blog: https://schliewesystems.com/blog
 - Lab: https://schliewesystems.com/lab
+- Music (synth and pedal board in the browser): https://schliewesystems.com/music
 - Forge: https://schliewesystems.com/forge
 - What this site sees: https://schliewesystems.com/you
 - FarmMind showcase: https://schliewesystems.com/farmmind

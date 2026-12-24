@@ -100,6 +100,7 @@ export function llmsText(posts) {
     `- Home: ${SITE}/`,
     `- Blog: ${SITE}/blog`,
     `- Lab: ${SITE}/lab`,
+    `- Music (synth and pedal board in the browser): ${SITE}/music`,
     `- Forge: ${SITE}/forge`,
     `- What this site sees: ${SITE}/you`,
     `- FarmMind showcase: ${SITE}/farmmind`,
