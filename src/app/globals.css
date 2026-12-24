@@ -42,8 +42,10 @@ a { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transpar
 #bar a:hover, #bar button:hover { color: var(--fg); }
 #bar a[aria-current] { color: var(--accent); text-decoration: underline; text-decoration-thickness: var(--px); text-underline-offset: var(--px); }
 #bar .brand { font: 16px/1.5 var(--t); -webkit-font-smoothing: none; font-synthesis: none; white-space: nowrap; padding: 0 .5ch; background: var(--accent); color: var(--bg); }
+@media (max-width: 379px) { #bar .brand { font-size: 12px; line-height: 24px; } } /* beside the terminal and menu buttons */
 #bar .brand:hover { background: var(--fg); color: var(--bg); }
 #bar nav { display: flex; gap: 0 2ch; white-space: nowrap; }
+#bar nav { text-transform: lowercase; } body:has(.city-page) #bar nav { text-transform: none; }
 #bar details { position: relative; }
 #bar summary { padding: .2em 0; color: var(--muted); cursor: pointer; list-style: none; }
 #bar summary::-webkit-details-marker { display: none; }
@@ -54,15 +56,15 @@ a { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transpar
 #bar .menu { display: none; }
 /* Phones: the links fold into a dropdown under the bar, opened by the menu button. */
 @media (max-width: 959px) {
-  #bar .menu { display: inline; position: absolute; top: 0; right: 1ch; min-width: 44px; min-height: 44px; font-size: 1.4em; color: var(--accent); }
+  #bar .menu { display: inline; position: absolute; top: -2px; right: 1ch; min-width: 44px; height: 44px; padding: 0; line-height: 1; font-size: 1.4em; color: var(--accent); }
   #bar .menu::before, #bar .menu::after { content: none; }
   #bar { flex-wrap: wrap; }
   #bar details div { position: static; padding: 0; border: 0; }
   #bar summary { display: none; }
   #bar nav { display: none; order: 8; flex-basis: 100%; flex-direction: column; border-top: var(--px) solid var(--frame); }
   #bar nav.open { display: flex; }
-  #bar:not(.menu-open) :is(form, button:not(.menu)) { display: none; } /* closed: one row, the name and the menu button */
-  #bar .brand { margin-right: 52px; }
+  #bar:not(.menu-open) :is(form, .phosphor) { display: none; } /* closed: one row, the name, the terminal and the menu button */
+  #term-toggle { position: absolute; right: 56px; top: 0; min-width: 40px; } #term-toggle span { position: absolute; clip-path: inset(50%); }
   #bar nav a { padding: .6em 0; border-bottom: 1px solid var(--frame); }
 }
 #bar form { flex: 1 1 24ch; display: flex; align-items: center; min-width: 0; }
@@ -200,31 +202,9 @@ a { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transpar
 body::after { content: ""; position: fixed; inset: 0; z-index: 100; pointer-events: none;
   background: repeating-linear-gradient(to bottom, transparent 0 2px, rgb(0 0 0 / .16) 2px 3px); }
 
-.hero { position: relative; padding: clamp(2.5rem, 7vw, 6rem) 16px clamp(3rem, 8vw, 7rem); }
 /* the grid behind every page: fixed to the viewport, under everything, so the whole site bends and ripples */
 .warp { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; color: var(--accent); pointer-events: none; opacity: .5; } /* words sit on top of it */
-/* ref-radar's window: a double-line frame with its title in the top line */
-.hero-in { position: relative; max-width: 1000px; margin: 0 auto; padding: 4.25rem clamp(1rem, 4vw, 3rem) 2.25rem;
-  border: 1px solid var(--frame); border-radius: 6px; background: color-mix(in srgb, var(--bg) 92%, black);
-  box-shadow: 0 0 80px color-mix(in srgb, var(--accent) 8%, transparent); }
-/* a plain title bar across the top of the window */
-.hero-in::before { content: "jack@schliewe.systems: ~"; position: absolute; top: 0; left: 0; right: 0; padding: .7rem 2ch;
-  border-bottom: 1px solid var(--frame); border-radius: 6px 6px 0 0; background: color-mix(in srgb, var(--accent) 4%, var(--bg));
-  color: var(--muted); font: 14px/1.4 var(--mono); text-align: center; }
 
-/* the boot log: commands type themselves, answers appear after them; --n is a line's length, --d its start */
-.bootlog { font-size: clamp(13px, 3.6vw, 16px); line-height: 1.7; color: var(--fg); }
-.bootlog p { animation: appear .01s var(--d) both; }
-.bootlog b { color: var(--accent); font-weight: 400; }
-.bootlog .cmd span { display: inline-block; vertical-align: bottom; overflow: hidden; white-space: nowrap;
-  animation: typed calc(var(--n) * 18ms) steps(var(--n)) var(--d) both; }
-.bootlog .out { color: var(--muted); }
-.bootlog .out em { font-style: normal; color: var(--accent); }
-.bootlog p:last-child::after { content: "\2588"; margin-left: .5ch; color: var(--accent); animation: blink 1s steps(1) infinite; }
-.home h1 { margin-top: 1.25rem; max-width: 26ch; font: clamp(20px, 3vw, 34px)/1.3 var(--t); color: var(--accent); -webkit-font-smoothing: none;
-  text-shadow: var(--glow); animation: boot .5s var(--boot) both, flicker 7s calc(var(--boot) + 1s) infinite; }
-.home .flow { animation: boot .6s calc(var(--boot) + .25s) both; }
-@media (max-width: 640px) { .hero-in::before { content: "jack@schliewe: ~"; } }
 .hint { margin-top: .5rem; font-size: 14px; }
 .cta { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }
 .cta a { padding: .55em 1.2ch; border: 1px solid var(--frame); color: var(--accent); font-size: 15px; transition: border-color .2s, box-shadow .2s, background .2s; }
@@ -232,10 +212,8 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 100; pointer-even
 .cta a:first-child { border-color: var(--accent); box-shadow: var(--glow); }
 .cta a:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); box-shadow: var(--glow); }
 
-.sec { max-width: 1100px; margin: 0 auto; padding: clamp(3rem, 6vw, 5rem) 16px 0; }
 .sec-h { font: 32px/1.2 var(--t); color: var(--accent); text-shadow: var(--glow); -webkit-font-smoothing: none; margin-bottom: 1.5rem; }
 .sec-h .muted { text-shadow: none; }
-.big { font: clamp(28px, 5vw, 56px)/1.15 var(--t); color: var(--fg); -webkit-font-smoothing: none; }
 .lead { margin-top: 1.25rem; max-width: 70ch; font-size: clamp(16px, 1.5vw, 18px); color: color-mix(in srgb, var(--fg) 80%, transparent); }
 .small { font-size: 14px; }
 
@@ -254,47 +232,21 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 100; pointer-even
 .term > .more a, .term > .more code { color: var(--accent); }
 .built { margin-top: .6rem; }
 
-.tools { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-top: 2rem; counter-reset: step; }
-.tools li { padding: 1rem 1.25rem; border: 1px solid var(--frame); background: var(--panel); font-size: 16px; counter-increment: step; }
-.tools li::before { content: counter(step) ". "; color: var(--muted); }
-.tools code { color: var(--accent); }
-.tools span { display: block; margin-top: .4rem; color: color-mix(in srgb, var(--fg) 75%, transparent); }
-
-/* work: a timeline down a left rule, square markers */
-.jobs { list-style: none; border-left: var(--px) solid var(--frame); padding-left: 3ch; }
-.jobs > li { position: relative; padding-bottom: 2rem; }
-.jobs > li::before { content: ""; position: absolute; left: calc(-3ch - 5px); top: .6em; width: 8px; height: 8px; background: var(--accent); box-shadow: var(--glow); }
-.jobs h3 { font-size: 18px; font-weight: 700; color: var(--fg); }
-.jobs .org { color: var(--accent); }
-.jobs .when { font-size: 14px; }
-.jobs ul { list-style: none; margin-top: .6rem; }
-.jobs ul li { position: relative; padding-left: 2.5ch; font-size: 16px; color: color-mix(in srgb, var(--fg) 82%, transparent); }
-.jobs ul li + li { margin-top: .35rem; }
-.jobs ul li::before { content: "\25B8"; position: absolute; left: 0; color: var(--accent); }
-
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 1.25rem; }
 .card { display: flex; flex-direction: column; gap: .75rem; padding: 1.5rem; border: 1px solid var(--frame); background: var(--panel); transition: border-color .2s, transform .2s, box-shadow .2s; }
 .card:hover { border-color: var(--accent); transform: translateY(-3px); box-shadow: 0 0 30px color-mix(in srgb, var(--accent) 15%, transparent); }
-.card h3 { font: 20px/1.2 var(--t); color: var(--accent); -webkit-font-smoothing: none; }
+.card :is(h2, h3) { font: 20px/1.2 var(--t); color: var(--accent); -webkit-font-smoothing: none; }
 .card p { font-size: 16px; }
 .card p.small { font-size: 14px; }
 .shot { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; border: 1px solid var(--frame); }
-/* the way into ref-radar's universe: a picture, or a radar until there is one */
-.universe { position: relative; display: grid; place-items: center; min-height: 240px; margin: 1.5rem 0; overflow: hidden; border: 1px solid var(--frame); background: color-mix(in srgb, var(--bg) 70%, black); transition: border-color .2s; }
-.universe:hover { border-color: var(--accent); }
-.universe .orb { left: 50%; top: 50%; width: max(70%, 420px); aspect-ratio: 1; translate: -50% -50%; cursor: inherit; }
-.universe span:last-child { position: absolute; left: 0; bottom: 0; padding: .4em 1.2ch; background: var(--bg); color: var(--accent); font-size: 15px; }
-.universe .shot { border: 0; }
 
 /* one tap away */
 .more summary { width: fit-content; padding: .5em 0; color: var(--accent); font-size: 15px; cursor: pointer; list-style: none; }
 .more summary::-webkit-details-marker { display: none; }
 .more summary::before { content: "[+] "; } .more[open] > summary::before { content: "[-] "; }
 .more summary:hover { text-shadow: var(--glow); }
-.sec > .more { margin-top: .75rem; }
-.more > :is(.term, .tools) { margin-top: .75rem; }
+.more > .term { margin-top: .75rem; }
 .card .more > p { margin-top: .5rem; }
-.sec > .more > .cards { margin-top: .75rem; }
 .shot.contain { object-fit: contain; }
 .card .go { margin-top: auto; color: var(--accent); font-size: 15px; }
 .card .go:hover { text-shadow: var(--glow); }
@@ -309,7 +261,6 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 100; pointer-even
 .posts a { display: grid; grid-template-columns: 11ch minmax(0, 1fr); gap: 2ch; padding: .9rem 0; border-bottom: 1px solid var(--frame); }
 .posts a span { color: var(--accent); }
 .posts a:hover span { text-shadow: var(--glow); }
-.foot { max-width: 1100px; margin: 4rem auto 0; padding: 1.5rem 16px 2.5rem; border-top: 1px solid var(--frame); }
 
 /* Scroll motion, the same in every browser: Motion.js adds .in to each .reveal as it enters the screen. Content is
    hidden first only when JavaScript runs (html.js), so the page reads fine without it. */
@@ -318,27 +269,19 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 100; pointer-even
 .js .reveal:not(.in) .sec-h { clip-path: inset(0 100% 0 0); }
 .js .reveal.in .sec-h { animation: typehead .7s steps(16) .15s both; }
 .sec-h::after { content: "\2588"; margin-left: .3ch; font-size: .8em; color: var(--accent); animation: blink 1s steps(1) infinite; }
-.js .reveal:not(.in) :is(.stats > div, .tools > li, .jobs > li, .card, .facts > li, .posts > li, .term) { opacity: 0; }
-.js .reveal.in :is(.stats > div, .tools > li, .jobs > li, .card, .facts > li, .posts > li, .term) { animation: boot .6s calc(.25s + var(--i, 0) * 90ms) both; }
+.js .reveal:not(.in) :is(.stats > div, .card, .facts > li, .posts > li, .term) { opacity: 0; }
+.js .reveal.in :is(.stats > div, .card, .facts > li, .posts > li, .term) { animation: boot .6s calc(.25s + var(--i, 0) * 90ms) both; }
 .js .reveal.in .stats dd { animation: boot .6s calc(.35s + var(--i, 0) * 90ms) both, glowpulse 4s 1.5s ease-in-out infinite; }
 
-@keyframes typed { from { max-width: 0; } to { max-width: calc(var(--n) * 1ch + 1ch); } }
-@keyframes appear { from { opacity: 0; } }
 @keyframes blink { 50% { opacity: 0; } }
 @keyframes boot { from { opacity: 0; filter: brightness(2.5) blur(2px); } }
-@keyframes flicker { 0%, 91%, 93%, 96%, 100% { opacity: 1; } 92% { opacity: .55; } 95% { opacity: .8; } }
 @keyframes typehead { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes glowpulse { 50% { text-shadow: 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .bootlog p, .bootlog .cmd span, .bootlog p:last-child::after, .home h1, .home .flow, .stats dd, .sec-h::after { animation: none !important; }
-  .js .reveal, .js .reveal .sec-h, .js .reveal :is(.stats > div, .tools > li, .jobs > li, .card, .facts > li, .posts > li, .term) { opacity: 1; transform: none; clip-path: none; animation: none !important; }
+  .stats dd, .sec-h::after { animation: none !important; }
+  .js .reveal, .js .reveal .sec-h, .js .reveal :is(.stats > div, .card, .facts > li, .posts > li, .term) { opacity: 1; transform: none; clip-path: none; animation: none !important; }
 }
-
-.about p { max-width: 78ch; font-size: clamp(16px, 1.5vw, 17px); color: color-mix(in srgb, var(--fg) 85%, transparent); }
-.about p + p { margin-top: 1.25rem; }
-.about a, .jobs a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-.jobs .what { margin-top: .6rem; max-width: 78ch; font-size: 16px; color: color-mix(in srgb, var(--fg) 85%, transparent); }
 
 /* ---------- the terminal (~): a console over the page; `split` turns it into panes ---------- */
 .term-win { position: fixed; z-index: 90; left: 50%; bottom: 16px; width: min(960px, calc(100vw - 32px)); height: min(60vh, 560px);
@@ -370,10 +313,13 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 100; pointer-even
 .widget-t { display: flex; justify-content: space-between; margin-bottom: .4rem; font: 16px/1.2 var(--t); color: var(--accent); -webkit-font-smoothing: none; }
 .widget-t button { border: 0; background: none; color: var(--muted); cursor: pointer; font: inherit; }
 
-/* coolfolio: the 2024 portfolio's concert background, and cards that dodge the pointer (Terminal.js) */
-html.coolfolio body { background: #000 url('/coolfolio/background.webp') center / cover fixed; }
-html.coolfolio .warp { opacity: .35; }
-html.coolfolio :is(.card, .tools > li, .stats > div, .jobs > li, .facts > li) { transition: transform .25s ease-out; background: color-mix(in srgb, var(--bg) 85%, transparent); }
+/* /coolfolio: the 2024 portfolio's concert background, and cards that dodge the pointer (Coolfolio.js) */
+body:has(.coolfolio) { background: #000 url('/coolfolio/background.webp') center / cover fixed; }
+body:has(.coolfolio) .warp { opacity: .35; }
+.coolfolio .cards { margin-top: 2rem; }
+.coolfolio .lead { width: fit-content; padding: .5rem .75rem; background: color-mix(in srgb, var(--bg) 85%, transparent); }
+.coolfolio .card { transition: transform .25s ease-out; background: color-mix(in srgb, var(--bg) 85%, transparent); }
+.coolfolio .pick { width: auto; }
 
 /* /you */
 .you-h { font: clamp(28px, 5vw, 56px)/1.15 var(--t); color: var(--accent); text-shadow: var(--glow); -webkit-font-smoothing: none; }
@@ -391,8 +337,6 @@ html.coolfolio :is(.card, .tools > li, .stats > div, .jobs > li, .facts > li) { 
 input.pick, .pick input { flex: 1; min-width: 0; padding: .5rem 1ch; border: 1px solid var(--frame); background: var(--panel); color: var(--fg); font: inherit; }
 .pick button, .facts button { border: 1px solid var(--accent); background: none; color: var(--accent); font: inherit; padding: .25rem 1ch; cursor: pointer; }
 .facts button { border: 0; padding: 0; }
-
-.sec h3.sub { margin: 2.5rem 0 .5rem; font: 20px/1.2 var(--t); color: var(--accent); -webkit-font-smoothing: none; }
 
 /* keyboard focus stays visible on the two inputs that drop the default outline */
 #bar input:focus-visible, .term-in input:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
@@ -504,7 +448,6 @@ body:has(.reader)::after, body:has(.reader) .warp, body:has(.reader) #bar { disp
   .stats { grid-template-columns: 1fr 1fr; }
   .stats div { padding: 1rem; }
   .stats dd { font-size: min(5.6vw, 32px); } /* six glyphs fit half a phone */
-  .universe { min-height: 170px; }
   .more summary { min-height: 44px; display: flex; align-items: center; gap: 1ch; }
   .cards { gap: 0; border-top: 1px solid var(--frame); }
   .card { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: .35rem 1.5ch; padding: 1.1rem 0 .5rem; border-width: 0 0 1px; background: none; }
@@ -520,7 +463,6 @@ body:has(.reader)::after, body:has(.reader) .warp, body:has(.reader) #bar { disp
   .post h1, .index h1 { font-size: clamp(22px, 7vw, 32px); overflow-wrap: anywhere; }
   .posts a { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
 }
-@media (max-width: 359px) { .bootlog .cmd span { white-space: normal; animation: none; } }
 /* iOS zooms into any input under 16px; small buttons need a thumb-sized target */
 @media (pointer: coarse) {
   #bar input, .term-in input, .tool-form input, .tool-form select, .yara-src, .yara-in, .pick { font-size: 16px; }

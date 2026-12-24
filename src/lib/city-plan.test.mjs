@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { LOTS, PITCH, pack, planCity } from './city-plan.mjs';
+import { along } from '../components/city/paths.js';
+
+const now = Date.parse('2026-12-24T00:00:00Z');
+const topics = [['agents', 'ai'], ['robots', 'ai'], ['recon', 'cybersecurity'], ['soil', 'earth'], ['paint', 'creative']];
+const taxonomy = { nodes: topics.map(([key, discipline]) => ({ key, label: key, level: 'domain', discipline })) };
+const refs = Array.from({ length: 900 }, (_, i) => ({
+  id: `gh:a/r${i}`, stars: (i * 7919) % 60000, maturity: i % 3 ? 'stable' : 'quiet', accepted_at: new Date(now - i * 3_600_000).toISOString(),
+  stats: { star_delta_7d: i % 4 }, keys: { lanes: [topics[i % 5][0], ...(i % 6 ? [] : [topics[(i + 1) % 5][0]])] },
+}));
+const plan = planCity({ generated_at: new Date(now).toISOString(), refs }, taxonomy);
+
+test('every ref has a lot of its own, and none stands on a street', () => {
+  assert.equal(plan.buildings.length, refs.length);
+  assert.equal(new Set(plan.buildings.map((b) => `${b.x},${b.z}`)).size, refs.length);
+  for (const b of plan.buildings) for (const v of [b.x, b.z]) assert.ok(v % PITCH >= 1 && v % PITCH <= LOTS, `${v} is on a street`);
+});
+
+test('no building stands in the town, and each block has one owner', () => {
+  const { town } = plan;
+  assert.ok(!plan.buildings.some((b) => b.x >= town.x && b.x < town.x + town.w * PITCH && b.z >= town.z && b.z < town.z + town.d * PITCH));
+  assert.equal(new Set(plan.blocks.map(([x, z]) => `${x},${z}`)).size, plan.blocks.length);
+});
+
+test('the same catalog gives the same city, and dark windows are the quiet refs', () => {
+  const again = planCity({ generated_at: new Date(now).toISOString(), refs }, taxonomy);
+  assert.deepEqual(pack(again.buildings), pack(plan.buildings));
+  for (const b of plan.buildings) assert.equal(b.lit, b.r.maturity !== 'quiet');
+});
+
+test('a car stands for a ref that gained stars and keeps to land', () => {
+  const land = new Set(plan.blocks.map(([x, z]) => `${x},${z}`));
+  for (const [i, x0, z0, x1, z1] of plan.cars) {
+    assert.ok(plan.buildings[i].r.stats.star_delta_7d > 0);
+    for (let x = x0; x < x1; x++) for (let z = z0; z < z1; z++) assert.ok(land.has(`${x},${z}`));
+  }
+});
+
+test('a way round a loop has no jumps and comes back to where it began', () => {
+  const loop = [9, 18, 36, 45], round = 2 * (27 + 27) - 8 * 0.42;
+  let last = along(loop, 0.42, 0, 0.4);
+  for (let s = 0.1; s <= round; s += 0.1) {
+    const p = along(loop, 0.42, s, 0.4);
+    assert.ok(Math.hypot(p.x - last.x, p.z - last.z) < 0.2, `a jump at ${s}`);
+    last = p;
+  }
+  const end = along(loop, 0.42, round, 0.4), first = along(loop, 0.42, 0, 0.4);
+  assert.ok(Math.hypot(end.x - first.x, end.z - first.z) < 0.01);
+});

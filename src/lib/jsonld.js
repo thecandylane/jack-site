@@ -1,3 +1,5 @@
+import { EMAIL } from './contact.js';
+
 const SITE = 'https://schliewesystems.com';
 
 /** Facts already printed on the home page. Nothing here is a claim the page does not make. */
@@ -14,7 +16,7 @@ export function personJsonLd() {
       addressRegion: 'LA',
       addressCountry: 'US',
     },
-    email: 'mailto:jschli3@lsu.edu',
+    email: `mailto:${EMAIL}`,
     sameAs: [
       'https://github.com/thecandylane',
       'https://www.linkedin.com/in/thecandylane/',

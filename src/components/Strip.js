@@ -3,21 +3,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 
-// The strip at the top, built like ref-radar's (ref.lookit.space): pages, a Search> prompt that searches
-// ref-radar, the phosphor switch and a clock. The two sites link to each other; they stay separate hosts.
+// The strip at the top of every page, built like ref-radar's (ref.lookit.space): pages, a Search> prompt that searches
+// ref-radar, the terminal, the phosphor switch and a clock. The home page gives it the city's colours (city.css). The two sites link to each other; they stay separate hosts.
 const LINKS = [
-  ['work', '/#work'],
-  ['projects', '/#projects'],
-  ['blog', '/blog'],
-  ['farmmind', '/farmmind'],
-  ['contact', '/#contact'],
+  ['Work', '/#work'],
+  ['Projects', '/#projects'],
+  ['Blog', '/blog'],
+  ['FarmMind', '/farmmind'],
+  ['Contact', '/#contact'],
 ];
 // One click away on a wide screen, listed with the others in the phone menu.
 const MORE = [
-  ['forge', '/forge'],
-  ['lab', '/lab'],
-  ['headers', '/headers'],
-  ['you', '/you'],
+  ['Forge', '/forge'],
+  ['Lab', '/lab'],
+  ['Headers', '/headers'],
+  ['You', '/you'],
+  ['Coolfolio', '/coolfolio'],
 ];
 
 export default function Strip() {
@@ -54,7 +55,7 @@ export default function Strip() {
         {LINKS.map(link)}
         <details ref={more} open={menu} onBlur={(e) => { if (!menu && !e.currentTarget.contains(e.relatedTarget)) more.current.open = false; }}
           onKeyDown={(e) => { if (e.key === 'Escape' && !menu) { more.current.open = false; more.current.firstChild.focus(); } }}>
-          <summary aria-current={MORE.some(([, href]) => href === path) ? 'page' : undefined}>more</summary>
+          <summary aria-current={MORE.some(([, href]) => href === path) ? 'page' : undefined}>More</summary>
           <div>{MORE.map(link)}</div>
         </details>
         <a className="radar-link" href="https://ref.lookit.space/">ref-radar ↗</a>
@@ -63,8 +64,8 @@ export default function Strip() {
         <label htmlFor="q">Search&gt;</label>
         <input id="q" name="q" placeholder="who already built it?" title="Searches ref-radar" autoComplete="off" />
       </form>
-      <button type="button" onClick={() => { location.hash = 'terminal'; }} title="Open the terminal (or press ~)" aria-label="Open the terminal" id="term-toggle">~</button>
-      <button type="button" onClick={toggle} aria-pressed={p12} title="Switch phosphor: P7 green / P12 amber">
+      <button type="button" onClick={() => { location.hash = 'terminal'; }} title="Open the terminal (or press ~)" id="term-toggle"><span>Terminal </span>~</button>
+      <button type="button" className="phosphor" onClick={toggle} aria-pressed={p12} title="Switch phosphor: P7 green / P12 amber">
         {p12 ? 'p12' : 'p7'}
       </button>
       <time>{now}</time>

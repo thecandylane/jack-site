@@ -1,0 +1,76 @@
+/* The home page: a chart of an ultramarine sea. components/City.js draws the city; everything you read sits on solid navy.
+   Everything here is scoped to that page, except the bar, which keeps its place and takes these colours. */
+@font-face { font-family: Geist; src: url('/fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+
+body:has(.city-page) { --navy: #0a1247; --rule: #33449c; --soft: #cdd6ff; --c: #ffe45c; --sans: Geist, "Helvetica Neue", Arial, sans-serif; background: #1b30a8; }
+html:has(.city-page) { scroll-padding-top: 90px; scroll-behavior: auto; } /* the camera makes the trip, the words are there at once */
+body:has(.city-page)::after { display: none; }
+[data-at=ai] { --c: #ff8dba; } [data-at=earth] { --c: #a3de54; } [data-at=computing] { --c: #ff9d66; } [data-at=education] { --c: #f6ecd9; } [data-at=apps] { --c: #ffb62e; }
+[data-at=cybersecurity] { --c: #ff8a90; } [data-at=creative] { --c: #e79dff; } [data-at=software] { --c: #43dd8b; }
+
+/* the bar in the city's colours */
+body:has(.city-page) #bar { --bg: var(--navy); --fg: #fff; --muted: var(--soft); --accent: #ffe45c; --frame: var(--rule); --mono: var(--sans); position: fixed; left: 0; right: 0; font-size: 16px; border-bottom: 0; text-transform: none; }
+body:has(.city-page) #bar .phosphor { display: none; } /* the phosphor belongs to the pages inside */
+@media (max-height: 500px) { body:has(.city-page) #bar { position: absolute; } }
+
+.city-page { position: relative; z-index: 2; pointer-events: none; padding: 0 clamp(0px, 3vw, 40px); font: 17px/1.55 var(--sans); color: #fff; }
+.city-page section { padding: 17vh 0; }
+.city-page #top { min-height: 100vh; display: flex; align-items: center; padding: 80px 0 0; }
+.sheet { pointer-events: auto; width: min(620px, 100%); padding: clamp(20px, 2.4vw, 36px); background: var(--navy); border-top: 8px solid var(--c); }
+.wide .sheet { width: min(1040px, calc(100vw - 460px)); }
+.sheet > * + *, .sheet details > * + *, .projects article > div > * + * { margin-top: .7rem; }
+.city-page a { color: #fff; text-decoration: underline; text-decoration-color: var(--c); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.city-page a:hover { color: var(--c); }
+.city-page h1, .city-page h2, .city-page h3, .hud b, .city-page .stats dd { font-family: Temple8, monospace; font-weight: 400; -webkit-font-smoothing: none; font-synthesis: none; }
+.city-page h1 { font-size: clamp(24px, 2.9vw, 40px); line-height: 1.25; }
+.city-page h2 { font-size: clamp(22px, 2.2vw, 30px); line-height: 1.25; color: var(--c); }
+.city-page h3 { font-size: 17px; line-height: 1.45; }
+.city-page .soft { color: var(--soft); font-size: 16px; }
+.city-page .intro { font-size: 19px; }
+.city-page ul { padding-left: 1.2rem; } .city-page li + li { margin-top: .3rem; } .city-page li::marker { color: var(--c); }
+.city-page summary { width: fit-content; min-height: 32px; cursor: pointer; text-decoration: underline; text-decoration-color: var(--c); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.city-page summary::marker { color: var(--c); }
+.city-page pre { padding: .8rem 1rem; background: #000; white-space: pre-wrap; overflow-wrap: anywhere; } .city-page code { font: 15px/1.5 ui-monospace, Menlo, monospace; }
+.city-page .links { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
+.city-page .stats { display: flex; flex-wrap: wrap; gap: .75rem 2rem; border: 0; background: none; }
+.city-page .stats div { padding: 0; background: none; } .city-page .stats dt { color: var(--soft); font-size: 15px; } .city-page .stats dd { margin: 0; color: #fff; font-size: 22px; line-height: 1.35; text-shadow: none; animation: none; }
+.city-page .stats + .built { margin-top: .3rem; color: var(--soft); font-size: 15px; }
+.rows > div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: .1rem 1rem; padding: .6rem 0; border-top: 1px solid var(--rule); } .rows dt { font-weight: 700; } .rows dd { overflow-wrap: anywhere; }
+.city-page .writing { list-style: none; padding: 0; } .writing li { padding: .5rem 0; border-top: 1px solid var(--rule); } .city-page .writing li + li { margin: 0; } .writing time { margin-left: .5rem; color: var(--soft); font-size: 15px; white-space: nowrap; }
+.projects { columns: 2 260px; column-gap: 2rem; } .projects article { margin-bottom: 2rem; break-inside: avoid; }
+.projects img { display: block; width: 100%; height: auto; aspect-ratio: 16/9; margin-bottom: .7rem; object-fit: cover; object-position: top; } .projects img.contain { object-fit: contain; background: #fff; }
+.city-page footer { margin: 0 calc(-1 * clamp(0px, 3vw, 40px)); padding: 1.25rem clamp(16px, 3vw, 40px); background: var(--navy); font-size: 15px; color: var(--soft); }
+
+/* the terminal keeps to a corner here, so one sees where it flies */
+@media (min-width: 761px) { body:has(.city-page) .term-win:not(.split) { left: 24px; transform: none; width: min(600px, calc(100vw - 48px)); height: min(44vh, 380px); } }
+
+/* the city and what floats over it; html.map says it is running */
+.land { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100lvh; touch-action: pan-y; }
+.signs { position: fixed; inset: 0; overflow: hidden; pointer-events: none; font: 600 15px/1.5 var(--sans); }
+.signs > * { position: absolute; left: 0; top: 0; padding: 2px 8px; background: var(--navy); border-left: 6px solid var(--f, #8795cf); color: #fff; font-weight: 600; white-space: nowrap; will-change: transform; }
+.signs > a { z-index: 1; padding: 4px 10px; border-left: 0; background: #ffe45c; color: var(--navy); font-weight: 700; pointer-events: auto; } .signs > a:hover { background: #fff; }
+.signs > b[data-place] { border-left: 0; padding: 4px 10px; color: var(--soft); }
+.hud { position: fixed; z-index: 3; right: clamp(16px, 3vw, 40px); bottom: 24px; max-width: 340px; padding: .75rem 1rem 1rem; background: var(--navy); color: var(--soft); font: 15px/1.5 var(--sans); }
+.hud p b { display: block; color: #fff; font-size: 24px; line-height: 1.4; }
+.hud button { white-space: nowrap; }
+.hud summary { min-height: 32px; margin-top: .4rem; cursor: pointer; color: #fff; } .hud ul { padding-left: 1.1rem; } .hud li + li { margin-top: .35rem; }
+.keys-row { display: flex; gap: .6rem; margin-top: .5rem; }
+.keys-row > *, .flying button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.1rem; border: 0; background: #ffe45c; color: var(--navy); font: 700 16px var(--sans); cursor: pointer; }
+.keys-row > a { background: var(--rule); color: #fff; } :is(.keys-row > *, .flying button):hover { background: #fff; color: var(--navy); }
+.flying { position: fixed; z-index: 6; right: clamp(16px, 3vw, 40px); bottom: 24px; display: grid; justify-items: start; gap: .7rem; max-width: min(400px, calc(100vw - 32px)); padding: .8rem 1rem 1rem; background: var(--navy); color: #fff; font: 15px/1.45 var(--sans); }
+body:has(.city-page) .touch { display: none; } @media (pointer: coarse) { body:has(.city-page) .touch { display: block; } body:has(.city-page) .keys { display: none; } }
+.tip { position: fixed; z-index: 5; left: 0; top: 0; max-width: 90vw; padding: 6px 10px; overflow: hidden; text-overflow: ellipsis; background: #fff; color: var(--navy); font: 600 15px/1.45 var(--sans); white-space: nowrap; pointer-events: none; }
+.city-page :focus-visible, .signs :focus-visible, .hud :focus-visible, .flying :focus-visible { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 3px var(--navy); }
+.hud[hidden], .flying[hidden], .tip[hidden], html:not(.map) :is(.land, .signs, .hud) { display: none; }
+.fly body { overflow: hidden; } .fly :is(.city-page, .hud) { visibility: hidden; } .fly .land { touch-action: none; }
+
+@media (max-width: 1060px) { .sheet, .wide .sheet { width: min(620px, calc(100vw - 330px)); } .hud { max-width: 250px; } .hud button { padding-inline: .6rem; } }
+@media (max-width: 760px) {
+  .city-page { padding: 0; } .city-page section { padding: 36vh 0 0; } .city-page #top { min-height: 0; display: block; padding: 48px 0 0; } .sheet, .wide .sheet { width: 100%; }
+  .projects { columns: 1; } .projects article { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 1rem; } .projects article > div:only-child { grid-column: 1 / -1; } .projects img { aspect-ratio: 1; }
+  .city-page .intro { font-size: 17px; } .signs { font-size: 14px; } .rows > div { grid-template-columns: minmax(0, 1fr); } .city-page #ref-radar { padding-top: 78vh; } .city-page #contact { padding-bottom: 60vh; } .city-page footer { margin: 0; }
+  .hud { position: absolute; top: calc(100svh - 24px); bottom: auto; right: 16px; left: 16px; max-width: none; transform: translateY(-100%); padding: .6rem .8rem; line-height: 1.35; font-size: 14px; }
+  .hud p b { display: inline; font-size: 16px; }
+}
+/* a plain page without scripts, without a city or without WebGL. The distances are right from the first paint, so links to a section land on it */
+:is(html:not(.js), html.flat, html:not(:has(.land))) .city-page :is(section, #ref-radar, #contact) { padding-block: 24px; } :is(html:not(.js), html.flat, html:not(:has(.land))) .city-page #top { min-height: 0; padding-top: 90px; }
