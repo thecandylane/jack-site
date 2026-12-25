@@ -7,7 +7,7 @@ export const PROJECTS = [
   },
   {
     name: 'Aphasia app', kind: 'Speech app (in progress)', stack: 'Node.js · hand tracking · speech',
-    what: 'I am building this for my grandpa. He has aphasia, so he knows what he wants to say but the words are hard to get out. The app listens to the room and offers four things to say. He points at one, and it says it out loud.',
+    what: "I'm building this for my grandpa with aphasia. It listens to the room and offers four things to say. He points at one, and it says it out loud.",
     more: 'I look for places where computing helps someone in real life, and this one is close to home.',
   },
   {
