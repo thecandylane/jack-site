@@ -35,6 +35,12 @@ body:has(.city-page) #bar { position: fixed; left: 0; right: 0; }
 .projects img { display: block; width: 100%; height: auto; aspect-ratio: 16/9; margin-bottom: .7rem; object-fit: cover; object-position: top; } .projects img.contain { object-fit: contain; background: #fff; }
 .city-page footer { margin: 0 calc(-1 * clamp(0px, 3vw, 40px)); padding: 1.25rem clamp(16px, 3vw, 40px); background: var(--navy); font-size: 15px; color: var(--soft); }
 
+/* the red pill and the blue pill (Pills.js), the only two that keep colours of their own */
+.pills { display: flex; flex-wrap: wrap; gap: .5rem; } :is(html:not(.js), .no-city) .pills { display: none; }
+.pills button { display: inline-flex; align-items: center; gap: .6rem; min-height: 44px; padding: 0 .9rem; border: 1px solid var(--rule); background: none; color: var(--soft); font: 15px var(--mono); cursor: pointer; }
+.pills button:hover { color: var(--fg); } .pills [aria-pressed="true"] { border-color: var(--c); color: var(--fg); }
+.pills i { width: 34px; height: 14px; border-radius: 7px; background: linear-gradient(#ffffff80, #fff0 45%), var(--pill); } .pills .red { --pill: #d92b2b; } .pills .blue { --pill: #2f6fed; } .pills [aria-pressed="false"] i { opacity: .55; }
+
 /* the terminal keeps to a corner here, so one sees where it flies */
 @media (min-width: 761px) { body:has(.city-page) .term-win:not(.split) { left: 24px; transform: none; width: min(600px, calc(100vw - 48px)); height: min(44vh, 380px); } }
 
@@ -70,4 +76,4 @@ body:has(.city-page) .touch { display: none; } @media (pointer: coarse) { body:h
   .hud p b { display: inline; font-size: 16px; }
 }
 /* a plain page without scripts, without a city or without WebGL. The distances are right from the first paint, so links to a section land on it */
-:is(html:not(.js), html.flat, html:not(:has(.land))) .city-page :is(section, #ref-radar, #contact) { padding-block: 24px; } :is(html:not(.js), html.flat, html:not(:has(.land))) .city-page #top { min-height: 0; padding-top: 90px; }
+:is(html:not(.js), html.flat, html:not(:has(.land))) .city-page :is(section, #ref-radar, #contact) { padding-block: 24px; } :is(html:not(.js), html.flat, html:not(:has(.land))) .sheet { margin-inline: auto; } :is(html:not(.js), html.flat, html:not(:has(.land))) .city-page #top { min-height: 0; padding-top: 90px; }

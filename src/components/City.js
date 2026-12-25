@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { PLACES, city } from '@/lib/places';
 import { rain } from './city/sound';
 
@@ -19,11 +19,19 @@ const JET = { f: ['Up', 'f'], b: ['Down', 'b'], u: ['Faster', 'more'], d: ['Slow
 // the words. Without WebGL or scripts nothing of this shows, and the page reads as a plain page.
 export default function City({ refs, fields }) {
   const canvas = useRef(null), signs = useRef(null), hud = useRef(null), count = useRef(null), fly = useRef(null), flying = useRef(null), land = useRef(null), dial = useRef(null), tip = useRef(null);
-  const [wet, setWet] = useState(false), [mode, setMode] = useState('look'), [ascii, setAscii] = useState(false);
+  const [wet, setWet] = useState(false), [mode, setMode] = useState('look'), [ascii, setAscii] = useState(false), [take, setTake] = useState(0);
+
+  useEffect(() => { // a pill was taken (Pills.js)
+    const taken = () => setTake((n) => n + 1);
+    addEventListener('pill', taken);
+    return () => removeEventListener('pill', taken);
+  }, []);
 
   useEffect(() => {
+    if (document.documentElement.classList.contains('flat')) return; // the blue pill: nothing of the city is even loaded
     let gone = false, engine;
-    const flat = () => document.documentElement.classList.add('flat'); // no city, so no room for one between the sheets
+    const cv = canvas.current;
+    const flat = () => document.documentElement.classList.add('flat', 'no-city'); // no city, so no room for one between the sheets, and no pills
     try { // the city rises once a visit
       if (!sessionStorage.getItem('city')) document.documentElement.classList.add('start');
       sessionStorage.setItem('city', '1');
@@ -34,12 +42,16 @@ export default function City({ refs, fields }) {
       else if (e) { engine = e; Object.assign(city, e); }
       else flat();
     }).catch((e) => { flat(); console.warn('The city could not start.', e); });
-    return () => { gone = true; rain(false); engine?.stop(); for (const k of Object.keys(city)) delete city[k]; };
-  }, []);
+    return () => {
+      gone = true; rain(false); setWet(false); setMode('look'); setAscii(false);
+      if (engine) { engine.stop(); cv.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(); } // gives the graphics memory back
+      for (const k of Object.keys(city)) delete city[k];
+    };
+  }, [take]);
 
   const sound = <button type="button" className="sound" aria-label="Rain sound" aria-pressed={wet} onClick={() => { rain(!wet); setWet(!wet); }}>Rain</button>;
   return (
-    <>
+    <Fragment key={take /* a new city gets new elements */}>
       <canvas ref={canvas} className="land" aria-hidden="true" />
       <nav ref={signs} className="signs" aria-label="Places in the city">
         {PLACES.map((p) => (p.href ? <a key={p.key} data-place={p.key} href={p.href}>{p.name}</a> : <b key={p.key} data-place={p.key}>{p.name}</b>))}
@@ -69,6 +81,6 @@ export default function City({ refs, fields }) {
         <div className="keys-row"><button type="button" ref={land}>Back to the page</button><button type="button" className="sound" aria-pressed={ascii} onClick={() => city.ascii?.()}>ASCII</button>{sound}</div>
       </div>
       <p ref={tip} className="tip" hidden />
-    </>
+    </Fragment>
   );
 }

@@ -1,9 +1,14 @@
 // Data shared by the home page and the terminal. `what` always shows; `more` is one tap away, and so is a whole project marked `later`.
 export const PROJECTS = [
   {
-    name: 'agent-obf', kind: 'Privacy tool for AI (not released)', stack: 'JavaScript · PyTorch · ONNX',
-    what: 'agent-obf swaps names, account numbers and client names for placeholders before a document reaches an AI model, then restores them in the answer.',
-    more: 'Rules plus local models (GLiNER, privacy-filter, Ollama); it runs as a CLI, MCP server, agent hook, browser extension and Word add-in. I fine-tuned GLiNER in PyTorch, exported it to ONNX, measured it on a frozen holdout from four public PII benchmarks and pentested it with Strix. Not released yet: long documents still leak.',
+    name: 'Agent Obfuscator', kind: 'Privacy tool for AI (public, in development)', stack: 'JavaScript · PyTorch · ONNX', href: 'https://github.com/thecandylane/agent-obf', go: 'Read the code',
+    what: 'Agent Obfuscator swaps names, account numbers and client names for placeholders before a document reaches an AI model, then restores them in the answer.',
+    more: 'Rules plus local models (GLiNER, privacy-filter, Ollama); it runs as a CLI, MCP server, agent hook, browser extension and Word add-in. I fine-tuned GLiNER in PyTorch, exported it to ONNX, measured it on a frozen holdout from four public PII benchmarks and pentested it with Strix. It is still in development: long documents still leak.',
+  },
+  {
+    name: 'Aphasia app', kind: 'Speech app (in progress)', stack: 'Node.js · hand tracking · speech',
+    what: 'An app for people with aphasia, which makes it hard to find and say words. It listens to the room and offers four things to say. You point at one, and it says it out loud.',
+    more: 'It is my way into neuroscience computing. The long goal is to help cure aphasia.',
   },
   {
     name: 'Facing', kind: 'Shopping and try-on app (LSU team project)', stack: 'React Native · Supabase · Cloudflare Workers', href: 'https://facing.lookit.space', go: 'Visit Facing', img: '/projects/facing.jpg', fit: 'contain',

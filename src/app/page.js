@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import City from '@/components/City';
 import JsonLd from '@/components/JsonLd';
+import Pills from '@/components/Pills';
 import RadarStats from '@/components/RadarStats';
 import { RADAR, INTRO, ABOUT, TOOLS, WORK, PRIOR, SECURITY, EDUCATION, CERTS, CONTACT } from '@/lib/home';
 import { personJsonLd } from '@/lib/jsonld';
@@ -76,6 +77,7 @@ export default async function Home() {
           <p className="soft">Jack Schliewe · Software engineer · Baton Rouge, LA</p>
           <h1>I build custom, secure hardware and software.</h1>
           <p className="intro">{INTRO}</p>
+          {plan && <Pills />}
         </Sheet>
 
         <Sheet id="ref-radar" at="ai" title="Prior art for coding agents">
