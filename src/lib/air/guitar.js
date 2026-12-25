@@ -43,13 +43,17 @@ export const cameraError = (name) => ({
 }[name] ?? 'The camera could not be opened. The keys below play the same guitar.');
 
 const length = ({ points: p }, aspect) => Math.hypot((p[0].x - p[9].x) * aspect, p[0].y - p[9].y); // wrist to middle knuckle, in picture heights
-/** The one thing that would help most now, or ''. `light` is 0..1, `every` is the ms between two answers of the tracker. */
-export function advice({ hands, aspect, light, every }) {
+/** The one thing that would help most now, or ''. `light` is 0..1, `every` is the ms between two answers of the tracker, `lost` the part of them without the strumming hand. */
+export function advice({ hands, aspect, light, every, lost = 0 }) {
   if (light < 0.16) return 'It is too dark to see your hands. Turn on a light in front of you.';
   if (!hands.length) return 'No hands in view. Show both, from wrist to fingertips.';
   const size = Math.max(...hands.map((h) => length(h, aspect)));
   if (size > 0.23) return 'You are too close. Step back until both arms fit.';
   if (size < 0.045) return 'You are too far away. Come closer.';
+  const at = hands.map((h) => h.points[0].x), right = Math.min(...at) < 0.06, left = Math.max(...at) > 0.94; // the camera's own picture: the player's right is on its left
+  if (right && left) return 'Your hands are nearly out of the picture. Step back a little.';
+  if (right || left) return `Your ${right ? 'right' : 'left'} hand is nearly out of the picture. Move a little to your ${right ? 'left' : 'right'}.`;
+  if (lost > 0.08 && hands.length) return 'Your strumming hand blurs when it is fast. More light in front of you helps.';
   if (hands.length < 2) return 'Only one hand in view. Bring the other one in.';
   if (every > 70) return `This computer finds hands ${Math.round(1000 / every)} times a second, which is slow. Play slower, or close other tabs.`;
   return '';

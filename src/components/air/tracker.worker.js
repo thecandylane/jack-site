@@ -30,6 +30,10 @@ async function load() {
   const name = gl?.getParameter(chip ? chip.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? 'software'; // read here, sent nowhere
   let delegate = /software|swiftshader|llvmpipe|basic render/i.test(name) ? 'CPU' : 'GPU';
   finder = await make(delegate).catch(() => make(delegate = 'CPU'));
+  // The first picture makes the graphics chip build its programs: 8 seconds in a fresh Chrome. Better now than in the first song.
+  const blank = new OffscreenCanvas(640, 480);
+  blank.getContext('2d').fillRect(0, 0, 640, 480);
+  finder.detectForVideo(blank, last = 1);
   return delegate;
 }
 

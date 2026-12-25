@@ -13,7 +13,7 @@
 .air-picture .tip { position: absolute; left: 0; right: 0; bottom: 0; padding: .6rem .75rem; border-top: 1px solid var(--frame); background: var(--bg); color: var(--fg); }
 
 .air-now .big { min-height: 1.1em; color: var(--accent); font: 72px/1.1 var(--t); -webkit-font-smoothing: none; text-shadow: var(--glow); }
-.air-chords { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; margin-top: 1rem; }
+.air-chords { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; margin-top: 1rem; }
 .air-chords .mu-btn { display: grid; padding: .5em .2em; text-align: center; }
 .air-chords b { font: 16px/1.5 var(--t); -webkit-font-smoothing: none; }
 .air-chords span { color: var(--muted); font-size: 11px; }

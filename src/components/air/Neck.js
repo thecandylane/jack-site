@@ -19,7 +19,7 @@ export default function Neck({ steps, scale, root, now, lefty, act }) {
       const i = TYPED.indexOf(e.code), chord = /^Digit[0-4]$/.test(e.code) ? +e.code.at(-1) : -1;
       if (e.key === 'Shift') { if (!e.target.closest?.('[role="slider"]')) act.bend(2, 200); } // on a knob, Shift turns it finer
       else if (e.code === 'KeyZ' || e.code === 'KeyX') setOctave(e.code === 'KeyX' ? 1 : 0);
-      else if (chord >= 0) act.chord(chord);
+      else if (chord >= 0) act.chord(chord ? chord - 1 : null);
       else if (i >= 0 && live.current.base + i < live.current.steps) act.pick(live.current.base + i);
     };
     const lift = (e) => { if (e.key === 'Shift') act.bend(0, 120); };

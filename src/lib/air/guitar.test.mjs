@@ -27,9 +27,9 @@ test('every board to choose from has pedals with the guitar in front of them', (
 test('the chords follow the key', () => {
   assert.deepEqual(['E', 'A', 'D#'].map(rootOf), [40, 45, 51]);
   const names = (key, scale) => CHORDS.map((c) => chordName(c, capoOf(key, scale))).join(' ');
-  assert.equal(names('G', 'Major'), 'Muted G C D Em');
-  assert.equal(names('A', 'Minor pentatonic'), 'Muted C F G Am');
-  assert.equal(names('D', 'Major pentatonic'), 'Muted D G A Bm');
+  assert.equal(names('G', 'Major'), 'G C D Em');
+  assert.equal(names('A', 'Minor pentatonic'), 'C F G Am');
+  assert.equal(names('D', 'Major pentatonic'), 'D G A Bm');
 });
 
 test('the advice names the one thing that helps', () => {
@@ -38,6 +38,11 @@ test('the advice names the one thing that helps', () => {
   assert.equal(say([hand(0.12), hand(0.12)]), '');
   assert.match(say([]), /No hands/);
   assert.match(say([hand(0.12)]), /one hand/);
+  const off = (x) => ({ points: hand(0.12).points.map((p) => ({ ...p, x })) });
+  assert.match(say([off(0.04), hand(0.12)]), /right hand .* to your left/);
+  assert.match(say([off(0.97), hand(0.12)]), /left hand .* to your right/);
+  assert.match(say([off(0.04), off(0.97)]), /Step back/);
+  assert.match(say([hand(0.12), hand(0.12)], { lost: 0.1 }), /blurs/);
   assert.match(say([hand(0.3), hand(0.3)]), /too close/);
   assert.match(say([hand(0.02), hand(0.02)]), /too far/);
   assert.match(say([hand(0.12), hand(0.12)], { every: 100 }), /10 times a second/);
