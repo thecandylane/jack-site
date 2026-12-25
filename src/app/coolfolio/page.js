@@ -12,6 +12,7 @@ export const metadata = pageMeta({
 export default function Page() {
   return (
     <main className="wrap coolfolio">
+      <img className="concert" src="/coolfolio/background.webp" alt="" />
       <p className="back">$ coolfolio</p>
       <h1 className="you-h">Coolfolio</h1>
       <p className="lead">This was my portfolio in 2024, a wall of cards over a concert. The projects are the ones I have now. Try to click a card.</p>
