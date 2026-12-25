@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { life, touch } from './city-life.mjs';
+import { TALK, life, touch } from './city-life.mjs';
 import { planCity } from './city-plan.mjs';
 
 const now = Date.parse('2026-12-24T00:00:00Z'), topics = [['agents', 'ai'], ['recon', 'cybersecurity'], ['soil', 'earth'], ['paint', 'creative']];
@@ -71,4 +71,10 @@ test('people walk at an even pace or stand, and do not falter', () => {
   const all = start(4), folk = all.folk.slice(2), was = folk.map((p) => [p.x, p.z]); let walks = 0, falters = 0;
   for (let k = 0; k < 1800; k++) { all.step(1 / 30); for (const [i, p] of folk.entries()) { const v = Math.hypot(p.x - was[i][0], p.z - was[i][1]) * 30; was[i] = [p.x, p.z]; if (p.met <= 0 && v > 0.02) { walks++; falters += v < p.stride * 0.7; } } }
   assert.ok(falters / walks < 0.2, `${falters / walks}`);
+});
+
+test('two who meet stand face to face while they talk', () => {
+  const all = start(6, 600); let talking = 0, faced = 0;
+  for (let k = 0; k < 1200; k++) { all.step(1 / 30); if (k > 300) for (const p of all.folk) if (p.met > TALK) { talking++; faced += p.rests && p.look?.look === p; } }
+  assert.ok(talking > 500 && faced / talking > 0.8, `${faced} of ${talking}`);
 });

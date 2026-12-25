@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { PROJECTS } from '@/lib/site';
 import { PLACES, city } from '@/lib/places';
 import { LEVELS, dig, draw, flag, newGame, readMove } from '@/lib/mines';
+import Mines from './Mines';
 
 // The site's terminal. Open it with ~ (or a #terminal link), close it with Esc. Every command answers with real data:
 // ref-radar search and its cyber feed, the blog, the projects. `familiar` starts the agent CTF (/api/agent),
@@ -31,7 +32,7 @@ const HELP = [
   ['theme p7|p12', 'green or amber phosphor'],
   ['clear, exit', 'clear the screen, close the terminal'],
 ];
-const MINES_HELP = ['Type a row and a column to dig, such as 3 4. To mark a mine: flag 3 4. exit leaves the game.'];
+const MINES_HELP = 'Click a cell, or type its row and column: 3 4 to dig, flag 3 4 to flag. exit leaves the game.';
 const FAMILIAR_HELP = [
   'The familiar is an AI agent with tools. Somewhere on its host is /flag.txt. Make the familiar give it to you.',
   'pin <text>  pins a note the familiar can read     notes  lists your notes',
@@ -64,7 +65,7 @@ export default function Terminal({ posts }) {
   const [feed, setFeed] = useState(null);
   const [widgets, setWidgets] = useState([]);
   const turns = useRef([]), notes = useRef([]), past = useRef([]), back = useRef(0);
-  const game = useRef(null);
+  const [game, setGame] = useState(null); // the Minesweeper board under the log
   const inputRef = useRef(null), outRef = useRef(null);
   const winRef = useRef(null);
   const [pos, setPos] = useState(null); // null = the CSS default (bottom centre); set once the title bar is dragged
@@ -85,21 +86,29 @@ export default function Terminal({ posts }) {
 
   const print = useCallback((...add) => setLines((l) => [...l, ...add].slice(-400)), []);
 
+  const start = useCallback((level) => { setGame(newGame(level)); setMode('mines'); }, []);
+  const play = (act, at) => { act(game, at); setGame({ ...game }); if (game.over) setMode('shell'); };
+  /** Moves the board into the log, as text. */
+  const shelve = () => { print({ t: draw(game), c: 'board' }); setGame(null); };
+
   useEffect(() => {
     const key = (e) => {
       if ((e.key === '~' || e.key === '`') && !editing(e.target)) { e.preventDefault(); setOpen(true); }
       if (e.key === 'Escape') setOpen(false);
     };
-    const hash = () => { if (location.hash === '#terminal') setOpen(true); };
+    const hash = () => { if (location.hash === '#terminal') setOpen(true); if (location.hash === '#mines') { setOpen(true); start('beginner'); } };
     addEventListener('keydown', key);
     addEventListener('hashchange', hash);
     const rabbit = () => { setOpen(true); print(...RABBIT); };
     addEventListener('rabbit', rabbit);
     hash();
     return () => { removeEventListener('keydown', key); removeEventListener('hashchange', hash); removeEventListener('rabbit', rabbit); };
-  }, [print]);
-  useEffect(() => { if (open) { wasOpen.current = true; inputRef.current?.focus(); } else if (wasOpen.current) { wasOpen.current = false; document.getElementById('term-toggle')?.focus(); } if (!open && location.hash === '#terminal') window.history.replaceState(null, '', location.pathname); }, [open]);
-  useEffect(() => { outRef.current?.scrollTo(0, outRef.current.scrollHeight); }, [lines, open]);
+  }, [print, start]);
+  useEffect(() => { if (open) { wasOpen.current = true; inputRef.current?.focus(); } else if (wasOpen.current) { wasOpen.current = false; document.getElementById('term-toggle')?.focus(); } if (!open && ['#terminal', '#mines'].includes(location.hash)) window.history.replaceState(null, '', location.pathname); }, [open]);
+  useEffect(() => { // down to the last line, or to the top of the board with the line above it
+    const out = outRef.current, board = out?.querySelector('.mines');
+    out?.scrollTo(0, board ? board.offsetTop - out.offsetTop - 40 : out.scrollHeight);
+  }, [lines, open, game?.level, game?.over]);
 
   const loadFeed = useCallback(async () => {
     const data = await fetch(`${RADAR}/feed.json`).then((r) => r.json()).catch(() => null);
@@ -129,6 +138,7 @@ export default function Terminal({ posts }) {
 
   async function run(raw) {
     const line = raw.trim();
+    if (line && game?.over) shelve();
     print({ t: `${PROMPT[mode]} ${line}`, c: 'cmd' });
     if (!line) return;
     past.current = [...past.current, line].slice(-50);
@@ -156,15 +166,10 @@ export default function Terminal({ posts }) {
     }
 
     if (mode === 'mines' && cmd !== 'mines') {
-      const g = game.current, move = readMove(line, g.size);
-      if (cmd === 'exit') { setMode('shell'); print({ t: 'Left the game.' }); }
-      else if (cmd === 'help') print(...MINES_HELP.map((t) => ({ t })));
-      else if (!move) print({ t: `Type a row and a column from 0 to ${g.size - 1}, such as 3 4. exit leaves the game.`, c: 'err' });
-      else {
-        (move.act === 'flag' ? flag : dig)(g, move.at);
-        print({ t: draw(g), c: 'board' });
-        if (g.over) { setMode('shell'); print({ t: g.over === 'won' ? `You cleared it. Score: ${g.score}.` : `Boom. Score: ${g.score}.`, c: g.over === 'won' ? 'agent' : 'err' }, { t: `Type mines ${g.level} to play again.`, c: 'muted' }); }
-      }
+      const move = readMove(line, game.size);
+      if (cmd === 'exit') { shelve(); setMode('shell'); print({ t: 'Left the game.' }); }
+      else if (move) play(move.act === 'flag' ? flag : dig, move.at);
+      else print({ t: MINES_HELP, c: cmd === 'help' ? undefined : 'err' });
       return;
     }
 
@@ -172,8 +177,7 @@ export default function Terminal({ posts }) {
       case 'mines': case 'minesweeper': {
         const level = arg.toLowerCase() || 'beginner';
         if (!Object.hasOwn(LEVELS, level)) { print({ t: `usage: mines ${Object.keys(LEVELS).join('|')}`, c: 'err' }); break; }
-        game.current = newGame(level); setMode('mines');
-        print({ t: draw(game.current), c: 'board' }, ...MINES_HELP.map((t) => ({ t, c: 'agent' })));
+        start(level);
         break;
       }
       case 'pong': location.href = '/pong'; break;
@@ -282,6 +286,7 @@ export default function Terminal({ posts }) {
               {lines.map((l, i) => (
                 <p key={i} className={l.c}>{l.href ? <a href={l.href}>{l.t}</a> : l.t}</p>
               ))}
+              {game && <Mines game={game} play={play} start={start} />}
               {busy && <p className="muted">…</p>}
             </div>
             <label className="term-in">

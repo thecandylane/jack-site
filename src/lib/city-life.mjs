@@ -10,6 +10,7 @@ export const NEURONS = ['GO', 'HALT', 'LEFT', 'AHEAD', 'RIGHT'];
 const GO = 0, HALT = 1, TURNS = [3, 0, 1]; // what LEFT, AHEAD and RIGHT add to the way a car goes
 const LANE = 0.42, LONG = 0.92, WIDE = 0.42, ROOM = 1.17; // how far right of the middle a car keeps, its size, and the least from one to the next
 const WAIT = 2.2, CLEAR = 2; // before and after the middle of a crossing: where a car waits, and where it has left it
+export const TALK = 20; // two who met talk until this much is left of the 30 seconds before they may meet somebody again
 const PATH = 0.9; // the middle of the pavement, from the middle of the street
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), short = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -197,9 +198,9 @@ export function life(plan, { people = 1400, random = Math.random } = {}) {
     // two neurons that hold each other back: the longer one walks, the louder the wish to rest
     const sx = seen ? seen.x - p.x : 9, sz = seen ? seen.z - p.z : 9, near = seen && seen.y < 1.5 && sx * sx + sz * sz < 1.4, stares = near && p.shy < 0.5 && Math.hypot(...rush) < 3;
     if (way.key !== undefined && p.met <= 0 && p.shy < 0.4 && !p.goal) for (const o of walks.get(way.key)) if (o !== p && o.way.n !== way.n && o.met <= 0 && Math.abs(o.x - p.x) + Math.abs(o.z - p.z) < 0.42) { for (const [q, w] of [[p, o], [o, p]]) { q.look = w; q.met = 30; q.tired = 1.4; } break; } // two who meet, and stop to talk
-    if (p.met > 0) p.met -= dt; const busy = p.goal || way.zebra !== undefined && p.u > 0;
-    will.fire(k + 1, busy ? 0 : 0.5 + p.tired * 0.7 + heat[k + 1] + (stares ? 0.9 : 0)); will.fire(k, p.sits ? 0 : 1.9 - 3.2 * heat[k + 1]);
-    const awake = Math.min(1, heat[k] * 1.3); p.rests = awake < (p.rests ? 0.8 : 0.35); p.pace += (!p.rests - p.pace) * (1 - Math.exp(-dt * 5)); p.tired = clamp(p.tired + (awake > 0.5 ? 0.015 : -0.1) * dt, 0, 1.4); if (awake > 0.6) p.look = null;
+    if (p.met > 0) p.met -= dt; const talks = p.met > TALK, busy = p.goal || way.zebra !== undefined && p.u > 0;
+    will.fire(k + 1, busy ? 0 : 0.5 + p.tired * 0.7 + heat[k + 1] + (stares || talks ? 0.9 : 0)); will.fire(k, p.sits ? 0 : 1.9 - 3.2 * heat[k + 1]);
+    const awake = Math.min(1, heat[k] * 1.3); p.rests = awake < (p.rests ? 0.8 : 0.35); p.pace += (!p.rests - p.pace) * (1 - Math.exp(-dt * 5)); p.tired = clamp(p.tired + (awake > 0.5 ? 0.015 : -0.1) * dt, 0, 1.4); if (awake > 0.6 && !talks) p.look = null;
     let v = p.sits ? 0 : p.stride * p.pace * (p.goal ? clamp((p.goal.left(way) + l - p.u) / 6, 2.4, 8) / p.stride : way.zebra !== undefined ? 1.7 : 1);
     if (p.flees) v = 0;
     if (way.zebra !== undefined && p.u === 0) { // at the kerb: only when no car is on its way over it

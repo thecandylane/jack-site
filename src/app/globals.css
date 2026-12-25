@@ -303,6 +303,12 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 100; pointer-even
 .term-out .err { color: var(--study); }
 .term-out .agent { color: var(--accent); }
 .term-out .board { width: max-content; margin: .5rem 0; color: var(--accent); line-height: 1.35; white-space: pre; overflow-wrap: normal; }
+.mines { display: grid; gap: .6rem; margin: .75rem 0; white-space: normal; overflow-wrap: normal; } .mines > p { max-width: 62ch; }
+.mines-row { min-height: 1.9em; } .mines-row button { margin-right: 1ch; padding: 2px 1ch; border: 1px solid var(--frame); background: none; color: var(--fg); font: inherit; cursor: pointer; } .mines-row button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.mines-grid { display: grid; gap: 2px; justify-content: start; touch-action: manipulation; user-select: none; }
+.mines-grid button { width: 24px; height: 24px; padding: 0; border: 1px solid var(--frame); background: var(--panel); color: var(--accent); font: 700 14px/1 var(--mono); cursor: pointer; }
+.mines-grid button:hover:not(.dug) { border-color: var(--accent); } .mines-grid .dug { border-color: transparent; background: none; cursor: default; } .mines-grid :is(.flag, .mine) { color: var(--study); }
+@media (pointer: coarse) { .mines-grid button { width: 34px; height: 34px; } .mines-row button { padding: 8px 1ch; margin-bottom: 4px; } }
 .term-out .tool { color: var(--key); padding-left: 2ch; }
 .term-in { display: flex; gap: 1ch; align-items: center; padding: .5rem 1ch; border-top: 1px solid var(--frame); color: var(--accent); font-size: 14px; }
 .term-in input { flex: 1; min-width: 0; border: 0; background: none; color: var(--fg); font: 14px/1.4 var(--mono); outline: none; caret-color: var(--accent); }

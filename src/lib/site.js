@@ -69,7 +69,7 @@ export const GAMES = [
 ];
 export const EARLIER = [
   { name: 'Candiboard', kind: 'Flatiron School capstone, 2023', href: 'https://github.com/thecandylane/Candiboard-capstone', go: 'Read the code', what: 'Say what matters to you in a product, and it picks the one that fits best. React and Flask.' },
-  { name: 'Minesweeper', kind: 'Flatiron School, 2023', href: 'https://github.com/thecandylane/phase3-Jack-Eshwar-cli-project', go: 'Read the code', what: 'Minesweeper in the terminal, with a leaderboard in a database. Python and SQLAlchemy, built with a classmate. To play it here, press ~ and type mines.' },
+  { name: 'Minesweeper', kind: 'Flatiron School, 2023', href: '#mines', go: 'Play Minesweeper', what: 'I built it with a classmate in Python, for the terminal, with a leaderboard in a database. Now you can play it here and click.' },
   { name: 'Issue tracker', kind: 'Flatiron School, 2023', href: 'https://github.com/thecandylane/P4-Project-Jack-ChrisC-Jacob-ChrisW', go: 'Read the code', what: 'Projects, tasks and who does what, like a small Jira. React and Flask, built by a team of four.' },
   { name: 'SeeSEC', kind: 'Flatiron School, 2023', href: 'https://github.com/ianstrom/See-SEC', go: 'Read the code', what: 'Search a company and see its share price and what its insiders filed with the SEC. JavaScript, a team project.' },
   { name: 'ScrapBook', kind: 'Flatiron School, 2023', href: 'https://github.com/ianstrom/ScrapBook', go: 'Read the code', what: 'A small Instagram copy in React. I was a team member.' },

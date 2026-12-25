@@ -18,7 +18,7 @@ const JET = { f: ['Up', 'f'], b: ['Down', 'b'], u: ['Faster', 'more'], d: ['Slow
 // The city of refs behind the home page: what it needs in the page, and its start. The engine loads on its own, after
 // the words. Without WebGL or scripts nothing of this shows, and the page reads as a plain page.
 export default function City({ refs, fields }) {
-  const canvas = useRef(null), signs = useRef(null), hud = useRef(null), count = useRef(null), fly = useRef(null), flying = useRef(null), land = useRef(null), dial = useRef(null), tip = useRef(null);
+  const canvas = useRef(null), signs = useRef(null), hud = useRef(null), count = useRef(null), fly = useRef(null), flying = useRef(null), land = useRef(null), dial = useRef(null), tip = useRef(null), says = useRef(null);
   const [wet, setWet] = useState(false), [mode, setMode] = useState('look'), [ascii, setAscii] = useState(false), [take, setTake] = useState(0);
 
   useEffect(() => { // a pill was taken (Pills.js)
@@ -36,7 +36,7 @@ export default function City({ refs, fields }) {
       if (!sessionStorage.getItem('city')) document.documentElement.classList.add('start');
       sessionStorage.setItem('city', '1');
     } catch {}
-    const ui = { mode: setMode, ascii: setAscii, ...Object.fromEntries(Object.entries({ canvas, signs, hud, count, fly, flying, land, dial, tip }).map(([k, r]) => [k, r.current])) };
+    const ui = { mode: setMode, ascii: setAscii, ...Object.fromEntries(Object.entries({ canvas, signs, hud, count, fly, flying, land, dial, tip, says }).map(([k, r]) => [k, r.current])) };
     import('./city/engine').then((m) => (gone ? null : m.startCity(ui))).then((e) => {
       if (gone) e?.stop();
       else if (e) { engine = e; Object.assign(city, e); }
@@ -80,6 +80,7 @@ export default function City({ refs, fields }) {
         <div className="pad">{Object.entries(PAD).map(([k, [name, sign]]) => { const [does, hold] = (mode === 'jet' && JET[k]) || [name, k]; return <button key={k} type="button" data-hold={hold} aria-label={does}>{sign}</button>; })}</div>
         <div className="keys-row"><button type="button" ref={land}>Back to the page</button><button type="button" className="sound" aria-pressed={ascii} onClick={() => city.ascii?.()}>ASCII</button>{sound}</div>
       </div>
+      <p ref={says} className="says" aria-hidden="true" hidden />
       <p ref={tip} className="tip" hidden />
     </Fragment>
   );

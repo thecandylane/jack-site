@@ -9,7 +9,7 @@ import { beams as lights, plots, rgb, standing, parts, WALKERS, CRAFTS, LAMPS } 
 import { traffic } from './traffic';
 import { heaven, weather } from './sky';
 import { CRAFT, step, street } from '@/lib/city-craft.mjs';
-import { life, NEURONS } from '@/lib/city-life.mjs';
+import { life, NEURONS, TALK } from '@/lib/city-life.mjs';
 
 const mix = (a, b, t) => a + (b - a) * t, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), smooth = (t) => t * t * (3 - 2 * t), short = (a) => Math.atan2(Math.sin(a), Math.cos(a)); // short: a turn, the short way round
 const ramp = (lo, hi, v) => smooth(clamp((v - lo) / (hi - lo), 0, 1));
@@ -188,6 +188,34 @@ export async function startCity(ui) {
     }
   }
 
+  /* ---- what the people say, one at a time and only from close by: two who met and stopped, or one who rests. The numbers are the catalog's ---- */
+  const HEARD = 9, some = (list) => list[Math.floor(Math.random() * list.length)], called = (i) => names[i].split('/').pop(), stars = (n) => `${n.toLocaleString('en-US')} star${n === 1 ? '' : 's'} this week`;
+  let talk = null, hush = 1, risers;
+  function words(p, two) {
+    risers ??= plan.cars.slice(0, 200).map(([i, , , n]) => [called(i), n]).filter(([name], k, all) => name.length < 23 && all.every(([other], j) => j === k || other !== name)); // a name that two refs share says nothing
+    const [name, n] = some(risers); if (two) return [`Seen ${name}?`, `Yeah. ${stars(n)}.`];
+    let i = -1; for (let r = 1; r < 4 && i < 0; r++) for (const [a, b] of [[r, r], [-r, r], [r, -r], [-r, -r]]) i = Math.max(i, cell(p.x + a, p.z + b));
+    const f = i >= 0 && plan.fields[raw.getUint8(i * 8 + 5)];
+    return [some([`${name} got ${stars(n)}.`, `${called(some(plan.newest))} just moved in.`, ...(f ? [`${f.n.toLocaleString('en-US')} refs on this island. All ${f.name === 'AI' ? 'AI' : f.name.toLowerCase()}.`] : [])])];
+  }
+  /** Where somebody's head is on the screen, if one can see it from here. */
+  function head(p) {
+    const y = p.y + 0.42, d = [p.x - cam.x, y - cam.y, p.z - cam.z]; if (Math.hypot(...d) > HEARD) return null;
+    const [sx, sy, q] = onScreen(p.x, y, p.z); return q > 0.3 && sx > 20 && sx < w - 20 && sy > 110 && sy < h - 20 && meets(cam.x, cam.y, cam.z, d, 1).i === -1 ? [sx, sy] : null;
+  }
+  function chat(dt) {
+    const { says } = ui; if (!flying || !names || cam.y > HEARD) talk = null;
+    else if (!talk && (hush -= dt) <= 0) {
+      hush = 0.5; const close = living.folk.filter((p) => p.kind === 'walker' && p.rests && head(p)), pairs = close.filter((p) => p.met > TALK && p.look?.look === p && p.look.rests), p = some(pairs.length ? pairs : close);
+      if (pairs.length) p.met = p.look.met = TALK + 8; // they stay until both have spoken
+      if (p) talk = { who: pairs.length ? [p, p.look] : [p], lines: words(p, pairs.length), n: 0, t: 0 };
+    }
+    if (talk && (talk.t += dt) > 3.6) { talk.t = 0; if (++talk.n === talk.lines.length) { talk = null; hush = 2 + Math.random() * 4; } }
+    const at = talk && head(talk.who[talk.n]); says.hidden = !at; if (!at) return;
+    if (says.textContent !== talk.lines[talk.n]) says.textContent = talk.lines[talk.n];
+    says.style.transform = `translate(${clamp(at[0] - says.offsetWidth / 2, 8, Math.max(8, w - says.offsetWidth - 8)).toFixed(1)}px, ${(at[1] - says.offsetHeight - 10).toFixed(1)}px)`;
+  }
+
   /* ---- one frame. It repeats while the city lives: not with reduced motion, not in a hidden tab, not under a sheet that fills the screen ---- */
   const LOG = Math.log2(N) + 1, count = ui.count.textContent, keys = new Set();
   let raf = 0, last = 0, odd = 0, born = root.classList.contains('start') && !still ? performance.now() : 0, sky = null, slow = 0, seen = 0;
@@ -212,7 +240,7 @@ export async function startCity(ui) {
       const k = still && !flying ? 1 : 1 - Math.exp(-dt * (flying ? 14 : 5));
       for (const a in goal) { const d = goal[a] - cam[a]; if (Math.abs(d) > (a[0] === 's' ? 0.0005 : 0.002)) { cam[a] += d * k; busy = true; } else cam[a] = goal[a]; }
     }
-    matrix(); find(); draw(grow); sign(!born); label();
+    matrix(); find(); draw(grow); sign(!born); label(); chat(flow);
     if ((busy || live) && !raf) raf = requestAnimationFrame(frame);
   }
   /** Fewer pixels when a second of frames came too slowly. */

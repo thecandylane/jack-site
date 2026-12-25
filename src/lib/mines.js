@@ -1,4 +1,4 @@
-// Minesweeper for the terminal, after the Python one of 2023 (github.com/thecandylane/phase3-Jack-Eshwar-cli-project):
+// Minesweeper, after the Python one of 2023 (github.com/thecandylane/phase3-Jack-Eshwar-cli-project):
 // the same three levels, the same drawing and one point for each number found. Here the first dig is always safe.
 export const LEVELS = { beginner: { size: 8, bombs: 10 }, intermediate: { size: 16, bombs: 40 }, expert: { size: 24, bombs: 99 } };
 
@@ -43,13 +43,15 @@ export function readMove(text, size) {
   return { act: /^f/i.test(m[1] ?? '') ? 'flag' : 'dig', at: +m[2] * size + +m[3] };
 }
 
+/** What a cell shows: a number, a space for none, F for a flag, X for the mine that went off, * for the others and . for not dug. */
+export function look(game, i) {
+  if (game.over && game.mines.has(i)) return i === game.hit ? 'X' : '*';
+  if (game.dug.has(i)) return String(near(game, i) || ' ');
+  return game.flags.has(i) ? 'F' : '.';
+}
+/** The board as text, for the terminal's log. */
 export function draw(game) {
   const { size } = game, two = (n) => String(n).padStart(2), rule = '-'.repeat(4 + size * 3);
-  const cell = (i) => {
-    if (game.over && game.mines.has(i)) return i === game.hit ? 'X' : '*';
-    if (game.dug.has(i)) return String(near(game, i) || ' ');
-    return game.flags.has(i) ? 'F' : '.';
-  };
-  const row = (r) => `${two(r)} |${Array.from({ length: size }, (_, c) => ` ${cell(r * size + c)} `).join('')}`;
+  const row = (r) => `${two(r)} |${Array.from({ length: size }, (_, c) => ` ${look(game, r * size + c)} `).join('')}`;
   return [`    ${Array.from({ length: size }, (_, c) => two(c)).join(' ')}`, rule, ...Array.from({ length: size }, (_, r) => row(r)), rule].join('\n');
 }

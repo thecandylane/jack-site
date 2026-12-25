@@ -63,8 +63,10 @@ body:has(.city-page) #bar { position: fixed; left: 0; right: 0; }
 .flying:focus { outline: none; } .flying { position: fixed; z-index: 6; right: clamp(16px, 3vw, 40px); bottom: 24px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: .7rem; max-width: min(400px, calc(100vw - 32px)); padding: .8rem 1rem 1rem; background: var(--navy); color: var(--fg); font: 14px/1.5 var(--mono); }
 body:has(.city-page) .touch { display: none; } @media (pointer: coarse) { body:has(.city-page) [data-mode="look"] .touch { display: block; } body:has(.city-page) :is(.keys, .ways kbd) { display: none; } .pad { display: grid; } }
 .tip { position: fixed; z-index: 5; left: 0; top: 0; max-width: 90vw; padding: 6px 10px; overflow: hidden; text-overflow: ellipsis; background: var(--fg); color: var(--navy); font: 600 14px/1.45 var(--mono); white-space: nowrap; pointer-events: none; }
+.says { position: fixed; z-index: 1; left: 0; top: 0; width: max-content; max-width: 260px; margin: 0; padding: 4px 10px; background: var(--fg); color: var(--navy); font: 600 13px/1.4 var(--mono); pointer-events: none; } /* what somebody in the street says */
+.says::after { content: ""; position: absolute; left: calc(50% - 6px); top: 100%; border: 6px solid transparent; border-top-color: var(--fg); border-bottom: 0; }
 .city-page :focus-visible, .signs :focus-visible, .hud :focus-visible, .flying :focus-visible { outline: 3px solid var(--fg); outline-offset: 3px; box-shadow: 0 0 0 3px var(--navy); }
-.hud[hidden], .flying[hidden], .tip[hidden], html:not(.map) :is(.land, .signs, .hud) { display: none; }
+.hud[hidden], .flying[hidden], .tip[hidden], .says[hidden], html:not(.map) :is(.land, .signs, .hud) { display: none; }
 .fly body { overflow: hidden; } .fly :is(.city-page, .hud) { visibility: hidden; } .fly .land { touch-action: none; }
 
 @media (max-width: 1060px) { .sheet, .wide .sheet { width: min(620px, calc(100vw - 330px)); } .hud { max-width: 250px; } .hud button { padding-inline: .6rem; } }
