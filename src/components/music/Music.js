@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MODULES, fromTurn } from '@/lib/music/modules';
-import { LIMITS, addCable, addLast, addModule, chainOf, editModule, fitCode, makeModule, packPatch, readPatch, setSource, sourceOf, swapGuitar, unpackPatch } from '@/lib/music/patch';
+import { LIMITS, addCable, addLast, addModule, chainOf, editModule, fitCode, joinGuitar, makeModule, packPatch, readPatch, sourceOf, swapGuitar, unpackPatch } from '@/lib/music/patch';
 import { programOf, specOf } from '@/lib/music/faust';
 import { keepBoard, keptBoard } from '@/lib/music/keep';
 import { createEngine } from '@/lib/music/engine';
@@ -26,7 +26,7 @@ function save(name, data, type) {
 
 export default function Music() {
   const [patch, setPatch] = useState(STARTERS[0].make), [starter, setStarter] = useState(STARTERS[0].name), [view, setView] = useState('board');
-  const [state, setState] = useState('off'), [volume, setVolume] = useState(0.8), [note, say] = useState('Press play. Nothing sounds until you do.');
+  const [state, setState] = useState('off'), [volume, setVolume] = useState(0.8), [note, say] = useState('Press play.');
   const [version, setVersion] = useState(0); // goes up when code is compiled, because that changes what a module is
   const [editing, setEditing] = useState(null), [codeOpen, setCodeOpen] = useState(false), [taping, setTaping] = useState(0), [missing, setMissing] = useState(null);
   const [card, setCard] = useState(null), [midi, setMidi] = useState(null), [mapping, setMapping] = useState(false), [past, setPast] = useState(0);
@@ -39,10 +39,10 @@ export default function Music() {
   // ---------- the patch ----------
   const put = useCallback((next) => { now.current.patch = next; setPatch(next); }, []);
   const remember = () => { old.current = [...old.current.slice(-59), { patch: now.current.patch, starter: now.current.starter, touched: touched.current, own: own.current }]; setPast(old.current.length); };
-  /** This board with the other guitar plugged in, set the way it was last. */
-  const swap = (board, type) => {
+  /** This board with this guitar plugged in, set the way it was last. */
+  const swap = (board, type, plug = joinGuitar) => {
     for (const m of [sourceOf(now.current.patch), sourceOf(board)]) if (m) guitars.current[m.type] = m;
-    const next = swapGuitar(board, type), set = guitars.current[type];
+    const next = plug(board, type), set = guitars.current[type];
     return next === board || !set ? next : editModule(next, sourceOf(next).id, () => ({ knobs: set.knobs, choices: set.choices }));
   };
   /** Every edit goes through here. Edits with the same key, such as one turn of a knob, are one step to undo. */
@@ -60,7 +60,7 @@ export default function Music() {
     if (!was) return;
     if (stream.current) own.current = was.own;
     // A step from before the guitar was plugged in, or from before it was unplugged, holds the wrong one.
-    const next = own.current ? swap(was.patch, 'input') : stream.current || sourceOf(now.current.patch)?.type === 'guitar' ? swap(was.patch, 'guitar') : was.patch;
+    const next = own.current ? swap(was.patch, 'input') : stream.current || sourceOf(now.current.patch)?.type === 'guitar' ? swap(was.patch, 'guitar', swapGuitar) : was.patch;
     lastKey.current = null; setPast(old.current.length); setStarter(was.starter);
     touched.current = was.touched;
     put(next); keepBoard(next);
@@ -88,16 +88,16 @@ export default function Music() {
         s.on.tape = ({ tape: piece, last }) => { tape.current.push(piece); if (last) { save(`${now.current.patch.name || 'patch'}.wav`, wav(tape.current, s.ctx.sampleRate), 'audio/wav'); tape.current = []; } };
       }
       clearTimeout(s.sleep);
-      await Promise.race([s.ctx.resume(), new Promise((_, no) => setTimeout(no, 6000, new Error('the sound card does not answer. Switch it on, or unplug it, and try again.')))]);
+      await Promise.race([s.ctx.resume(), new Promise((_, no) => setTimeout(no, 6000, new Error("the sound card isn't answering. Turn it on or unplug it, then try again.")))]);
       s.volume(now.current.volume);
       s.sync(now.current.patch);
       s.restart();
       for (const n of held.current) s.noteOn(n);
       now.current.state = 'on'; setState('on');
-      say(listens(now.current.patch) && !now.current.patch.modules.some((m) => m.type === 'clock') ? 'Ready. Play it with the keys below the board.' : 'Playing. Turn a knob.');
+      say(listens(now.current.patch) && !now.current.patch.modules.some((m) => m.type === 'clock') ? 'Play the keys below.' : 'Playing.');
     } catch (e) {
       now.current.state = 'off'; setState('off');
-      say(`This browser could not start the sound: ${e.message}`);
+      say(`Couldn't start the sound: ${e.message}`);
     }
   }, []);
   const stop = useCallback(() => {
@@ -126,14 +126,14 @@ export default function Music() {
     const read = async (first) => {
       if (!location.hash.startsWith('#p=')) {
         const kept = first === true && await keptBoard();
-        if (kept && !touched.current) { open(kept, null, true); say('This is the board you changed last in this tab. Press play to hear it.'); }
+        if (kept && !touched.current) { open(kept, null, true); say('Your last board. Press play.'); }
         return;
       }
       try {
         const next = await unpackPatch(location.hash.slice(3)), code = next.modules.filter((m) => m.type === 'faust' && m.code && !programOf(m.code)).length;
         open(next, null, first === true);
-        say(`This patch came from the link. ${code ? 'It holds code someone wrote. The code does not run until you open it and press compile.' : 'Press play to hear it.'}`);
-      } catch (e) { say(`${e.message} The page opened its first patch instead.`); }
+        say(`Loaded from the link. ${code ? 'It has code in it, which stays off until you open it and press compile.' : 'Press play.'}`);
+      } catch (e) { say(`${e.message} Here's the default board instead.`); }
     };
     read(true);
     addEventListener('hashchange', read);
@@ -146,10 +146,10 @@ export default function Music() {
   }, [patch]);
   const share = async () => {
     const p = await packPatch(patch).catch(() => '');
-    if (!p || p.length > LIMITS.link) return say('This patch is too big for a link. Shorter code or fewer modules will fit.');
+    if (!p || p.length > LIMITS.link) return say('Too big for a link. Use fewer modules or shorter code.');
     const link = `${location.origin}${location.pathname}#p=${p}`;
     history.replaceState(null, '', `#p=${p}`);
-    try { await navigator.clipboard.writeText(link); say(`Link copied, ${link.length.toLocaleString('en-US')} characters. The whole patch is in it.`); } catch { say('The link is in the address bar. Copy it from there.'); }
+    try { await navigator.clipboard.writeText(link); say('Link copied.'); } catch { say('Copy the link from the address bar.'); }
   };
 
   // ---------- notes, from the screen, the computer keys or MIDI ----------
@@ -162,11 +162,11 @@ export default function Music() {
 
   // ---------- the visitor's own guitar ----------
   const source = useCallback((type) => {
-    change((p) => (sourceOf(p) ? swap(p, type) : setSource(p, type)));
+    change((p) => swap(p, type));
     own.current = type === 'input';
   }, [change]); // eslint-disable-line react-hooks/exhaustive-deps
   const plugIn = useCallback(async (device) => {
-    if (!navigator.mediaDevices?.getUserMedia) return say('This browser cannot open a sound card.');
+    if (!navigator.mediaDevices?.getUserMedia) return say("This browser can't use a guitar input.");
     try {
       if (navigator.audioSession) navigator.audioSession.type = 'play-and-record';
       const next = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, latency: 0, ...(typeof device === 'string' && { deviceId: { exact: device } }) } });
@@ -178,20 +178,19 @@ export default function Music() {
       if (!now.current.patch.modules.some((m) => m.type === 'input')) {
         if (!chainOf(now.current.patch).ids.length) open(STARTERS.find((s) => s.name === 'Clean guitar').make(), 'Clean guitar'); // no pedals here
         const next = swap(now.current.patch, 'input');
-        if (next === now.current.patch) source('input'); // it takes the place of a synth, which undo brings back
-        else { put(next); keepBoard(next); }
+        put(next); keepBoard(next);
       }
       own.current = true;
       for (const step of old.current) step.own = true;
       sound.current.sync(now.current.patch);
       sound.current.listen(next);
       const [track] = next.getAudioTracks(), all = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
-      track.onended = () => { if (stream.current === next) unplug('The sound card was unplugged.'); };
+      track.onended = () => { if (stream.current === next) unplug('Guitar unplugged.'); };
       setCard({ id: track.getSettings().deviceId, all: all.map((d) => [d.deviceId, d.label || 'sound card']), track });
-      say(`Plugged in: ${track.label || 'sound card'}. The volume starts low. Put headphones on, then turn it up.`);
-    } catch (e) { say(e.name === 'NotAllowedError' ? 'The browser did not allow the microphone. You can change that in its settings for this site.' : `The sound card could not be opened: ${e.message}`); }
-  }, [open, source, start]); // eslint-disable-line react-hooks/exhaustive-deps
-  const unplug = (why = 'Your guitar is unplugged, and the microphone is off.') => {
+      say(`${track.label || 'Your guitar'} is plugged in. Put headphones on, then turn the volume up.`);
+    } catch (e) { say(e.name === 'NotAllowedError' ? 'Your browser blocked the input. Allow the microphone for this site and try again.' : `Couldn't open the input: ${e.message}`); }
+  }, [open, put, start]); // eslint-disable-line react-hooks/exhaustive-deps
+  const unplug = (why = 'Guitar unplugged.') => {
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null; own.current = false; sound.current?.listen(null); setCard(null); say(why);
   };
@@ -234,7 +233,7 @@ export default function Music() {
         else if (kind === 0x80 || kind === 0x90) { if (sustain) late.add(a); else up(a); }
         else if (kind === 0xb0 && a === 64) { sustain = b >= 64; if (!sustain) { late.forEach(up); late.clear(); } }
         else if (kind === 0xb0 && a < 120) {
-          if (now.current.mapping && aim.current) { map.current[a] = aim.current; aim.current = null; setMapping(false); say(`Control ${a} on your MIDI device now moves it.`); }
+          if (now.current.mapping && aim.current) { map.current[a] = aim.current; aim.current = null; setMapping(false); say(`Mapped to control ${a}.`); }
           const [id, port] = map.current[a] ?? [], m = now.current.patch.modules.find((x) => x.id === id), k = m && specOf(m).knobs[port];
           if (k) turn(id, port, fromTurn(k, b / 127), 'midi'); else if (m && !port && b >= 64) stomp(id);
         }
@@ -242,16 +241,16 @@ export default function Music() {
       const wire = () => { for (const i of access.inputs.values()) i.onmidimessage = hear; setMidi([...access.inputs.values()].filter((i) => i.state === 'connected').map((i) => i.name)); };
       access.onstatechange = wire;
       wire();
-    } catch { say('The browser did not allow MIDI.'); }
+    } catch { say('Your browser blocked MIDI.'); }
   };
 
   // ---------- what the board and the pedals can ask for ----------
   const turn = useCallback((id, port, v, key) => {
-    if (now.current.mapping && key !== 'midi') { aim.current = [id, port]; say('Now move a control on your MIDI device.'); }
+    if (now.current.mapping && key !== 'midi') { aim.current = [id, port]; say('Now move a knob on your MIDI gear.'); }
     change((p) => editModule(p, id, (m) => ({ knobs: { ...m.knobs, [port]: v } })), `${id}.${port}.${key ?? 'step'}`);
   }, [change]);
   const stomp = useCallback((id) => {
-    if (now.current.mapping) { aim.current = [id]; say('Now press a switch on your MIDI device.'); return; }
+    if (now.current.mapping) { aim.current = [id]; say('Now press a switch on your MIDI gear.'); return; }
     change((p) => editModule(p, id, (m) => ({ on: !m.on })));
   }, [change]);
   const code = useCallback((id) => { setEditing(id); setCodeOpen(true); setTimeout(() => codeBox.current?.scrollIntoView({ block: 'start' }), 50); }, []);
@@ -262,26 +261,26 @@ export default function Music() {
     setVersion((v) => v + 1);
     if (editing) return change((p) => fitCode(editModule(p, editing, () => ({ code: text })), editing));
     const p = now.current.patch, { out, ids } = chainOf(p), { id } = makeModule(p, 'faust'), code = text;
-    if (p.modules.length >= LIMITS.modules) return say(`A patch holds up to ${LIMITS.modules} modules.`);
+    if (p.modules.length >= LIMITS.modules) return say(`That's the limit: ${LIMITS.modules} modules.`);
     change((q) => {
       if (out && program.ins) return fitCode(addLast(q, 'faust', { code }), id); // an effect goes last, an instrument goes first
       const next = addModule(q, makeModule(q, 'faust', { code, y: Math.min(LIMITS.board, 40 + Math.max(0, ...q.modules.map((m) => m.y + 200))) }));
       return fitCode(out ? addCable(next, [id, 'out', ids[0] ?? out, 'in']) : next, id);
     });
     setEditing(id);
-    say(program.ins ? 'Your code is the last pedal before the output.' : 'Your code is an instrument, plugged in before the pedals.');
+    say(program.ins ? 'Added as the last pedal.' : 'Added as an instrument, before the pedals.');
   };
 
   // ---------- recording ----------
   const record = async () => {
-    if (taping) { sound.current.record(false); setTaping(0); return say('Saved as a WAV file.'); }
+    if (taping) { sound.current.record(false); setTaping(0); return say('Saved.'); }
     await start();
     if (now.current.state !== 'on') return;
-    tape.current = []; sound.current.record(true); setTaping(1); say('Recording what you hear.');
+    tape.current = []; sound.current.record(true); setTaping(1); say('Recording.');
   };
   useEffect(() => {
     if (!taping) return;
-    if (taping > TAPE) { sound.current.record(false); setTaping(0); say('Five minutes is the longest recording. It is saved as a WAV file.'); return; }
+    if (taping > TAPE) { sound.current.record(false); setTaping(0); say('Five minutes is the limit. Saved.'); return; }
     const id = setTimeout(() => setTaping((t) => t && t + 1), 1000);
     return () => clearTimeout(id);
   }, [taping]);
@@ -306,24 +305,22 @@ export default function Music() {
           <label>input <select value={card.id} onChange={(e) => plugIn(e.target.value)}>{card.all.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
           <span className="mu-meter" ref={inMeter} role="img" aria-label="Level of your guitar"><i /></span>
           <button type="button" className="mu-btn" onClick={() => unplug()}>unplug</button>
-          {quiet === 'none' && <p role="status"><b>No sound comes in.</b> Is your interface switched on? Turn up its volume, check the cable, then play a string and watch the bar.</p>}
-          {quiet === 'stuck' && <p role="status"><b>The sound is stuck.</b> Switch your interface on, unplug its cable, plug it in again and reload this page.</p>}
-          {quiet === 'low' && <p role="status"><b>Your guitar is very quiet.</b> Turn up the volume on your interface, or the Gain knob under Pedals.</p>}
-          {lag && <p>{lag.in === undefined
-            ? `The browser reports ${ms(lag.out)} of delay on the way out. It does not say how much the sound card adds on the way in.`
-            : `The browser reports ${ms(lag.in + lag.out)} of delay from string to ear: ${ms(lag.in)} in and ${ms(lag.out)} out.`} A shorter delay is easier to play with. Use headphones, because speakers near a microphone howl.</p>}
+          {quiet === 'none' && <p role="status"><b>No sound coming in.</b> Is it turned on, with the volume up?</p>}
+          {quiet === 'stuck' && <p role="status"><b>The sound is stuck.</b> Turn your guitar input on, plug it in again and reload.</p>}
+          {quiet === 'low' && <p role="status"><b>Your guitar is quiet.</b> Turn it up, or raise Gain under Pedals.</p>}
+          {lag && <p>{lag.in === undefined ? `Delay: ${ms(lag.out)} out, input not counted.` : `Delay: ${ms(lag.in + lag.out)}.`} Lower is better. Wear headphones to avoid feedback.</p>}
         </div>
       )}
 
       <div className="mu-bar mu-starters" role="group" aria-label="Patches to start from">
         {STARTERS.map((s) => <button key={s.name} type="button" className="mu-btn" aria-pressed={starter === s.name} title={s.about} onClick={() => pick(s)}>{s.name}</button>)}
-        <button type="button" className="mu-btn" onClick={() => { touched.current = false; open(EMPTY(), 'empty'); say('An empty board with one output. Add a module.'); }}>Empty board</button>
+        <button type="button" className="mu-btn" onClick={() => { touched.current = false; open(EMPTY(), 'empty'); say('Empty board. Add a module.'); }}>Empty board</button>
       </div>
 
       <div className="mu-tabs" role="group" aria-label="View">
         <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}>Patch board</button>
         <button type="button" aria-pressed={view === 'pedals'} onClick={() => setView('pedals')}>Pedals</button>
-        <span className="muted">{view === 'board' ? 'Drag from one jack to another, or press two jacks, to make a cable. Knobs take cables too.' : 'The same patch, seen as pedals on a floor. Press the big switch to turn one on or off.'}</span>
+        <span className="muted">{view === 'board' ? 'Drag between jacks to run a cable. Knobs take cables too.' : 'Same board, as pedals. Stomp the big switch to turn one on or off.'}</span>
       </div>
       {view === 'board' ? <Board patch={patch} act={act.current} say={say} version={version} fresh={starter} /> : <Pedals patch={patch} act={act.current} say={say} plugged={Boolean(card)} version={version} />}
 
@@ -332,8 +329,7 @@ export default function Music() {
       <details className="mu-box" ref={codeBox} open={codeOpen} onToggle={(e) => setCodeOpen(e.currentTarget.open)}>
         <summary>Write your own</summary>
         <p>
-          Write a pedal or an instrument in <a href="https://faustdoc.grame.fr/">Faust</a>, a small language for sound. It is compiled here in
-          your browser, and each slider in the code becomes a knob.
+          Write a pedal or an instrument in <a href="https://faustdoc.grame.fr/">Faust</a>. Each slider in the code becomes a knob.
         </p>
         {codeOpen && <CodeBox target={target?.id} name={target && titleOf(target)} code={target?.code} onDone={compiled} onNew={() => setEditing(null)} />}
       </details>
@@ -345,20 +341,20 @@ export default function Music() {
           <button type="button" className="mu-btn" aria-pressed={Boolean(taping)} onClick={record}>{taping ? `stop recording ${Math.floor(taping / 60)}:${String(taping % 60).padStart(2, '0')}` : 'record a WAV file'}</button>
           <button type="button" className="mu-btn" onClick={pd}>put it on a Pisound (Pure Data)</button>
           <button type="button" className="mu-btn" onClick={async () => { location.href = `/air#p=${await packPatch(patch)}`; }}>play it on the air guitar</button>
-          <button type="button" className="mu-btn" aria-pressed={Boolean(midi)} onClick={() => ('requestMIDIAccess' in navigator ? connectMidi() : say('This browser has no Web MIDI. Chrome, Edge and Firefox have it.'))}>connect MIDI</button>
-          {midi?.length > 0 && <button type="button" className="mu-btn" aria-pressed={mapping} onClick={() => { aim.current = null; setMapping(!mapping); say(mapping ? 'Mapping is off.' : 'Turn a knob on the page or press a pedal switch, then move the control on your MIDI device.'); }}>map a control</button>}
+          <button type="button" className="mu-btn" aria-pressed={Boolean(midi)} onClick={() => ('requestMIDIAccess' in navigator ? connectMidi() : say("This browser doesn't do MIDI. Chrome, Edge and Firefox do."))}>connect MIDI</button>
+          {midi?.length > 0 && <button type="button" className="mu-btn" aria-pressed={mapping} onClick={() => { aim.current = null; setMapping(!mapping); say(mapping ? 'Mapping is off.' : 'Turn a knob here, then move one on your MIDI gear.'); }}>map a control</button>}
         </div>
-        {midi && <p>{midi.length ? `Listening to ${midi.join(', ')}.` : 'MIDI is on, and no device is connected yet. Plug one in and it appears here.'}</p>}
+        {midi && <p>{midi.length ? `Connected: ${midi.join(', ')}.` : 'MIDI is on. Plug something in.'}</p>}
         {missing && (
           <div className="mu-pd">
             <p>
-              <code>{missing.name}.pd</code> is saved. It is written for plain Pure Data. For a Raspberry Pi with Patchbox OS, go to
-              the folder with the file, run these two lines with your Pi&apos;s address in place of PI, then choose modules, Pure Data and {missing.name}.
+              Saved <code>{missing.name}.pd</code>. To put it on a Pi with Patchbox OS, run these two lines in the folder with the file.
+              Use your Pi&apos;s address for PI, then pick modules, Pure Data, {missing.name}.
             </p>
             <pre>{`scp ${missing.name}.pd patch@PI:
 ssh -t patch@PI 'D=/usr/local/puredata-patches/${missing.name}; sudo mkdir -p $D && sudo mv ${missing.name}.pd $D/main.pd && patchbox'`}</pre>
-            <p>I have not tried it in Pure Data or on a Pi yet.</p>
-            {missing.list.length > 0 ? <><p>These parts change or stay behind:</p><ul>{missing.list.map((m) => <li key={m}>{m}</li>)}</ul></> : <p>Every module of this patch came along.</p>}
+            <p>Not tested on a real Pi yet.</p>
+            {missing.list.length > 0 ? <><p>These don&apos;t carry over fully:</p><ul>{missing.list.map((m) => <li key={m}>{m}</li>)}</ul></> : null}
           </div>
         )}
       </section>

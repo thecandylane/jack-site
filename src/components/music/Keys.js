@@ -40,7 +40,7 @@ export default function Keys({ down, up, playable }) {
     <div className="mu-keys">
       <div className="mu-bar">
         <button type="button" className="mu-btn" aria-label="One octave lower" onClick={() => setOctave((o) => Math.max(1, o - 1))}>−</button><span>octave {octave}</span><button type="button" className="mu-btn" aria-label="One octave higher" onClick={() => setOctave((o) => Math.min(6, o + 1))}>+</button>
-        <span className="muted">{playable ? 'Your computer keys play too: A to L are the white keys, Z and X change the octave.' : 'This patch has nothing that listens to these keys. Add a Keyboard, or set the riff of a Guitar to off.'}</span>
+        <span className="muted">{playable ? 'A to L on your keyboard play too. Z and X change the octave.' : 'These keys need a Keyboard module, or a Guitar with its riff off.'}</span>
       </div>
       <div className="piano" ref={box} onPointerDown={(e) => { if (e.button) return; const n = under(e); if (n === null) return; e.preventDefault(); box.current.setPointerCapture(e.pointerId); touch.current.set(e.pointerId, n); play(n, 0.8); }}
         onPointerMove={slide} onPointerUp={lift} onPointerCancel={lift}>

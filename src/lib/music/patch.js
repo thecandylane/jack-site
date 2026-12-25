@@ -17,7 +17,7 @@ export function cableError(patch, cable) {
   if (!Object.hasOwn(MODULES[from.type].outs, cable[1])) return 'A cable starts at an output.';
   if (!takes(to, cable[3])) return 'A cable ends at an input or a knob.';
   if (patch.cables.some((c) => same(c, cable))) return 'That cable is already there.';
-  if (patch.cables.length >= LIMITS.cables) return `A patch holds up to ${LIMITS.cables} cables.`;
+  if (patch.cables.length >= LIMITS.cables) return `That's the limit: ${LIMITS.cables} cables.`;
   return null;
 }
 export const addCable = (patch, cable) => (cableError(patch, cable) ? patch : { ...patch, cables: [...patch.cables, cable] });
@@ -130,13 +130,21 @@ export function setSource(patch, type) {
   const spot = old.find((m) => m.type === 'guitar' || m.type === 'input'), m = makeModule(next, type, spot && { x: spot.x, y: spot.y });
   return addCable(addModule(next, m), [m.id, 'out', ids[0] ?? out, 'in']);
 }
-/** The guitar that feeds the pedals, the built-in one or the visitor's own; null when something else does. */
+/** The one guitar that feeds the pedals, the built-in one or the visitor's own, alone or next to a synth; or null. */
 export function sourceOf(patch) {
-  const { heads } = chainOf(patch), m = heads.length === 1 && patch.modules.find((x) => x.id === heads[0][0]);
-  return m && (m.type === 'guitar' || m.type === 'input') ? m : null;
+  const list = patch.modules.filter((m) => (m.type === 'guitar' || m.type === 'input') && chainOf(patch).heads.some((h) => h[0] === m.id));
+  return list.length === 1 ? list[0] : null;
+}
+/** Plugs this guitar into the first pedal: in place of the other guitar, or next to a synth, which plays on. */
+export function joinGuitar(patch, type) {
+  const { out, ids } = chainOf(patch), old = sourceOf(patch);
+  if (!out || patch.modules.some((m) => m.type === type)) return patch;
+  const rest = old ? dropModule(patch, old.id) : patch;
+  const m = makeModule(rest, type, old ? { x: old.x, y: old.y } : { y: Math.min(LIMITS.board, 40 + Math.max(0, ...rest.modules.map((o) => o.y + 200))) });
+  return addCable(addModule(rest, m), [m.id, 'out', ids[0] ?? out, 'in']);
 }
 /** The same board with this guitar in place of the other one. A board that no guitar feeds stays as it is. */
-export const swapGuitar = (patch, type) => (sourceOf(patch) ? setSource(patch, type) : patch);
+export const swapGuitar = (patch, type) => (sourceOf(patch) ? joinGuitar(patch, type) : patch);
 
 // ---------- links: a patch from a link is untrusted, so it is rebuilt from nothing, field by field ----------
 const fail = (why) => { throw new Error(why); };

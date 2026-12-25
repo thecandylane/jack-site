@@ -14,8 +14,7 @@ export default function MusicPage() {
       <p className="back">$ patch --live</p>
       <h1 className="you-h">Music</h1>
       <p className="lede">
-        Wire up a synth, stomp on pedals, plug in your own guitar, or write a pedal in code. The board you change is kept in
-        this tab, so the air guitar opens it too.
+        Build a synth, stomp on pedals, or plug in your own guitar.
       </p>
       <Music />
     </main>

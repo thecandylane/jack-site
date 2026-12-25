@@ -10,7 +10,7 @@ import Knob from './Knob';
 export default function Pedals({ patch, act, say, plugged, version, air }) {
   const { out, ids, heads } = chainOf(patch), by = Object.fromEntries(patch.modules.map((m) => [m.id, m]));
   const [drag, setDrag] = useState(null), row = useRef(null);
-  if (!out) return <p className="mu-note">The pedals sit in front of the output, and this patch has none. Add an Output on the board first.</p>;
+  if (!out) return <p className="mu-note">This board has no output. Add one on the patch board first.</p>;
 
   const order = (list) => act.change((p) => setChain(p, list));
   const shift = (id, by) => { const list = ids.filter((x) => x !== id), at = ids.indexOf(id) + by; if (at < 0 || at > list.length) return; list.splice(at, 0, id); order(list); say(`${titleOf(patch.modules.find((m) => m.id === id))} is now number ${at + 1} of ${ids.length}.`); };
@@ -20,9 +20,9 @@ export default function Pedals({ patch, act, say, plugged, version, air }) {
     if (over) shift(id, ids.indexOf(over.dataset.pedal) - ids.indexOf(id));
   };
   const add = (type) => {
-    if (patch.modules.length >= LIMITS.modules) return say(`A patch holds up to ${LIMITS.modules} modules.`);
+    if (patch.modules.length >= LIMITS.modules) return say(`That's the limit: ${LIMITS.modules} modules.`);
     act.change((p) => addLast(p, type));
-    say(`${MODULES[type].name} added at the end. ${MODULES[type].does}`);
+    say(`${MODULES[type].name} added. ${MODULES[type].does}`);
   };
   const knobs = (m) => Object.entries(specOf(m).knobs).filter(([port]) => !(air && m.type === 'guitar' && port === 'bpm')).map(([port, k]) => <Knob key={port} k={k} value={m.knobs[port] ?? k.def} owner={titleOf(m)} id={m.id} port={port} onTurn={act.turn} />);
   const source = sourceOf(patch);
@@ -32,13 +32,13 @@ export default function Pedals({ patch, act, say, plugged, version, air }) {
       {!air && <div className="mu-bar">
         <button type="button" className="mu-btn" aria-pressed={source?.type === 'guitar'} onClick={() => act.source('guitar')}>use the built-in guitar</button>
         {plugged ? <button type="button" className="mu-btn" aria-pressed={source?.type === 'input'} onClick={() => act.source('input')}>use my guitar</button>
-          : <span className="muted">To play your own: guitar into a USB audio interface, interface into your computer, headphones on. Then press plug in my guitar.</span>}
+          : <span className="muted">Got a guitar? Connect it over USB and press plug in my guitar.</span>}
       </div>}
       <div className="mu-row" ref={row}>
         <section className="mu-src" aria-label="What plays">
           <h3>{source ? titleOf(source) : 'The board'}</h3>
           {source ? <>{!air && specOf(source).choices && <Choice m={source} spec={specOf(source)} owner={titleOf(source)} act={act} />}<div className="knobs">{knobs(source)}</div></>
-            : <p>{heads.length ? 'The sound from the patch board goes into the first pedal.' : air ? 'No cable reaches the first pedal. The patch board on the music page can plug one in.' : 'Nothing is plugged in. Pick a guitar above.'}</p>}
+            : <p>{heads.length ? 'The synth plays through these pedals.' : air ? 'Nothing is plugged into the first pedal.' : 'Nothing is plugged in. Pick a guitar above.'}</p>}
         </section>
         {ids.map((id, i) => {
           const m = by[id], spec = specOf(m), owner = titleOf(m), d = drag?.id === id ? drag : null;

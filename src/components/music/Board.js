@@ -170,7 +170,7 @@ export default function Board({ patch, act, say, version, fresh }) {
 
   const add = (type) => {
     const f = frame.current, x = Math.round(f.scrollLeft / zoom + 30 + (patch.modules.length % 5) * 22), y = Math.round(f.scrollTop / zoom + 30 + (patch.modules.length % 5) * 22);
-    if (patch.modules.length >= LIMITS.modules) return say(`A patch holds up to ${LIMITS.modules} modules.`);
+    if (patch.modules.length >= LIMITS.modules) return say(`That's the limit: ${LIMITS.modules} modules.`);
     act.change((p) => addModule(p, makeModule(p, type, { x, y })));
     say(`${MODULES[type].name} added. ${MODULES[type].does}`);
   };

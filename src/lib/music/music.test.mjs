@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MODULES, layout, fromTurn, toTurn } from './modules.js';
-import { LIMITS, addCable, addLast, addModule, cableError, chainOf, dropModule, loopCables, makeModule, packPatch, readPatch, setChain, setSource, sourceOf, swapGuitar, unpackPatch } from './patch.js';
+import { LIMITS, addCable, addLast, addModule, cableError, chainOf, dropModule, loopCables, makeModule, packPatch, readPatch, joinGuitar, setChain, setSource, sourceOf, swapGuitar, unpackPatch } from './patch.js';
 import { CODE, STARTERS, board } from './starters.js';
 import { knobsFrom } from './faust.js';
 import { pdFolder, toPd } from './pd.js';
@@ -91,6 +91,14 @@ test('pedals: the chain can be read, put in another order, and given another sou
   assert.deepEqual(chainOf(swapGuitar(p, 'input')).ids, ids); // the pedals stay
   const synth = STARTERS.find((s) => s.name === 'Night drive').make();
   assert.equal(swapGuitar(synth, 'input'), synth); // no guitar feeds it
+  for (const s of STARTERS) { // the visitor's guitar plays along on every board, and nothing but the built-in guitar goes
+    const was = s.make(), mine = joinGuitar(was, 'input'), left = was.modules.filter((m) => m.type !== 'guitar').map((m) => m.id);
+    assert.equal(sourceOf(mine)?.type, 'input', s.name);
+    assert.deepEqual(mine.modules.filter((m) => m.type !== 'input').map((m) => m.id), left, s.name);
+    assert.deepEqual(chainOf(mine).ids, chainOf(was).ids, s.name);
+    assert.equal(mine.cables.length, was.cables.length + (sourceOf(was) ? 0 : 1), s.name);
+    assert.equal(joinGuitar(mine, 'input'), mine, s.name);
+  }
   const live = setSource(p, 'input');
   assert.ok(!live.modules.some((m) => m.type === 'guitar') && live.cables.some((c) => c.join(' ') === 'input1 out comp1 in'));
 });
