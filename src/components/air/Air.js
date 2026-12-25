@@ -265,7 +265,7 @@ export default function Air() {
         <label className="mu-vol"><span>volume</span><input type="range" min="0" max="1" step="0.01" value={volume} onChange={(e) => loud(+e.target.value)} /></label>
         <p role="status">{note}</p>
       </div>
-      <p className="air-size">Start opens your camera and downloads the hand tracker from this site, about 22 MB the first time. The pictures are read on your computer and then dropped. None are sent or stored.</p>
+      <p className="air-size">Start turns on your camera and loads the hand tracker, about 22 MB the first time.</p>
 
       <div className="air-stage">
         <div className="air-picture" data-on={on}>
@@ -287,8 +287,8 @@ export default function Air() {
                 <li>{lag.reach === null ? 'Camera to page: this browser does not say.' : `Camera to page: ${ms(lag.reach)}, measured.`}</li>
                 <li>Finding your hands: {ms(lag.find)}, measured.</li>
                 <li>Page to speaker: {ms(lag.out)}, {lag.whole ? 'as the browser reports it.' : 'and this browser leaves part of it out.'}</li>
-                <li>Not known: the time inside the camera, and in wireless headphones.</li>
-                <li>Pictures read: {Math.round(1000 / lag.every)} a second. A strum can wait {ms(lag.every)} for the next one. A down stroke plays as soon as your hand sets off, which wins some of this back.</li>
+                <li>Pictures read: {Math.round(1000 / lag.every)} a second.</li>
+                <li>The camera itself and wireless headphones add a little more.</li>
               </ul>
             </div>
           )}
@@ -300,15 +300,12 @@ export default function Air() {
       <section className="mu-box">
         <h2>How to play</h2>
         <ul>
-          <li><b>Stand back</b> so that both arms fit in the picture, with a lot of light in front of you. In little light a fast hand blurs, and the page loses it.</li>
-          <li><b>Nothing to set:</b> play chords or single notes, right-handed or left-handed, and the page follows. All its chords and notes belong together.</li>
-          <li><b>The neck</b> is drawn between your hands. It is as long as your longest reach so far. Drop both hands for a second to stop the sound and measure it again.</li>
-          <li><b>Chords:</b> hold the shape of {CHORDS.map((c) => c.name).join(', ').replace(/, (\w+)$/, ' or $1')} and strum fast. The page learnt these shapes from one player’s hand, so it still mixes up similar ones. Close to your body the place of the hand picks {NEAR.map((i) => CHORDS[i].name).join(' or ')}, whatever its shape. A lighter strum rings fewer strings.</li>
-          <li><b>Single notes:</b> pick downwards with your thumb, slower than a strum, and let the other hand travel: low notes are far from you, high ones close.</li>
-          <li><b>Slide:</b> move the neck hand on while a note rings.</li>
-          <li><b>Bend:</b> pick a note, then push the neck hand across the neck.</li>
-          <li><b>Vibrato:</b> shake the neck hand while the note rings.</li>
-          <li><b>No camera:</b> press the neck, slide sideways to slur and up or down to bend. On a keyboard, A to &apos; are the notes, Z and X change the octave, Shift bends, 1 to {CHORDS.length} are the chords, and 0 mutes.</li>
+          <li><b>Start:</b> stand back so both arms are in the picture, and turn on a light.</li>
+          <li><b>Chords:</b> make the shape and strum. {CHORDS.map((c) => c.name).join(', ').replace(/, (\w+)$/, ' and $1')} work.</li>
+          <li><b>Solo:</b> pick slowly with your thumb and move your other hand along the neck.</li>
+          <li><b>Slide, bend, vibrato:</b> move, push or shake that hand while the note rings.</li>
+          <li><b>Stop:</b> drop both hands.</li>
+          <li><b>No camera:</b> click the neck, or use the keyboard. A to &apos; are notes, 1 to {CHORDS.length} are chords, Z and X change the octave, Shift bends, 0 mutes.</li>
         </ul>
       </section>
 
