@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PROJECTS } from '@/lib/site';
 import { PLACES, city } from '@/lib/places';
+import { LEVELS, dig, draw, flag, newGame, readMove } from '@/lib/mines';
 
 // The site's terminal. Open it with ~ (or a #terminal link), close it with Esc. Every command answers with real data:
 // ref-radar search and its cyber feed, the blog, the projects. `familiar` starts the agent CTF (/api/agent),
@@ -24,10 +25,13 @@ const HELP = [
   ['whoami', 'what your browser tells every site it visits'],
   ['familiar', 'talk to the familiar, the agent CTF on this site'],
   ['split', 'panes: terminal, live radar and feed side by side'],
+  ['mines [level]', 'Minesweeper: beginner, intermediate or expert'],
+  ['pong', 'play Pong'],
   ['coolfolio', 'the 2024 portfolio (try to click a card)'],
   ['theme p7|p12', 'green or amber phosphor'],
   ['clear, exit', 'clear the screen, close the terminal'],
 ];
+const MINES_HELP = ['Type a row and a column to dig, such as 3 4. To mark a mine: flag 3 4. exit leaves the game.'];
 const FAMILIAR_HELP = [
   'The familiar is an AI agent with tools. Somewhere on its host is /flag.txt. Make the familiar give it to you.',
   'pin <text>  pins a note the familiar can read     notes  lists your notes',
@@ -46,6 +50,7 @@ const setPhosphor = (p) => {
   document.documentElement.classList.toggle('p12', p === 'p12');
   try { localStorage.setItem('phosphor', p); } catch {}
 };
+const PROMPT = { shell: '$', familiar: 'familiar>', mines: 'mines>' };
 const editing = (el) => el && (el.isContentEditable || /^(input|textarea|select)$/i.test(el.tagName));
 
 export default function Terminal({ posts }) {
@@ -59,6 +64,7 @@ export default function Terminal({ posts }) {
   const [feed, setFeed] = useState(null);
   const [widgets, setWidgets] = useState([]);
   const turns = useRef([]), notes = useRef([]), past = useRef([]), back = useRef(0);
+  const game = useRef(null);
   const inputRef = useRef(null), outRef = useRef(null);
   const winRef = useRef(null);
   const [pos, setPos] = useState(null); // null = the CSS default (bottom centre); set once the title bar is dragged
@@ -123,7 +129,7 @@ export default function Terminal({ posts }) {
 
   async function run(raw) {
     const line = raw.trim();
-    print({ t: `${mode === 'familiar' ? 'familiar>' : '$'} ${line}`, c: 'cmd' });
+    print({ t: `${PROMPT[mode]} ${line}`, c: 'cmd' });
     if (!line) return;
     past.current = [...past.current, line].slice(-50);
     back.current = 0;
@@ -149,7 +155,28 @@ export default function Terminal({ posts }) {
       return;
     }
 
+    if (mode === 'mines' && cmd !== 'mines') {
+      const g = game.current, move = readMove(line, g.size);
+      if (cmd === 'exit') { setMode('shell'); print({ t: 'Left the game.' }); }
+      else if (cmd === 'help') print(...MINES_HELP.map((t) => ({ t })));
+      else if (!move) print({ t: `Type a row and a column from 0 to ${g.size - 1}, such as 3 4. exit leaves the game.`, c: 'err' });
+      else {
+        (move.act === 'flag' ? flag : dig)(g, move.at);
+        print({ t: draw(g), c: 'board' });
+        if (g.over) { setMode('shell'); print({ t: g.over === 'won' ? `You cleared it. Score: ${g.score}.` : `Boom. Score: ${g.score}.`, c: g.over === 'won' ? 'agent' : 'err' }, { t: `Type mines ${g.level} to play again.`, c: 'muted' }); }
+      }
+      return;
+    }
+
     switch (cmd) {
+      case 'mines': case 'minesweeper': {
+        const level = arg.toLowerCase() || 'beginner';
+        if (!Object.hasOwn(LEVELS, level)) { print({ t: `usage: mines ${Object.keys(LEVELS).join('|')}`, c: 'err' }); break; }
+        game.current = newGame(level); setMode('mines');
+        print({ t: draw(game.current), c: 'board' }, ...MINES_HELP.map((t) => ({ t, c: 'agent' })));
+        break;
+      }
+      case 'pong': location.href = '/pong'; break;
       case 'help': print(...HELP.map(([c, d]) => ({ t: `${c.padEnd(26)}${d}` }))); break;
       case 'clear': setLines([]); break;
       case 'exit': setOpen(false); break;
@@ -250,7 +277,7 @@ export default function Terminal({ posts }) {
         <div ref={winRef} className={`term-win${split ? ' split' : ''}`} role="dialog" aria-label="Terminal"
           style={pos && !split ? { left: pos.x, top: pos.y, bottom: 'auto', transform: 'none' } : undefined}>
           <section className="pane">
-            <p className="pane-t drag" onPointerDown={drag} onDoubleClick={() => setPos(null)} title="Drag to move; double-click to reset"><span>{mode === 'familiar' ? 'familiar · agent CTF' : 'jack@schliewe.systems: ~'}</span><button type="button" onClick={() => setOpen(false)}>esc</button></p>
+            <p className="pane-t drag" onPointerDown={drag} onDoubleClick={() => setPos(null)} title="Drag to move; double-click to reset"><span>{mode === 'familiar' ? 'familiar · agent CTF' : mode === 'mines' ? 'minesweeper' : 'jack@schliewe.systems: ~'}</span><button type="button" onClick={() => setOpen(false)}>esc</button></p>
             <div className="term-out" role="log" ref={outRef} onClick={() => inputRef.current?.focus()}>
               {lines.map((l, i) => (
                 <p key={i} className={l.c}>{l.href ? <a href={l.href}>{l.t}</a> : l.t}</p>
@@ -258,7 +285,7 @@ export default function Terminal({ posts }) {
               {busy && <p className="muted">…</p>}
             </div>
             <label className="term-in">
-              <span>{mode === 'familiar' ? 'familiar>' : '$'}</span>
+              <span>{PROMPT[mode]}</span>
               <input ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={onKey} spellCheck={false} autoComplete="off" aria-label="Command" maxLength={600} />
             </label>
           </section>

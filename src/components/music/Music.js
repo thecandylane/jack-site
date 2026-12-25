@@ -24,6 +24,8 @@ function save(name, data, type) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+const MCP = 'https://schliewesystems.com/mcp';
+
 export default function Music() {
   const [patch, setPatch] = useState(STARTERS[0].make), [starter, setStarter] = useState(STARTERS[0].name), [view, setView] = useState('board');
   const [state, setState] = useState('off'), [volume, setVolume] = useState(0.8), [note, say] = useState('Press play.');
@@ -332,6 +334,13 @@ export default function Music() {
           Write a pedal or an instrument in <a href="https://faustdoc.grame.fr/">Faust</a>. Each slider in the code becomes a knob.
         </p>
         {codeOpen && <CodeBox target={target?.id} name={target && titleOf(target)} code={target?.code} onDone={compiled} onNew={() => setEditing(null)} />}
+      </details>
+
+      <details className="mu-box">
+        <summary>Let your AI build it</summary>
+        <p>Add this address to your AI app as a connector (MCP):</p>
+        <p><code>{MCP}</code> <button type="button" className="mu-btn" onClick={() => navigator.clipboard.writeText(MCP).then(() => say('Copied the address.'), () => say('Select the address and copy it.'))}>copy</button></p>
+        <p>Then ask for a sound, like &ldquo;make me a pedalboard that sounds like Jerry Garcia&rdquo;. You get a link back. Open it, play, and change what you like.</p>
       </details>
 
       <section className="mu-box" aria-label="Take it with you">

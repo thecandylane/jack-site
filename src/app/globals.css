@@ -302,6 +302,7 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 100; pointer-even
 .term-out .cmd { color: var(--fg); margin-top: .5rem; }
 .term-out .err { color: var(--study); }
 .term-out .agent { color: var(--accent); }
+.term-out .board { width: max-content; margin: .5rem 0; color: var(--accent); line-height: 1.35; white-space: pre; overflow-wrap: normal; }
 .term-out .tool { color: var(--key); padding-left: 2ch; }
 .term-in { display: flex; gap: 1ch; align-items: center; padding: .5rem 1ch; border-top: 1px solid var(--frame); color: var(--accent); font-size: 14px; }
 .term-in input { flex: 1; min-width: 0; border: 0; background: none; color: var(--fg); font: 14px/1.4 var(--mono); outline: none; caret-color: var(--accent); }
@@ -327,6 +328,10 @@ body:has(.coolfolio) .warp { opacity: .35; }
 .coolfolio .card { transition: transform .25s ease-out; will-change: transform; background: color-mix(in srgb, var(--bg) 85%, transparent); }
 .coolfolio .card:hover { box-shadow: none; } /* drawing that glow anew took 230 ms for each card the pointer met */
 .coolfolio .pick { position: relative; z-index: 1; width: auto; } /* a card can stop on top of the button */
+
+/* /pong */
+.pong canvas { display: block; width: min(100%, 700px, calc((100vh - 60px) * 1.4)); height: auto; border: 1px solid var(--frame); background: var(--bg); color: var(--accent); font-family: var(--t); touch-action: none; cursor: crosshair; }
+.pong p { margin-top: .75rem; min-height: 1.5em; }
 
 /* /you */
 .you-h { font: clamp(28px, 5vw, 56px)/1.15 var(--t); color: var(--accent); text-shadow: var(--glow); -webkit-font-smoothing: none; }

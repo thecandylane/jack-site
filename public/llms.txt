@@ -60,8 +60,10 @@ ref-radar answers "who already built this, where do I start reading, and can I r
 - Blog: https://schliewesystems.com/blog
 - Lab: https://schliewesystems.com/lab
 - Music (synth and pedal board in the browser): https://schliewesystems.com/music
+- Pedalboard MCP server (streamable HTTP, no account): https://schliewesystems.com/mcp builds a guitar pedalboard and returns a link that plays it, or a Pure Data file
 - Air guitar (experimental; played with your hands in front of the camera): https://schliewesystems.com/air
 - Forge: https://schliewesystems.com/forge
+- Pong: https://schliewesystems.com/pong
 - What this site sees: https://schliewesystems.com/you
 - FarmMind showcase: https://schliewesystems.com/farmmind
 - GitHub: https://github.com/thecandylane

@@ -1,5 +1,5 @@
 import Coolfolio from '@/components/Coolfolio';
-import { EARLIER, PROJECTS, pageMeta } from '@/lib/site';
+import { EARLIER, GAMES, PROJECTS, pageMeta } from '@/lib/site';
 
 export const dynamic = 'force-static';
 
@@ -16,8 +16,8 @@ export default function Page() {
       <p className="back">$ coolfolio</p>
       <h1 className="you-h">Coolfolio</h1>
       <p className="lead">This was my portfolio in 2024, a wall of cards over a concert. It has the projects from back then and the ones I have now. Try to click a card.</p>
-      <Coolfolio fresh={PROJECTS.length}>
-        {[...PROJECTS, ...EARLIER].map((p) => (
+      <Coolfolio fresh={PROJECTS.length + GAMES.length}>
+        {[...PROJECTS, ...GAMES, ...EARLIER].map((p) => (
           <article key={p.name} className="card">
             <p className="muted small">{p.kind}</p>
             <h2>{p.name}</h2>

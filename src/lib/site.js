@@ -63,13 +63,17 @@ export const PROJECTS = [
 ];
 
 // The 2023 and 2024 projects of the old portfolios. They show on /coolfolio only.
+/** New, and only on /coolfolio. */
+export const GAMES = [
+  { name: 'Lacrosse', kind: 'Roblox game (in progress)', what: 'Street lacrosse on Roblox, five players and a goalie on each side. Drag back to aim, let go to throw.' },
+];
 export const EARLIER = [
   { name: 'Candiboard', kind: 'Flatiron School capstone, 2023', href: 'https://github.com/thecandylane/Candiboard-capstone', go: 'Read the code', what: 'Say what matters to you in a product, and it picks the one that fits best. React and Flask.' },
-  { name: 'Minesweeper', kind: 'Flatiron School, 2023', href: 'https://github.com/thecandylane/phase3-Jack-Eshwar-cli-project', go: 'Read the code', what: 'Minesweeper in the terminal, with a leaderboard in a database. Python and SQLAlchemy, built with a classmate.' },
+  { name: 'Minesweeper', kind: 'Flatiron School, 2023', href: 'https://github.com/thecandylane/phase3-Jack-Eshwar-cli-project', go: 'Read the code', what: 'Minesweeper in the terminal, with a leaderboard in a database. Python and SQLAlchemy, built with a classmate. To play it here, press ~ and type mines.' },
   { name: 'Issue tracker', kind: 'Flatiron School, 2023', href: 'https://github.com/thecandylane/P4-Project-Jack-ChrisC-Jacob-ChrisW', go: 'Read the code', what: 'Projects, tasks and who does what, like a small Jira. React and Flask, built by a team of four.' },
   { name: 'SeeSEC', kind: 'Flatiron School, 2023', href: 'https://github.com/ianstrom/See-SEC', go: 'Read the code', what: 'Search a company and see its share price and what its insiders filed with the SEC. JavaScript, a team project.' },
   { name: 'ScrapBook', kind: 'Flatiron School, 2023', href: 'https://github.com/ianstrom/ScrapBook', go: 'Read the code', what: 'A small Instagram copy in React. I was a team member.' },
-  { name: 'Pong', kind: 'Game, 2023', what: 'Pong in Python. I never got it to run in a browser.' },
+  { name: 'Pong', kind: 'Game, 2023', href: '/pong', go: 'Play Pong', what: 'I made it in Python in 2023. Now it runs in the browser too.' },
   { name: "I'm Just a Bill", kind: 'Hackathon project', what: 'Give it a long PDF, such as a bill in Congress, and ask it questions. Built on the OpenAI API.' },
   { name: 'RISC-V disassembler', kind: 'C++, 2023', href: '/blog/reading-risc-v-by-hand', go: 'Read the post', what: 'Turns RISC-V machine code back into instructions you can read. A JavaScript copy of it runs in the lab.' },
 ];
