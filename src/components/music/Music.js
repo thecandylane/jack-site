@@ -156,7 +156,7 @@ export default function Music() {
       const [track] = next.getAudioTracks(), all = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
       track.onended = () => { if (stream.current === next) unplug('The sound card was unplugged.'); };
       setCard({ id: track.getSettings().deviceId, all: all.map((d) => [d.deviceId, d.label || 'sound card']), track });
-      say('Your guitar is in, and the volume starts low. Put headphones on, then turn it up.');
+      say(`Plugged in: ${track.label || 'sound card'}. The volume starts low. Put headphones on, then turn it up.`);
     } catch (e) { say(e.name === 'NotAllowedError' ? 'The browser did not allow the microphone. You can change that in its settings for this site.' : `The sound card could not be opened: ${e.message}`); }
   }, [change, start]); // eslint-disable-line react-hooks/exhaustive-deps
   const unplug = (why = 'Your guitar is unplugged, and the microphone is off.') => {
@@ -246,8 +246,19 @@ export default function Music() {
         <label className="mu-vol"><span>volume</span><input type="range" min="0" max="1" step="0.01" value={volume} onChange={(e) => loud(+e.target.value)} /></label>
         <span className="mu-meter" ref={meter} role="img" aria-label="Level meter"><i /></span>
         <button type="button" className="mu-btn" disabled={!past} onClick={undo}>undo</button>
+        {!card && <button type="button" className="mu-btn" onClick={() => { setView('pedals'); if (!chainOf(patch).ids.length) open(STARTERS.find((s) => s.name === 'Clean guitar').make(), 'Clean guitar'); plugIn(); }}>plug in my guitar</button>}
         <p role="status">{note}</p>
       </div>
+
+      {card && (
+        <div className="mu-card">
+          <label>input <select value={card.id} onChange={(e) => plugIn(e.target.value)}>{card.all.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+          <button type="button" className="mu-btn" onClick={() => unplug()}>unplug</button>
+          {lag && <p>{lag.in === undefined
+            ? `The browser reports ${ms(lag.out)} of delay on the way out. It does not say how much the sound card adds on the way in.`
+            : `The browser reports ${ms(lag.in + lag.out)} of delay from string to ear: ${ms(lag.in)} in and ${ms(lag.out)} out.`} A shorter delay is easier to play with. Use headphones, because speakers near a microphone howl.</p>}
+        </div>
+      )}
 
       <div className="mu-bar mu-starters" role="group" aria-label="Patches to start from">
         {STARTERS.map((s) => <button key={s.name} type="button" className="mu-btn" aria-pressed={starter === s.name} title={s.about} onClick={() => pick(s)}>{s.name}</button>)}
@@ -260,16 +271,6 @@ export default function Music() {
         <span className="muted">{view === 'board' ? 'Drag from one jack to another, or press two jacks, to make a cable. Knobs take cables too.' : 'The same patch, seen as pedals on a floor. Press the big switch to turn one on or off.'}</span>
       </div>
       {view === 'board' ? <Board patch={patch} act={act.current} say={say} version={version} fresh={starter} /> : <Pedals patch={patch} act={act.current} say={say} plugged={Boolean(card)} version={version} />}
-
-      {card && (
-        <div className="mu-card">
-          <label>input <select value={card.id} onChange={(e) => plugIn(e.target.value)}>{card.all.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
-          <button type="button" className="mu-btn" onClick={() => unplug()}>unplug</button>
-          {lag && <p>{lag.in === undefined
-            ? `The browser reports ${ms(lag.out)} of delay on the way out. It does not say how much the sound card adds on the way in.`
-            : `The browser reports ${ms(lag.in + lag.out)} of delay from string to ear: ${ms(lag.in)} in and ${ms(lag.out)} out.`} A shorter delay is easier to play with. Use headphones, because speakers near a microphone howl.</p>}
-        </div>
-      )}
 
       <Keys down={down} up={up} playable={listens(patch)} />
 

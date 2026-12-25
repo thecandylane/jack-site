@@ -320,6 +320,8 @@ body:has(.coolfolio) { background: #000; }
 body:has(.coolfolio) .warp { opacity: .35; }
 .coolfolio { min-height: calc(100vh - 44px); overflow-y: clip; }
 .coolfolio .cards { margin-top: 2rem; }
+.js .undealt { visibility: hidden; animation: deal 0s 3s forwards; } /* unseen until they are shuffled, or for 3 seconds if the script never comes */
+@keyframes deal { to { visibility: visible; } }
 .coolfolio .lead { width: fit-content; padding: .5rem .75rem; background: color-mix(in srgb, var(--bg) 85%, transparent); }
 .coolfolio .card { transition: transform .25s ease-out; will-change: transform; background: color-mix(in srgb, var(--bg) 85%, transparent); }
 .coolfolio .card:hover { box-shadow: none; } /* drawing that glow anew took 230 ms for each card the pointer met */

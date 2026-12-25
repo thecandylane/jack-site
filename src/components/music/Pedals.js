@@ -31,7 +31,8 @@ export default function Pedals({ patch, act, say, plugged, version, air }) {
     <div>
       {!air && <div className="mu-bar">
         <button type="button" className="mu-btn" aria-pressed={source?.type === 'guitar'} onClick={() => act.change((p) => setSource(p, 'guitar'))}>use the built-in guitar</button>
-        <button type="button" className="mu-btn" aria-pressed={plugged} onClick={act.plugIn}>plug in my guitar</button>
+        {plugged ? <button type="button" className="mu-btn" aria-pressed={source?.type === 'input'} onClick={() => act.change((p) => setSource(p, 'input'))}>use my guitar</button>
+          : <span className="muted">To play your own: guitar into a USB audio interface, interface into your computer, headphones on. Then press plug in my guitar.</span>}
       </div>}
       <div className="mu-row" ref={row}>
         <section className="mu-src" aria-label="What plays">

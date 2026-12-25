@@ -63,7 +63,7 @@ export const EARLIER = [
   { name: 'Minesweeper', kind: 'Flatiron School, 2023', href: 'https://github.com/thecandylane/phase3-Jack-Eshwar-cli-project', go: 'Read the code', what: 'Minesweeper in the terminal, with a leaderboard in a database. Python and SQLAlchemy, built with a classmate.' },
   { name: 'Issue tracker', kind: 'Flatiron School, 2023', href: 'https://github.com/thecandylane/P4-Project-Jack-ChrisC-Jacob-ChrisW', go: 'Read the code', what: 'Projects, tasks and who does what, like a small Jira. React and Flask, built by a team of four.' },
   { name: 'SeeSEC', kind: 'Flatiron School, 2023', href: 'https://github.com/ianstrom/See-SEC', go: 'Read the code', what: 'Search a company and see its share price and what its insiders filed with the SEC. JavaScript, a team project.' },
-  { name: 'ScrapBook', kind: 'Flatiron School, 2023', href: 'https://github.com/ianstrom/ScrapBook', go: 'Read the code', what: 'A small Instagram copy in React, a team project.' },
+  { name: 'ScrapBook', kind: 'Flatiron School, 2023', href: 'https://github.com/ianstrom/ScrapBook', go: 'Read the code', what: 'A small Instagram copy in React. I was a team member.' },
   { name: 'Pong', kind: 'Game, 2023', what: 'Pong in Python. I never got it to run in a browser.' },
   { name: "I'm Just a Bill", kind: 'Hackathon project', what: 'Give it a long PDF, such as a bill in Congress, and ask it questions. Built on the OpenAI API.' },
   { name: 'RISC-V disassembler', kind: 'C++, 2023', href: '/blog/reading-risc-v-by-hand', go: 'Read the post', what: 'Turns RISC-V machine code back into instructions you can read. A JavaScript copy of it runs in the lab.' },
