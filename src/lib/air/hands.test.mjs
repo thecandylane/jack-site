@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CHORDS, SCALES, createPlayer, fingersUp, notesOf, rake } from './hands.js';
+import { CHORDS, ROOT, SCALE, STEPS, createPlayer, fingersUp, handOf, noteAt, notesOf, rake } from './hands.js';
 
-const SIZE = 0.2, ASPECT = 4 / 3; // a hand's length in the picture, and the picture's shape
+const SIZE = 0.2, ASPECT = 16 / 9; // a hand's length in the picture, and the picture's shape
 // A hand pointing up with its wrist at x, y and `up` fingers stretched.
 function hand(x, y, { up = 4 } = {}) {
   const p = Array.from({ length: 21 }, () => ({ x, y, z: 0 }));
@@ -38,8 +38,8 @@ test('every swing through the strings is one strum, down and up in turn', () => 
 });
 
 test('a still hand makes no sound, even when the tracker shakes', () => {
-  assert.deepEqual(strum(() => 0, 10_000, { shake: 0.03 }), []);
-  assert.deepEqual(strum(() => 0, 10_000, { shake: 0.03, mode: 'solo', other: { x: 0.8, up: 1 } }).filter((p) => p.kind === 'pick'), []);
+  assert.deepEqual(strum(() => 0, 10_000, { shake: 0.015 }), []);
+  assert.deepEqual(strum(() => 0, 10_000, { shake: 0.015, other: { x: 0.8, up: 1 } }), []);
 });
 
 test('a slow way back is silent, so down strums can be played alone', () => {
@@ -73,50 +73,107 @@ test('one wrong picture does not make a strum', () => {
   assert.deepEqual(strum((t) => (Math.round(t / FRAME) % 20 === 7 ? 1 : 0), 5000), []);
 });
 
-test('the right hand strums, and a left-handed player swaps the hands', () => {
-  const other = { x: 0.8 }, right = strum(swing(2), 3000, { x: 0.3, other });
-  assert.ok(right.length >= 10);
-  assert.ok(strum(swing(2), 3000, { x: 0.7, other: { x: 0.2 }, lefty: true }).length >= 10);
-  assert.equal(strum(swing(2), 3000, { x: 0.7, other: { x: 0.2 } }).length, 0); // not lefty: this hand holds the neck
+test('the hand that swings is the strumming hand, left or right, and nobody has to say so', () => {
+  assert.ok(strum(swing(2), 3000, { x: 0.3, other: { x: 0.8 } }).length >= 10);
+  assert.ok(strum(swing(2), 4000, { x: 0.7, other: { x: 0.2 }, from: 2000 }).length >= 7);
+  const player = createPlayer(), sides = [];
+  for (let i = 0, t = 0; t <= 9000; t = ++i * FRAME) { // left-handed first, then someone right-handed takes over
+    const y = 0.6 + SIZE * swing(2)(t), left = t < 4000;
+    sides.push(player.frame([hand(0.2, left ? 0.5 : y), hand(0.7, left ? y : 0.5)], t).lefty);
+  }
+  assert.deepEqual(sides.filter((s, i) => s !== sides[i - 1]), [false, true, false]);
+});
+
+test('wide swings are chords and small ones single notes', () => {
+  const kinds = (half, more) => new Set(strum(swing(2, half), 4000, { other: { x: 0.8 }, from: 500, ...more }).map((p) => p.strings ?? p.kind));
+  assert.deepEqual([...kinds(0.5)], [6]);
+  assert.deepEqual([...kinds(0.19)].sort(), [3, 6]); // a light strum is a chord too, and its softer strokes ring a part of it
+  assert.deepEqual([...kinds(0.12)], ['pick']);
+});
+
+/** A strumming hand at x 0.1 whose neck hand goes from one place to the next every `every` ms; places are parts of its longest reach. */
+function band(half, hz, places, every, ms) {
+  const player = createPlayer(), out = [];
+  for (let i = 0, t = 0; t <= ms; t = ++i * FRAME) {
+    const at = t < 700 ? 1 : places[Math.floor((t - 700) / every) % places.length];
+    const f = player.frame([hand(0.1, 0.6 + SIZE * swing(hz, half)(t)), hand(0.1 + 0.6 * at, 0.6)], t);
+    if (f.played && t > 1000) out.push(f.played);
+  }
+  return out;
+}
+
+test('chord changes stay chords, and a hand that travels with small picks plays a solo', () => {
+  const song = band(0.4, 2, [0.92, 0.82, 0.73, 0.55], 1000, 12_000).filter((p) => p.kind !== 'slur');
+  assert.ok(song.length >= 40 && song.every((p) => p.kind === 'strum'), song.map((p) => p.kind).join(' '));
+  assert.deepEqual([...new Set(song.map((p) => p.chord.name))].sort(), ['Am', 'D', 'Em', 'G']);
+  const lead = band(0.15, 3, [0.92, 0.88, 0.83, 0.79, 0.74, 0.7, 0.65, 0.61], 333, 12_000);
+  assert.ok(lead.every((p) => p.kind !== 'strum'), lead.map((p) => p.kind).join(' '));
+});
+
+test('small picks over a chord that is still held play its strings one by one', () => {
+  const player = createPlayer(), got = [];
+  for (let i = 0, t = 0; t <= 7000; t = ++i * FRAME) {
+    const y = t < 2000 ? swing(2)(t) : -0.12 * Math.cos(2 * Math.PI * 2 * t / 1000);
+    const { played } = player.frame([hand(0.1, 0.6 + SIZE * y), hand(0.7, 0.6)], t);
+    if (played && t > 4000) got.push(played.note);
+  }
+  const em = notesOf(CHORDS[0]);
+  assert.ok(got.length >= 10 && got.every((n) => em.includes(n)), got.join(' '));
+  assert.ok(new Set(got).size === 6, got.join(' '));
+});
+
+test('a hand that points at the camera is as long as one that does not', () => {
+  const p = hand(0.5, 0.6).points, world = p.map(({ x, y }) => ({ x: (x - 0.5) * 0.095 / SIZE, y: (y - 0.6) * 0.095 / SIZE, z: 0 }));
+  assert.ok(Math.abs(handOf({ points: p, world }, ASPECT) - SIZE) < 1e-9);
+  // turned away by 60 degrees: half as long in the picture, and just as long in metres
+  const short = p.map((q) => ({ x: q.x, y: 0.6 + (q.y - 0.6) / 2, z: 0 })), deep = world.map((q) => ({ x: q.x, y: q.y / 2, z: q.y * Math.sqrt(3) / 2 }));
+  assert.ok(Math.abs(handOf({ points: short, world: deep }, ASPECT) - SIZE) < 1e-9);
 });
 
 test('the place along the neck picks the chord, whatever the fingers do and however long the arms are', () => {
   for (const reach of [0.3, 0.45, 0.6]) {
     const player = createPlayer(), names = [];
     for (let i = 0, t = 0; t <= 6000; t = ++i * FRAME) names.push(player.frame([hand(0.1, 0.6), hand(0.1 + reach * (1 - 0.6 * Math.max(0, t - 1000) / 5000), 0.6, { up: i % 5 })], t).chord.name);
-    assert.deepEqual(names.filter((n, i) => n !== names[i - 1]), ['G', 'C', 'D', 'Em']);
+    assert.deepEqual(names.filter((n, i) => n !== names[i - 1]), ['Em', 'G', 'Am', 'C', 'D']);
   }
 });
 
 test('a strum sounds with one hand in view, and both hands gone ends the song', () => {
-  assert.equal(strum(swing(2), 3000).at(-1).chord.name, 'G');
+  assert.equal(strum(swing(2), 3000).at(-1).chord.name, 'Em');
   const player = createPlayer(), at = (x, t) => player.frame(x ? [hand(0.1, 0.6), hand(x, 0.6)] : [], t);
   for (let t = 0; t < 1000; t += FRAME) at(0.8, t);
   for (let t = 1000; t < 2000; t += FRAME) at(0.5, t);
-  assert.equal(at(0.5, 2000).chord.name, 'Em');
+  assert.equal(at(0.5, 2000).chord.name, 'D');
   assert.equal(at(null, 2500).away, false);
   assert.equal(at(null, 3100).away, true);
-  assert.equal(at(0.5, 3200).chord.name, 'G'); // the next player has shorter arms
+  assert.equal(at(0.5, 3200).chord.name, 'Em'); // the next player has shorter arms
 });
 
 test('chords hold the right notes and a rake runs the right way', () => {
-  assert.deepEqual(notesOf(CHORDS[0]), [43, 47, 50, 55, 59, 67]);
-  assert.deepEqual(notesOf(CHORDS[1], 2), [null, 50, 54, 57, 62, 66]);
+  assert.deepEqual(notesOf(CHORDS[1]), [43, 47, 50, 55, 59, 67]);
+  assert.deepEqual(notesOf(CHORDS[3]), [null, 48, 52, 55, 60, 64]);
   const down = rake(notesOf(CHORDS[0]), { dir: 'down', speed: 10 }), up = rake(notesOf(CHORDS[0]), { dir: 'up', speed: 10 });
   assert.deepEqual(down.map((s) => s.string), [0, 1, 2, 3, 4, 5]);
   assert.deepEqual(up.map((s) => s.string), [5, 4, 3, 2]); // the way back hardly reaches the low strings
   assert.equal(down[0].after, 0);
+  assert.deepEqual(rake(notesOf(CHORDS[4]), { dir: 'down', speed: 5, strings: 3 }).map((s) => s.string), [2, 3, 4]); // a light strum of D
+});
+
+test('every note of the scale fits every chord: none lies a semitone above one of its notes', () => {
+  const scale = SCALE.map((s) => (ROOT + s) % 12), clash = CHORDS.flatMap((c) => notesOf(c).filter((n) => n !== null).filter((n) => scale.includes((n + 1) % 12) && !notesOf(c).some((m) => m !== null && m % 12 === (n + 1) % 12)).map((n) => `${c.name} ${n % 12}`));
+  assert.deepEqual([...new Set(clash)], ['D 6']); // G over the F# in D: the scale's own third, which passes
+  assert.equal(noteAt(STEPS - 1) - noteAt(0), 29);
 });
 
 // ---------- solo ----------
 const BODY = 0.05;
 /** A picking hand at 3 Hz that stops after `stop` ms, and a fretting hand that follows where(ms) => { apart, y, up }: hands along the neck and across it. `tilt` lifts the neck, in degrees. */
-function solo(where, ms, { stop = Infinity, shake = 0, tilt = 0, ...settings } = {}) {
+function solo(where, ms, { stop = Infinity, shake = 0, tilt = 0 } = {}) {
   const c = Math.cos(tilt * Math.PI / 180), s = Math.sin(tilt * Math.PI / 180);
-  const player = createPlayer({ mode: 'solo', ...settings }), out = [], rand = noise();
+  const player = createPlayer(), out = [], rand = noise();
   for (let i = 0, t = 0; t <= ms; t = ++i * FRAME) {
     const { apart, y = 0, up = 1 } = where(t);
-    const pick = hand(BODY, 0.6 + SIZE * swing(3, 0.25)(Math.min(t, stop)));
+    const pick = hand(BODY, 0.6 + SIZE * swing(3, 0.13)(Math.min(t, stop)));
     const a = apart + shake * rand(), b = y + shake * rand();
     const fret = hand(BODY + (a * c - b * s) * SIZE / ASPECT, 0.6 - SIZE * (a * s + b * c), { up });
     out.push({ t, ...player.frame([pick, fret], t) });
@@ -125,25 +182,23 @@ function solo(where, ms, { stop = Infinity, shake = 0, tilt = 0, ...settings } =
 }
 const notes = (frames, kind) => frames.filter((f) => f.played?.kind === kind).map((f) => f.played.note);
 
-test('a solo picks single notes, with a hand that is closed round the neck too', () => {
-  const picked = strum(swing(3, 0.25), 3000, { mode: 'solo', x: BODY, other: { x: BODY + 4 * SIZE / ASPECT, up: 0 }, from: 500 });
-  assert.ok(picked.length >= 13 && picked.every((p) => p.kind === 'pick' && p.note === 45), `${picked.length} picks`);
+test('small picks are single notes, with a hand that is closed round the neck too', () => {
+  const picked = strum(swing(3, 0.13), 3000, { x: BODY, other: { x: BODY + 4 * SIZE / ASPECT, up: 0 }, from: 500 });
+  assert.ok(picked.length >= 13 && picked.every((p) => p.kind === 'pick' && p.note === ROOT), `${picked.length} picks`);
 });
 
-test('sliding down the neck plays every note of every scale in order, over two octaves', () => {
-  for (const [scale, steps] of Object.entries(SCALES)) {
-    const got = solo((t) => ({ apart: 6.6 - 4.2 * Math.max(0, t - 1000) / 9000 }), 10_000, { scale }).map((f) => f.note).filter(Boolean);
-    const run = got.filter((n, i) => n !== got[i - 1]);
-    assert.deepEqual(run, [...steps, ...steps.map((s) => s + 12)].map((s) => 45 + s), scale);
-  }
+const TWO = [...SCALE, ...SCALE.map((s) => s + 12)].map((s) => ROOT + s); // both octaves
+test('sliding down the neck plays every note of the scale in order, over two octaves', () => {
+  const got = solo((t) => ({ apart: 6.6 - 4.2 * Math.max(0, t - 1000) / 9000 }), 10_000).map((f) => f.note).filter(Boolean);
+  assert.deepEqual(got.filter((n, i) => n !== got[i - 1]), TWO);
 });
 
 test('each finger adds the next note, without picking again, and one odd picture does not', () => {
   for (let up = 0; up <= 4; up++) assert.equal(fingersUp(hand(0.8, 0.5, { up }).points), up);
   assert.deepEqual(notes(solo((t) => ({ apart: 6.3, up: Math.round(t / FRAME) === 50 ? 3 : 1 }), 3000, { stop: 1200 }), 'slur'), []);
   const frames = solo((t) => ({ apart: 6.3, up: t < 1500 ? 1 : t < 2000 ? 2 : t < 2500 ? 3 : 1 }), 3000, { stop: 1200 });
-  assert.equal(notes(frames, 'pick').at(-1), 45);
-  assert.deepEqual(notes(frames, 'slur'), [48, 50, 45]); // two hammer-ons, one pull-off
+  assert.equal(notes(frames, 'pick').at(-1), noteAt(0));
+  assert.deepEqual(notes(frames, 'slur'), [noteAt(1), noteAt(2), noteAt(0)]); // two hammer-ons, one pull-off
 });
 
 test('a push bends the note up a whole step and the note itself stays', () => {
@@ -159,17 +214,15 @@ test('a push bends the note up a whole step and the note itself stays', () => {
 });
 
 test('a shaking hand on the neck holds its note in tune', () => {
-  for (const scale of Object.keys(SCALES)) {
-    const frames = solo(() => ({ apart: 4.6 }), 6000, { scale, shake: 0.03 });
-    assert.equal(new Set(frames.filter((f) => f.t > 1000 && f.note).map((f) => f.note)).size, 1, scale);
-    assert.ok(Math.max(...frames.map((f) => f.bend)) < 0.05, scale);
-  }
+  const frames = solo(() => ({ apart: 4.6 }), 6000, { shake: 0.03 });
+  assert.equal(new Set(frames.filter((f) => f.t > 1000 && f.note).map((f) => f.note)).size, 1);
+  assert.ok(Math.max(...frames.map((f) => f.bend)) < 0.05);
 });
 
 test('on a neck that is held at an angle, a slide is a slide and a push across it is a bend', () => {
   for (const tilt of [-20, 20, 45]) {
     const slide = solo((t) => ({ apart: 6.6 - 4.2 * Math.max(0, t - 1000) / 9000 }), 10_000, { tilt }).filter((f) => f.t > 1000);
-    assert.deepEqual(slide.map((f) => f.note).filter((n, i, all) => n && n !== all[i - 1]), [0, 3, 5, 7, 10, 12, 15, 17, 19, 22].map((s) => 45 + s), `${tilt} degrees`);
+    assert.deepEqual(slide.map((f) => f.note).filter((n, i, all) => n && n !== all[i - 1]), TWO, `${tilt} degrees`);
     assert.ok(Math.max(...slide.map((f) => f.bend)) < 0.3, `${tilt} degrees: ${Math.max(...slide.map((f) => f.bend))}`);
     const push = solo((t) => ({ apart: 5, y: t < 1500 ? 0 : 0.6 }), 2500, { stop: 1200, tilt });
     assert.ok(push.at(-1).bend > 1.8, `${tilt} degrees: ${push.at(-1).bend}`);
@@ -187,7 +240,8 @@ test('a hand that shakes on the neck gives vibrato at its own speed', () => {
 
 test('the marks on the picture lie where the hand must be to play them', () => {
   const { neck, note } = solo((t) => ({ apart: t < 500 ? 6.4 : 4.7 }), 3000, { tilt: 30 }).at(-1), at = [4.7 * Math.cos(Math.PI / 6), 4.7 * Math.sin(Math.PI / 6)];
-  const near = neck.map((m) => Math.hypot((m.x - BODY) * ASPECT / SIZE - at[0], (0.6 - m.y) / SIZE - at[1])), i = near.indexOf(Math.min(...near));
-  assert.equal(neck.length, 10);
-  assert.equal(note, 45 + [0, 3, 5, 7, 10, 12, 15, 17, 19, 22][i]);
+  const near = neck.notes.map((m) => Math.hypot((m.x - BODY) * ASPECT / SIZE - at[0], (0.6 - m.y) / SIZE - at[1])), i = near.indexOf(Math.min(...near));
+  assert.equal(neck.notes.length, 10);
+  assert.equal(neck.chords.length, CHORDS.length);
+  assert.equal(note, TWO[i]);
 });

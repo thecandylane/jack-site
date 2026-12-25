@@ -1,8 +1,7 @@
-// What /air needs besides the hands and the sound: the board it plays through, keys and chord names, and what to tell
+// What /air needs besides the hands and the sound: the board it plays through, the names of notes, and what to tell
 // a player whose hands cannot be followed. Plain data in and out, so all of it runs in a test.
 import { chainOf, cutCable, dropModule, editModule, setSource } from '../music/patch.js';
 import { STARTERS, board } from '../music/starters.js';
-import { SCALES } from './hands.js';
 
 export const DEFAULT = () => board('Air guitar', {
   guitar1: { riff: 'off', tone: 0.68 }, comp1: { sustain: 0.55, level: 1.1 }, drive1: { kind: 'soft', gain: 9, tone: 4200, level: 0.45 }, cab1: { bass: 2, mid: 1, treble: 2 },
@@ -24,16 +23,8 @@ export function guitarBoard(patch) {
 /** The boards to choose from: this page's own one, and the ready-made ones that have pedals in front of the output. */
 export const BOARDS = [{ name: 'Air guitar', make: DEFAULT }, ...STARTERS.filter((s) => chainOf(s.make()).ids.length)];
 
-export const KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-export const nameOf = (midi) => KEYS[midi % 12];
-/** The lowest root on the low E string, as a MIDI note. */
-export const rootOf = (key) => 40 + ((KEYS.indexOf(key) + 8) % 12);
-/** How far the four open chords move so that they fit the key: G is home in a major scale, E minor in a minor one. */
-export function capoOf(key, scale) {
-  const minor = SCALES[scale].includes(3) && !SCALES[scale].includes(4), up = (KEYS.indexOf(key) - (minor ? 4 : 7) + 12) % 12;
-  return up > 6 ? up - 12 : up;
-}
-export const chordName = ({ name }, capo) => name.replace(/^[A-G](?!u)/, (n) => KEYS[(KEYS.indexOf(n) + capo + 12) % 12]);
+const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+export const nameOf = (midi) => NAMES[midi % 12];
 
 /** Why the camera did not open, by the name of the browser's error. */
 export const cameraError = (name) => ({

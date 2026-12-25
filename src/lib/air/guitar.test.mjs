@@ -2,8 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { STARTERS } from '../music/starters.js';
 import { chainOf, readPatch } from '../music/patch.js';
-import { CHORDS } from './hands.js';
-import { BOARDS, DEFAULT, advice, capoOf, chordName, guitarBoard, rootOf } from './guitar.js';
+import { BOARDS, DEFAULT, advice, guitarBoard, nameOf } from './guitar.js';
 
 test('every board gets a guitar that the hands can play, and stays a valid patch', () => {
   for (const make of [DEFAULT, ...STARTERS.map((s) => s.make)]) {
@@ -24,13 +23,7 @@ test('every board to choose from has pedals with the guitar in front of them', (
   }
 });
 
-test('the chords follow the key', () => {
-  assert.deepEqual(['E', 'A', 'D#'].map(rootOf), [40, 45, 51]);
-  const names = (key, scale) => CHORDS.map((c) => chordName(c, capoOf(key, scale))).join(' ');
-  assert.equal(names('G', 'Major'), 'G C D Em');
-  assert.equal(names('A', 'Minor pentatonic'), 'C F G Am');
-  assert.equal(names('D', 'Major pentatonic'), 'D G A Bm');
-});
+test('notes have their names', () => assert.deepEqual([40, 45, 51, 60].map(nameOf), ['E', 'A', 'D#', 'C']));
 
 test('the advice names the one thing that helps', () => {
   const hand = (size) => ({ points: Array.from({ length: 21 }, (_, i) => ({ x: 0.5, y: i === 9 ? 0.5 - size : 0.5 })) });

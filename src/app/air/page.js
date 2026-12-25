@@ -15,8 +15,8 @@ export default function AirPage() {
       <p className="back">$ strum --no-guitar</p>
       <h1 className="you-h">Air guitar</h1>
       <p className="lede">
-        Your camera follows your hands, and your hands play a guitar: chords, solos, slurs and bends. The picture never leaves
-        your computer.
+        Your camera follows your hands, and your hands play a guitar. There is nothing to set: strum and you hear chords, pick
+        and you hear single notes. The picture never leaves your computer.
       </p>
       <Air />
     </main>
