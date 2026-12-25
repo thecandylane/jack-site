@@ -1,7 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
 import { MODULES } from '@/lib/music/modules';
-import { LIMITS, addLast, chainOf, dropModule, setChain, setSource } from '@/lib/music/patch';
+import { LIMITS, addLast, chainOf, dropModule, setChain, sourceOf } from '@/lib/music/patch';
 import { programOf, specOf } from '@/lib/music/faust';
 import { Choice, Extra, titleOf } from './Board';
 import Knob from './Knob';
@@ -25,13 +25,13 @@ export default function Pedals({ patch, act, say, plugged, version, air }) {
     say(`${MODULES[type].name} added at the end. ${MODULES[type].does}`);
   };
   const knobs = (m) => Object.entries(specOf(m).knobs).filter(([port]) => !(air && m.type === 'guitar' && port === 'bpm')).map(([port, k]) => <Knob key={port} k={k} value={m.knobs[port] ?? k.def} owner={titleOf(m)} id={m.id} port={port} onTurn={act.turn} />);
-  const source = heads.length === 1 && ['guitar', 'input'].includes(by[heads[0][0]].type) ? by[heads[0][0]] : null;
+  const source = sourceOf(patch);
 
   return (
     <div>
       {!air && <div className="mu-bar">
-        <button type="button" className="mu-btn" aria-pressed={source?.type === 'guitar'} onClick={() => act.change((p) => setSource(p, 'guitar'))}>use the built-in guitar</button>
-        {plugged ? <button type="button" className="mu-btn" aria-pressed={source?.type === 'input'} onClick={() => act.change((p) => setSource(p, 'input'))}>use my guitar</button>
+        <button type="button" className="mu-btn" aria-pressed={source?.type === 'guitar'} onClick={() => act.source('guitar')}>use the built-in guitar</button>
+        {plugged ? <button type="button" className="mu-btn" aria-pressed={source?.type === 'input'} onClick={() => act.source('input')}>use my guitar</button>
           : <span className="muted">To play your own: guitar into a USB audio interface, interface into your computer, headphones on. Then press plug in my guitar.</span>}
       </div>}
       <div className="mu-row" ref={row}>

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MODULES, layout, fromTurn, toTurn } from './modules.js';
-import { LIMITS, addCable, addLast, addModule, cableError, chainOf, dropModule, loopCables, makeModule, packPatch, readPatch, setChain, setSource, unpackPatch } from './patch.js';
+import { LIMITS, addCable, addLast, addModule, cableError, chainOf, dropModule, loopCables, makeModule, packPatch, readPatch, setChain, setSource, sourceOf, swapGuitar, unpackPatch } from './patch.js';
 import { CODE, STARTERS, board } from './starters.js';
 import { knobsFrom } from './faust.js';
 import { pdFolder, toPd } from './pd.js';
@@ -86,6 +86,11 @@ test('pedals: the chain can be read, put in another order, and given another sou
   assert.deepEqual(chainOf(turned).ids, [...ids].reverse());
   assert.ok(turned.cables.some((c) => c.join(' ') === 'guitar1 out reverb1 in'));
   assert.deepEqual(chainOf(setChain(p, [])).heads, [['guitar1', 'out', 'out1', 'in']]);
+  assert.equal(sourceOf(p).type, 'guitar');
+  assert.equal(sourceOf(swapGuitar(p, 'input')).type, 'input');
+  assert.deepEqual(chainOf(swapGuitar(p, 'input')).ids, ids); // the pedals stay
+  const synth = STARTERS.find((s) => s.name === 'Night drive').make();
+  assert.equal(swapGuitar(synth, 'input'), synth); // no guitar feeds it
   const live = setSource(p, 'input');
   assert.ok(!live.modules.some((m) => m.type === 'guitar') && live.cables.some((c) => c.join(' ') === 'input1 out comp1 in'));
 });

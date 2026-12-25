@@ -75,7 +75,7 @@ export function llmsText(posts) {
     '## Projects',
     '',
     '- Agent Obfuscator (agent-obf; public, in development): swaps names, account numbers and client names for placeholders before a document reaches an AI model, then restores them. Rules plus local models (GLiNER, privacy-filter, Ollama). Measured on a frozen holdout from four public PII benchmarks; pentested with Strix. Long documents still leak. https://github.com/thecandylane/agent-obf',
-    '- Aphasia app (in progress): for people with aphasia. It listens to the room, offers four things to say, and says out loud the one you point at.',
+    "- Aphasia app (in progress): built for Jack's grandpa, who has aphasia. It listens to the room, offers four things to say, and says out loud the one he points at.",
     '- Facing (LSU team project): shopping and virtual try-on app. Built the scaffold and the whole backend on Supabase: deny-by-default Postgres with row-level security tested in pgTAP, pgvector feed ranking, Stripe billing, Google sign-in. https://facing.lookit.space',
     '- Zero Daily: daily security games on a Cloudflare Worker with SQLite Durable Objects. https://zero.lookit.space',
     '- The Bakery: agent workspace where agents work in sandboxed rooms that never hold a real API key. v2 in progress: one Electron desktop for Claude Code, Codex and Grok agents across machines, with risky commands held for approval. https://github.com/thecandylane/thebakery',

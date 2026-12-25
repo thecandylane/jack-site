@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MODULES, fromTurn } from '@/lib/music/modules';
-import { LIMITS, addCable, addLast, addModule, chainOf, editModule, fitCode, makeModule, packPatch, readPatch, setSource, unpackPatch } from '@/lib/music/patch';
+import { LIMITS, addCable, addLast, addModule, chainOf, editModule, fitCode, makeModule, packPatch, readPatch, setSource, sourceOf, swapGuitar, unpackPatch } from '@/lib/music/patch';
 import { programOf, specOf } from '@/lib/music/faust';
 import { keepBoard, keptBoard } from '@/lib/music/keep';
 import { createEngine } from '@/lib/music/engine';
@@ -32,22 +32,41 @@ export default function Music() {
   const [card, setCard] = useState(null), [midi, setMidi] = useState(null), [mapping, setMapping] = useState(false), [past, setPast] = useState(0);
   const sound = useRef(null), stream = useRef(null), meter = useRef(null), codeBox = useRef(null);
   const held = useRef(new Set()), old = useRef([]), lastKey = useRef(null), tape = useRef([]), map = useRef({}), aim = useRef(null), touched = useRef(false);
+  const own = useRef(false), guitars = useRef({}); // does the visitor's own guitar play, and how both guitars were set last
   const now = useRef({});
-  now.current = { ...now.current, patch: now.current.patch ?? patch, state, volume, mapping };
+  now.current = { ...now.current, patch: now.current.patch ?? patch, starter, state, volume, mapping };
 
   // ---------- the patch ----------
   const put = useCallback((next) => { now.current.patch = next; setPatch(next); }, []);
+  const remember = () => { old.current = [...old.current.slice(-59), { patch: now.current.patch, starter: now.current.starter, touched: touched.current, own: own.current }]; setPast(old.current.length); };
+  /** This board with the other guitar plugged in, set the way it was last. */
+  const swap = (board, type) => {
+    for (const m of [sourceOf(now.current.patch), sourceOf(board)]) if (m) guitars.current[m.type] = m;
+    const next = swapGuitar(board, type), set = guitars.current[type];
+    return next === board || !set ? next : editModule(next, sourceOf(next).id, () => ({ knobs: set.knobs, choices: set.choices }));
+  };
   /** Every edit goes through here. Edits with the same key, such as one turn of a knob, are one step to undo. */
   const change = useCallback((fn, key) => {
     const was = now.current.patch, next = fn(was);
     if (next === was) return;
-    if (!key || key !== lastKey.current) { old.current = [...old.current.slice(-59), was]; setPast(old.current.length); }
+    if (!key || key !== lastKey.current) remember();
     lastKey.current = key;
     touched.current = true;
     put(next);
     keepBoard(next);
   }, [put]);
-  const undo = () => { const was = old.current.pop(); if (!was) return; lastKey.current = null; setPast(old.current.length); put(was); if (touched.current) keepBoard(was); say('Undone.'); };
+  const undo = () => {
+    const was = old.current.pop();
+    if (!was) return;
+    if (stream.current) own.current = was.own;
+    // A step from before the guitar was plugged in, or from before it was unplugged, holds the wrong one.
+    const next = own.current ? swap(was.patch, 'input') : stream.current || sourceOf(now.current.patch)?.type === 'guitar' ? swap(was.patch, 'guitar') : was.patch;
+    lastKey.current = null; setPast(old.current.length); setStarter(was.starter);
+    touched.current = was.touched;
+    put(next); keepBoard(next);
+    if (!was.touched) history.replaceState(null, '', location.pathname); // or a reload brings back what was undone
+    say('Undone.');
+  };
   useEffect(() => { sound.current?.sync(patch); }, [patch, version]);
 
   // ---------- play and stop ----------
@@ -92,25 +111,27 @@ export default function Music() {
   }, []);
   const loud = (v) => { now.current.volume = v; setVolume(v); if (now.current.state === 'on') sound.current.volume(v); };
 
-  const open = useCallback((next, name) => {
-    old.current = [...old.current.slice(-59), now.current.patch]; setPast(old.current.length); lastKey.current = null;
+  const open = useCallback((board, name, first) => {
+    const next = own.current ? swap(board, 'input') : board;
+    if (!first) remember();
+    lastKey.current = null; now.current.starter = name;
     setStarter(name); setEditing(null); setMissing(null);
     put(next);
     if (now.current.state === 'on') { sound.current.sync(next); sound.current.restart(); }
-  }, [put]);
-  const pick = (s) => { touched.current = false; open(s.make(), s.name); history.replaceState(null, '', location.pathname); say(s.about); start().then(() => say(s.about)); };
+  }, [put]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pick = (s) => { open(s.make(), s.name); touched.current = false; history.replaceState(null, '', location.pathname); say(s.about); start().then(() => say(s.about)); };
 
   // ---------- links ----------
   useEffect(() => {
     const read = async (first) => {
       if (!location.hash.startsWith('#p=')) {
         const kept = first === true && await keptBoard();
-        if (kept && !touched.current) { open(kept, null); say('This is the board you changed last in this tab. Press play to hear it.'); }
+        if (kept && !touched.current) { open(kept, null, true); say('This is the board you changed last in this tab. Press play to hear it.'); }
         return;
       }
       try {
         const next = await unpackPatch(location.hash.slice(3)), code = next.modules.filter((m) => m.type === 'faust' && m.code && !programOf(m.code)).length;
-        open(next, null);
+        open(next, null, first === true);
         say(`This patch came from the link. ${code ? 'It holds code someone wrote. The code does not run until you open it and press compile.' : 'Press play to hear it.'}`);
       } catch (e) { say(`${e.message} The page opened its first patch instead.`); }
     };
@@ -140,6 +161,10 @@ export default function Music() {
   }, []);
 
   // ---------- the visitor's own guitar ----------
+  const source = useCallback((type) => {
+    change((p) => (sourceOf(p) ? swap(p, type) : setSource(p, type)));
+    own.current = type === 'input';
+  }, [change]); // eslint-disable-line react-hooks/exhaustive-deps
   const plugIn = useCallback(async (device) => {
     if (!navigator.mediaDevices?.getUserMedia) return say('This browser cannot open a sound card.');
     try {
@@ -150,7 +175,14 @@ export default function Music() {
       if (now.current.state !== 'on') { next.getTracks().forEach((t) => t.stop()); return; }
       stream.current?.getTracks().forEach((t) => t.stop());
       stream.current = next;
-      if (!now.current.patch.modules.some((m) => m.type === 'input')) change((p) => setSource(p, 'input'));
+      if (!now.current.patch.modules.some((m) => m.type === 'input')) {
+        if (!chainOf(now.current.patch).ids.length) open(STARTERS.find((s) => s.name === 'Clean guitar').make(), 'Clean guitar'); // no pedals here
+        const next = swap(now.current.patch, 'input');
+        if (next === now.current.patch) source('input'); // it takes the place of a synth, which undo brings back
+        else { put(next); keepBoard(next); }
+      }
+      own.current = true;
+      for (const step of old.current) step.own = true;
       sound.current.sync(now.current.patch);
       sound.current.listen(next);
       const [track] = next.getAudioTracks(), all = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
@@ -158,11 +190,25 @@ export default function Music() {
       setCard({ id: track.getSettings().deviceId, all: all.map((d) => [d.deviceId, d.label || 'sound card']), track });
       say(`Plugged in: ${track.label || 'sound card'}. The volume starts low. Put headphones on, then turn it up.`);
     } catch (e) { say(e.name === 'NotAllowedError' ? 'The browser did not allow the microphone. You can change that in its settings for this site.' : `The sound card could not be opened: ${e.message}`); }
-  }, [change, start]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, source, start]); // eslint-disable-line react-hooks/exhaustive-deps
   const unplug = (why = 'Your guitar is unplugged, and the microphone is off.') => {
     stream.current?.getTracks().forEach((t) => t.stop());
-    stream.current = null; sound.current?.listen(null); setCard(null); say(why);
+    stream.current = null; own.current = false; sound.current?.listen(null); setCard(null); say(why);
   };
+  const inMeter = useRef(null), [quiet, setQuiet] = useState(null);
+  useEffect(() => { // shows what the sound card sends before any pedal, and says so when that is nothing or too little
+    if (!card) return;
+    let any = performance.now(), string = 0, enough = any;
+    const id = setInterval(() => {
+      const peak = sound.current.heard(), t = performance.now();
+      inMeter.current?.style.setProperty('--level', Math.sqrt(Math.min(1, peak)));
+      if (peak > 0.002 || now.current.state !== 'on') any = t;
+      if (peak > 0.015) string = t; // more than hiss
+      if (peak * (sourceOf(now.current.patch)?.knobs.level ?? 1) > 0.1) enough = t;
+      setQuiet(t - any > 6000 ? 'none' : t - string < 3000 && t - enough > 6000 ? 'low' : null);
+    }, 100);
+    return () => { clearInterval(id); setQuiet(null); };
+  }, [card]);
   const [lag, setLag] = useState(null);
   useEffect(() => {
     if (!card) return setLag(null);
@@ -205,7 +251,7 @@ export default function Music() {
   }, [change]);
   const code = useCallback((id) => { setEditing(id); setCodeOpen(true); setTimeout(() => codeBox.current?.scrollIntoView({ block: 'start' }), 50); }, []);
   const act = useRef(null);
-  act.current ??= { change, turn, stomp, code, plugIn: () => plugIn(), analyser: (id) => (now.current.state === 'on' ? sound.current.analyser(id) : null) };
+  act.current ??= { change, turn, stomp, code, source, plugIn: () => plugIn(), analyser: (id) => (now.current.state === 'on' ? sound.current.analyser(id) : null) };
 
   const compiled = (text, program) => {
     setVersion((v) => v + 1);
@@ -246,14 +292,18 @@ export default function Music() {
         <label className="mu-vol"><span>volume</span><input type="range" min="0" max="1" step="0.01" value={volume} onChange={(e) => loud(+e.target.value)} /></label>
         <span className="mu-meter" ref={meter} role="img" aria-label="Level meter"><i /></span>
         <button type="button" className="mu-btn" disabled={!past} onClick={undo}>undo</button>
-        {!card && <button type="button" className="mu-btn" onClick={() => { setView('pedals'); if (!chainOf(patch).ids.length) open(STARTERS.find((s) => s.name === 'Clean guitar').make(), 'Clean guitar'); plugIn(); }}>plug in my guitar</button>}
+        {!card && <button type="button" className="mu-btn" onClick={() => { setView('pedals'); plugIn(); }}>plug in my guitar</button>}
         <p role="status">{note}</p>
       </div>
 
       {card && (
         <div className="mu-card">
           <label>input <select value={card.id} onChange={(e) => plugIn(e.target.value)}>{card.all.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+          <span className="mu-meter" ref={inMeter} role="img" aria-label="Level of your guitar"><i /></span>
           <button type="button" className="mu-btn" onClick={() => unplug()}>unplug</button>
+          {quiet === 'none' && <p role="status"><b>No sound comes in.</b> Play a string and watch the bar. If it stays empty, turn up the volume on your interface and check the cable.</p>}
+          {quiet === 'low' && <p role="status"><b>Your guitar is very quiet.</b> Turn up the volume on your interface, or the Gain knob under Pedals.</p>}
+          {/Mac.*Firefox/.test(navigator.userAgent) && <p><b>Does it cut out?</b> Firefox on a Mac can break up the sound of a USB input. Open this page in Chrome or Safari.</p>}
           {lag && <p>{lag.in === undefined
             ? `The browser reports ${ms(lag.out)} of delay on the way out. It does not say how much the sound card adds on the way in.`
             : `The browser reports ${ms(lag.in + lag.out)} of delay from string to ear: ${ms(lag.in)} in and ${ms(lag.out)} out.`} A shorter delay is easier to play with. Use headphones, because speakers near a microphone howl.</p>}

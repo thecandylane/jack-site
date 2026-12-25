@@ -130,6 +130,13 @@ export function setSource(patch, type) {
   const spot = old.find((m) => m.type === 'guitar' || m.type === 'input'), m = makeModule(next, type, spot && { x: spot.x, y: spot.y });
   return addCable(addModule(next, m), [m.id, 'out', ids[0] ?? out, 'in']);
 }
+/** The guitar that feeds the pedals, the built-in one or the visitor's own; null when something else does. */
+export function sourceOf(patch) {
+  const { heads } = chainOf(patch), m = heads.length === 1 && patch.modules.find((x) => x.id === heads[0][0]);
+  return m && (m.type === 'guitar' || m.type === 'input') ? m : null;
+}
+/** The same board with this guitar in place of the other one. A board that no guitar feeds stays as it is. */
+export const swapGuitar = (patch, type) => (sourceOf(patch) ? setSource(patch, type) : patch);
 
 // ---------- links: a patch from a link is untrusted, so it is rebuilt from nothing, field by field ----------
 const fail = (why) => { throw new Error(why); };

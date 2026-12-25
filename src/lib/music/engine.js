@@ -36,6 +36,7 @@ export async function createEngine(ctx, worklet = new URL('./worklet.js', import
   };
 
   const master = gain(), volume = gain(), limiter = unit('limiter', { channels: 2 });
+  const ear = new AnalyserNode(ctx, { fftSize: 8192 }), heard = new Float32Array(8192); // hears the sound card before any pedal
   master.connect(volume).connect(limiter).connect(ctx.destination);
   limiter.port.onmessage = ({ data }) => (data.bad ? on.bad() : data.tape ? on.tape(data) : on.meter(data));
 
@@ -269,7 +270,11 @@ export async function createEngine(ctx, worklet = new URL('./worklet.js', import
     listen(stream) {
       card?.disconnect();
       card = stream && new MediaStreamAudioSourceNode(ctx, { mediaStream: stream });
-      if (card) for (const [, n] of of('input')) card.connect(n.outs.out);
+      if (!card) return;
+      card.connect(ear);
+      for (const [, n] of of('input')) card.connect(n.outs.out);
     },
+    /** The loudest moment of the sound card's last 0.2 seconds, 0..1. */
+    heard() { ear.getFloatTimeDomainData(heard); return heard.reduce((a, v) => Math.max(a, Math.abs(v)), 0); },
   };
 }
