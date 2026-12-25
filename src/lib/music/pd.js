@@ -104,6 +104,28 @@ const BUILD = {
     const swing = c.mix('*~', c.mix('osc~', K.sig('rate')), c.row(K.sig('depth'), '*~ 6'));
     return { out: wetDry(c, x, c.row(c.mix('+~', c.row(swing, '+~ 13', `vd~ ${m.id}-line`), c.row(swing, '*~ -1', '+~ 17', `vd~ ${m.id}-line`)), '*~ 0.6'), K, 0.4) };
   },
+  wah(c, { in: x }, K, m) {
+    // The loudness in Pure Data's own steps of 128 samples: up at once, down by a little each step. vcf~ is twice as wide as the page's filter at the same number.
+    const now = c.row(x, 'env~ 512 128', 'dbtorms', 't b f'), top = c.obj('max'), held = c.obj('f');
+    c.join(now, top, 1, 1); c.join(now, held); c.join(c.row(held, '* 0.987'), top); c.join(top, held, 1);
+    const hz = c.row(c.mix('+~', c.mix('*~', c.row(c.join(top, c.msg('\\$1 3')), 'line~', '*~ 16970'), K.sig('sense')), K.sig('low')), 'clip~ 40 6000');
+    const f = c.mix(`vcf~ ${num(K.at('peak') * 2)}`, x, hz), tone = m.choices.mode === 'lowpass' ? c.join(f, c.obj(`*~ ${num(Math.sqrt(K.at('peak')))}`), 0, 1) : f;
+    return { out: c.mix('*~', tone, K.sig('level')) };
+  },
+  phaser(c, { in: x }, K, m) { // Pure Data's own example H15.phaser, with this page's sweep; the numbers fit a card at 48 kHz
+    const sweep = c.row(c.mix('*~', c.row(K.sig('rate'), 'phasor~', '-~ 0.5', 'abs~', '*~ 2'), K.sig('depth')), '*~ 2.4953', 'exp~', '*~ -0.023562', 'exp~');
+    const back = c.mix('*~', c.obj(`delread~ ${m.id}-back 0`), K.sig('back'));
+    let s = c.mix('+~', x, back);
+    for (let i = 0; i < 4; i++) s = c.mix('rpole~', c.mix('rzero_rev~', s, sweep), sweep);
+    c.join(s, c.obj(`delwrite~ ${m.id}-back 20`));
+    return { out: c.row(c.mix('+~', x, c.mix('*~', s, c.row(K.sig('back'), '*~ -0.5', '+~ 1'))), '*~ 0.6') };
+  },
+  octave(c, { in: x }, K, m) {
+    const low = c.row(x, 'lop~ 250', 'lop~ 250'), side = c.mix('samphold~', c.obj(`r~ ${m.id}-side`), c.row(low, '*~ 1e+06', 'clip~ 0 1')); // 0 or 1, changed once in each wave
+    c.join(c.row(side, '*~ -1', '+~ 1'), c.obj(`s~ ${m.id}-side`));
+    const below = c.mix('*~', c.mix('*~', low, c.row(side, '*~ 4', '-~ 2')), K.sig('down')), above = c.mix('*~', c.row(x, 'abs~', 'hip~ 40', '*~ 1.5'), K.sig('up'));
+    return { out: c.mix('+~', c.mix('+~', c.mix('*~', x, K.sig('dry')), below), above) };
+  },
   tremolo: (c, { in: x }, K) => ({ out: c.mix('*~', x, c.row(c.mix('*~', c.row(c.mix('osc~', K.sig('rate')), '-~ 1', '*~ 0.5'), K.sig('depth')), '+~ 1')) }),
   delay(c, { in: x }, K, m) {
     const tape = c.join(x, c.obj(`delwrite~ ${m.id}-line 2500`)), wet = c.mix('lop~', c.row(K.sig('time'), '*~ 1000', `vd~ ${m.id}-line`), K.box('tone'));
@@ -122,7 +144,7 @@ BUILD.input = BUILD.guitar;
 for (const type of ['comp', 'faust', 'scope']) BUILD[type] = (_, { in: x }) => ({ out: x });
 
 // Knobs that are a plain number in Pure Data here, so a cable into them does nothing there.
-const PLAIN = { noise: ['tone'], drum: ['tune', 'decay'], guitar: ['bpm', 'tone'], keys: ['glide'], clock: ['swing'], seq: ['length', 'move'], filter: ['res'], env: ['a', 'd', 's', 'r'], drive: ['tone'], delay: ['tone'], reverb: ['size', 'damp'], comp: ['sustain', 'level'], cab: ['bass', 'mid', 'treble'] };
+const PLAIN = { noise: ['tone'], drum: ['tune', 'decay'], guitar: ['bpm', 'tone'], keys: ['glide'], clock: ['swing'], seq: ['length', 'move'], filter: ['res'], env: ['a', 'd', 's', 'r'], drive: ['tone'], delay: ['tone'], reverb: ['size', 'damp'], wah: ['peak'], comp: ['sustain', 'level'], cab: ['bass', 'mid', 'treble'] };
 const NOTES = {
   faust: 'Your code: the sound passes through. Faust’s own tool faust2puredata makes a Pure Data object from it.', comp: 'Compressor: the sound passes through.', scope: 'Scope: the sound passes through.',
   guitar: 'Guitar: it becomes the input of the sound card, for a real guitar.', cab: 'Speaker: its bass, middle and treble knobs.',

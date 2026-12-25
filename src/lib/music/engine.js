@@ -15,6 +15,7 @@ const curve = (f, n = 8193) => Float32Array.from({ length: n }, (_, i) => f((i /
 const BEND = { soft: Math.tanh, hard: (x) => Math.max(-0.8, Math.min(0.8, x)), fuzz: (x) => Math.sign(x) * (1 - Math.exp(-Math.abs(x) * 3)) * (x > 0 ? 0.95 : 0.7) };
 const bendCurve = (kind) => curve((x) => BEND[kind](Math.sign(x) * x * x * 80));
 const ROOT = curve((x) => Math.sign(x) * Math.sqrt(Math.abs(x))), STRAIGHT = curve((x) => x, 3);
+const ONE = { channelCount: 1, channelCountMode: 'explicit' }; // both ears go into one, as in a pedal
 const plug = (n) => (Array.isArray(n) ? n : [n, 0]); // a jack is a node, or a node and which of its jacks
 
 export async function createEngine(ctx, worklet = new URL('./worklet.js', import.meta.url)) {
@@ -118,6 +119,9 @@ export async function createEngine(ctx, worklet = new URL('./worklet.js', import
       c.connect(out);
       return effect(c, out, { dials: { sustain: dial(c.threshold, { scale: -45, base: -4 }), level: dial(out.gain) } });
     },
+    wah(m) { const n = unit('wah', { ...ONE, first: m.choices }); return effect(n, n, { unit: n, dials: dials(n, 'sense', 'low', 'peak', 'level'), choose: (mode) => n.port.postMessage({ mode }) }); },
+    phaser() { const n = unit('phaser', ONE); return effect(n, n, { unit: n, dials: dials(n, 'rate', 'depth', 'back') }); },
+    octave() { const n = unit('octave', ONE); return effect(n, n, { unit: n, dials: dials(n, 'dry', 'down', 'up') }); },
     chorus() {
       const input = gain(), dry = gain(), wet = gain(), out = gain(), ears = new ChannelMergerNode(ctx, { numberOfInputs: 2 }), o = new OscillatorNode(ctx), swing = gain(0), flip = gain(-1);
       const [a, b] = [0.013, 0.017].map((delayTime, i) => { const d = new DelayNode(ctx, { maxDelayTime: 0.05, delayTime }); input.connect(d).connect(ears, 0, i); return d; });

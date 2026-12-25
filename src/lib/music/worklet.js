@@ -193,6 +193,65 @@ add('guitar', class extends Unit {
   }
 });
 
+add('wah', class extends Unit {
+  // After the Mu-Tron III: how loud you play moves the filter. The filter is Andrew Simper's state-variable form.
+  static parameterDescriptors = [knob('sense', 0.4, 0, 1), knob('low', 250, 40, 2000), knob('peak', 4, 0.7, 20), knob('level', 1)];
+  mode = 'bandpass'; power = 0; a = 0; b = 0; up = ease(0.004); down = ease(0.1);
+  told(m) { this.mode = m.mode; }
+  process([[x]], [[out]], p) {
+    const width = 1 / p.peak[0], band = this.mode === 'bandpass', gain = p.level[0] * (band ? width : Math.sqrt(width));
+    for (let i = 0; i < out.length; i++) {
+      const v = (x ? x[i] : 0) + 1e-20, e = v * v; // the tiny number keeps a fading tail away from the slowest floats
+      this.power += (e - this.power) * (e > this.power ? this.up : this.down);
+      const g = Math.tan(Math.PI * Math.min(6000, p.low[0] + 12000 * p.sense[0] * Math.sqrt(this.power)) / sampleRate);
+      const a1 = 1 / (1 + g * (g + width)), rest = v - this.b, a = a1 * (this.a + g * rest), b = this.b + g * a;
+      this.a = 2 * a - this.a;
+      this.b = 2 * b - this.b;
+      out[i] = (band ? a : b) * gain;
+    }
+    return this.alive;
+  }
+});
+
+add('phaser', class extends Unit {
+  // Four all-pass stages that sweep together, added to the sound that went in: two notches that move.
+  static parameterDescriptors = [knob('rate', 0.4, 0.01, 20), knob('depth', 0.8, 0, 1), knob('back', 0.3, 0, 0.8)];
+  at = 0; last = 0; z = [0, 0, 0, 0];
+  process([[x]], [[out]], p) {
+    const step = p.rate[0] / sampleRate, back = p.back[0];
+    for (let i = 0; i < out.length; i++) {
+      if ((this.at += step) >= 1) this.at -= 1;
+      const v = (x ? x[i] : 0) + 1e-20, hz = 180 * 2 ** (Math.abs(this.at * 2 - 1) * p.depth[0] * 3.6), c = Math.exp(-TAU * hz / sampleRate);
+      let s = v + this.last * back;
+      for (let n = 0; n < 4; n++) { const y = this.z[n] - c * s; this.z[n] = s + c * y; s = y; }
+      this.last = s;
+      out[i] = (v + s * (1 - back / 2)) * 0.6;
+    }
+    return this.alive;
+  }
+});
+
+add('octave', class extends Unit {
+  // Below: the lows of the note, turned upside down on every second wave, as the octave dividers of the 1970s did it.
+  // Above: the wave folded up around zero, which doubles its pitch.
+  static parameterDescriptors = [knob('dry', 0.8, 0, 1), knob('down', 0.6, 0, 1), knob('up', 0, 0, 1)];
+  a = 0; b = 0; mid = 0; top = 0; ready = false; side = 1; soft = ease(1 / (TAU * 250)); slow = ease(0.004); fall = ease(0.05);
+  process([[x]], [[out]], p) {
+    for (let i = 0; i < out.length; i++) {
+      const v = (x ? x[i] : 0) + 1e-20, was = this.b;
+      this.a += (v - this.a) * this.soft;
+      this.b += (this.a - this.b) * this.soft;
+      this.top = Math.max(Math.abs(this.b), this.top * (1 - this.fall));
+      if (this.b > this.top * 0.3) this.ready = true; // a real wave, not a ripple near zero
+      if (this.ready && was > 0 && this.b <= 0) { this.side = -this.side; this.ready = false; }
+      const fold = Math.abs(v);
+      this.mid += (fold - this.mid) * this.slow;
+      out[i] = v * p.dry[0] + this.b * this.side * 2 * p.down[0] + (fold - this.mid) * 1.5 * p.up[0];
+    }
+    return this.alive;
+  }
+});
+
 add('reverb', class extends Unit {
   // Freeverb by Jezar at Dreampoint (public domain): eight combs, then four all-passes, once for each ear.
   static parameterDescriptors = [knob('size', 0.7, 0, 1), knob('damp', 0.4, 0, 1), knob('mix', 0.3, 0, 1)];
