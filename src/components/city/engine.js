@@ -15,7 +15,7 @@ const mix = (a, b, t) => a + (b - a) * t, clamp = (v, lo, hi) => Math.max(lo, Ma
 const ramp = (lo, hi, v) => smooth(clamp((v - lo) / (hi - lo), 0, 1));
 const RISE = 2200; // ms the city takes to rise on a first visit
 const CEILING = 250; // how high one can fly
-const MOVE = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'L', KeyD: 'r', ArrowRight: 'R', Space: 'u', KeyE: 'u', ControlLeft: 'd', ControlRight: 'd', KeyC: 'd', KeyQ: 'd', ShiftLeft: 'run', ShiftRight: 'run' };
+const MOVE = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'L', KeyD: 'r', ArrowRight: 'R', Space: 'u', KeyE: 'u', ControlLeft: 'd', ControlRight: 'd', KeyC: 'd', KeyQ: 'd', ShiftLeft: 'run', ShiftRight: 'run', KeyZ: 'more', KeyX: 'less' };
 const WAYS = ['look', ...Object.keys(CRAFT)]; // the number keys, in the order of the buttons
 const HIGH = { forge: 9.5, headers: 8.6, lab: 8.4, coolfolio: 7.6, blog: 8.4, you: 7.6, farmmind: 6.4, music: 6.2, 'air-guitar': 7.6 }; // where a landmark's sign hangs, just over its roof
 const typing = (el) => /^(input|textarea|select)$/i.test(el?.tagName ?? '');
@@ -199,7 +199,7 @@ export async function startCity(ui) {
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016), live = alive(), flow = live ? dt * (riding?.spin ? 0.03 : 1) : 0; last = now; pace(dt);
     if (live) { time += flow; living.step(flow, craft && { ...craft, ...(craft.kind === 'car' && { l: 0.47, w: 0.21, dx: Math.sin(craft.yaw), dz: -Math.cos(craft.yaw) }) }, high); send(); hop(flow); if (riding?.v.kind === 'car') think(flow); }
     if (craft ? craft.kind === 'foot' : riding?.v.kind !== 'car') dial(''); around = craft ? living.cars.filter((c) => Math.abs(c.x - craft.x) + Math.abs(c.z - craft.z) < 3) : [];
-    let busy = steer(dt), grow = LOG + 1; if (!flying) rail();
+    let busy = steer(dt), grow = LOG + 1; if (mend(dt)) busy = true; if (!flying) rail();
     if (born) {
       const t = Math.min(1, (now - born) / RISE), k = smooth(t); grow = mix(3, LOG + 1, t); busy = true;
       Object.assign(cam, goal, orbit({ x: mix(plan.w / 2, aim.x, k), z: mix(plan.d / 2, aim.z, k), r: 40 * (aim.r / 40) ** t + Math.sin(t * Math.PI) * 130, yaw: mix(-1.2, aim.yaw, k), pitch: mix(-1.2, aim.pitch, k) }));
@@ -259,6 +259,35 @@ export async function startCity(ui) {
     trail.solid.set(marks.data()); trail.light.set(smoke.data());
   }
 
+  /** A crash of the helicopter: the houses around it break off, lie low for a while, and grow back on their own. */
+  const hurt = new Map(), bits = [], rubble = make.parts(none), FALL = 0.35, LOW = 8, GROW = 5;
+  function crash({ x, y, z, yaw, v }) {
+    const at = performance.now() / 1000, rand = (a, b) => a + Math.random() * (b - a), ahead = v < 0 ? 0.8 : 0; x += Math.sin(yaw) * ahead; z -= Math.cos(yaw) * ahead; // v < 0: it has bounced off a wall
+    for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) {
+      const i = cell(x + a, z + b); if (i < 0) continue; const far = Math.hypot(X(i) + 0.5 - x, Z(i) + 0.5 - z); if (far > 3) continue;
+      const is = raw.getUint8(i * 8 + 4), to = Math.min(is, Math.max(3, Math.round(far < 1.9 ? (y - 0.6) * 12 * rand(0.5, 0.85) : is * rand(0.55, 0.9)))), color = plan.fields[raw.getUint8(i * 8 + 5)].color;
+      hurt.set(i, { full: hurt.get(i)?.full ?? is, from: is, to, at });
+      for (let n = Math.min(26, Math.ceil((is - to) / 4)); n > 0; n--) { const turn = rand(0, 6.3), out = rand(1, 4.5); bits.push({ x: X(i) + rand(0.1, 0.9), y: 0.3 + rand(to, is) / 12, z: Z(i) + rand(0.1, 0.9), dx: Math.sin(turn) * out, dy: rand(0, 5), dz: Math.cos(turn) * out, size: rand(0.1, 0.5), turn, color: n % 7 ? color : '#ffffff', glow: n % 7 ? 0 : 0.7, at }); }
+    }
+    bits.splice(0, bits.length - 400);
+  }
+  /** Moves the ruins and the pieces on. True while there are any. */
+  function mend(dt) {
+    if (!hurt.size && !bits.length) return false; const now = performance.now() / 1000;
+    for (const [i, h] of hurt) {
+      const t = now - h.at, k = clamp((t - LOW) / GROW, 0, 1), v = t < LOW ? mix(h.from, h.to, Math.min(1, t / FALL) ** 2) : mix(h.to, h.full, smooth(k));
+      raw.setUint8(i * 8 + 4, Math.round(v)); buildings.part(i * 8, new Uint8Array(bytes, i * 8, 8));
+      if (!h.lies && t > FALL) h.lies = castAt = ' '; if (k === 1) { hurt.delete(i); castAt = ''; } // new shadows when it lies and when it stands again
+    }
+    const all = parts();
+    for (const b of bits) {
+      b.dy -= 13 * dt; b.x += b.dx * dt; b.z += b.dz * dt; b.y += b.dy * dt; const floor = high(b.x, b.z); if (b.y < floor && b.dy < 0) { b.y = floor; b.dy *= -0.3; b.dx *= 0.5; b.dz *= 0.5; }
+      const size = b.size * clamp((3 - now + b.at) * 1.5, 0, 1); all.on([b.x, b.y, b.z])(0, 0, 0, size, size, size, b.color, { yaw: b.turn + b.dx * (now - b.at), glow: b.glow });
+    }
+    rubble.set(all.data()); while (bits.length && now - bits[0].at > 3) bits.shift(); if (!bits.length) rubble.set(none);
+    return true;
+  }
+
   function draw(grow) {
     const over = heaven(new Date(), [10, 22][sky]); shade(over.light); closer(); skid(); const through = !coarse || ascii; if (through) (lens ??= makeLens(gl, { samples: coarse ? 0 : 4, sheet })).begin(); else gl.viewport(0, 0, cv.width, cv.height);
     const lamp = craft ? [craft.x, craft.z, { foot: 0.13, car: 0.62, helicopter: 0.95, jet: 1.2 }[craft.kind], craft.y + 0.02] : [0, 0, 0, -9]; // what the visitor steers darkens the ground under it
@@ -268,7 +297,7 @@ export async function startCity(ui) {
     let p = use(programs.buildings); gl.uniform1f(p.u('grow'), grow); gl.uniform3fv(p.u('pal'), palette); gl.uniform1f(p.u('pick'), craft?.kind === 'foot' ? -1 : hand.block); buildings.draw(66);
     const put = (x, y, z, dx = 1, dz = 0, roll = 0, nose = 0, size = 1) => { gl.uniform3f(p.u('stand'), x, y, z); gl.uniform2f(p.u('way'), dx, dz); gl.uniform3f(p.u('tilt'), roll, nose, size); };
     const body = craft && bodies[craft.kind], hold = () => put(craft.x, craft.y, craft.z, Math.sin(craft.yaw), -Math.cos(craft.yaw), craft.roll, craft.nose);
-    p = use(programs.parts); put(0, 0, 0); things.draw(); close.solid.draw(); trail.solid.draw();
+    p = use(programs.parts); put(0, 0, 0); things.draw(); close.solid.draw(); trail.solid.draw(); rubble.draw();
     if (body) { hold(); body.solid.draw(); }
     for (const v of walkers) { put(v.x, 0.3 + v.lift, v.z, v.dx, v.dz, 0, 0, v.size); v.body.draw(); }
     p = use(programs.movers); gl.uniform1f(p.u('beam'), 0); movers.draw();
@@ -300,7 +329,7 @@ export async function startCity(ui) {
   }
   const held = (c) => +keys.has(c);
   function steer(dt) {
-    if (craft) { const on = step(craft, held, dt, world); sit(craft, dt); return on || keys.size > 0; }
+    if (craft) { const on = step(craft, held, dt, world); if (craft.hit) { crash(craft); if (!still) craft.jolt = 1; } sit(craft, dt); return on || keys.size > 0; }
     if (keys.size) { riding = trip = null; const s = (9 + goal.y * 0.95) * (held('run') ? 2 : 1) * dt; move((held('f') - held('b')) * s, clamp(held('r') + held('R') - held('l') - held('L'), -1, 1) * s, (held('u') - held('d')) * s); return true; }
     if (!riding) return false;
     if (riding.spin) { const t = clamp((performance.now() - riding.spin) / 6000, 0, 1); riding.yaw = smooth(t) * Math.PI * 2; if (t === 1) riding.spin = riding.yaw = 0; }
@@ -319,7 +348,7 @@ export async function startCity(ui) {
     let up = 0; while (up < 1.2 && room(tilt(up)) < Math.min(s.far, c.back) * 0.7) up += 0.2; // with a wall behind it the camera looks over the roof
     s.rise += (up - s.rise) * (1 - Math.exp(-dt * 3)); const pitch = tilt(s.rise), free = room(pitch), [x, y, z] = to(pitch);
     s.near += (Math.min(free, s.far) - s.near) * (1 - Math.exp(-dt * (free < s.near ? 22 : 3)));
-    Object.assign(goal, { x: s.x - x * s.near, y: Math.max(0.5, eye - y * s.near), z: s.z - z * s.near, yaw, pitch, roll: s.roll * c.lean });
+    Object.assign(goal, { x: s.x - x * s.near, y: Math.max(0.5, eye - y * s.near), z: s.z - z * s.near, yaw, pitch, roll: s.roll * c.lean + (s.jolt > 0.01 ? Math.sin(performance.now() / 14) * (s.jolt *= Math.exp(-dt * 5)) * 0.05 : 0) });
     const text = `${s.kind === 'car' ? '' : `ALT ${String(Math.round(s.y * 10)).padStart(4, '0')} `}SPD ${String(Math.round(Math.abs(s.v) * 10)).padStart(3, '0')} HDG ${String(((Math.round((s.yaw * 180) / Math.PI) % 360) + 360) % 360).padStart(3, '0')}${Math.abs(slip) > 0.15 ? ` DRIFT ${String(Math.round(Math.abs(slip) * 57.3)).padStart(2, '0')}` : ''}`;
     if (++ticks % 5 === 0) dial(text);
   }
@@ -358,7 +387,7 @@ export async function startCity(ui) {
   on(window, 'keyup', (e) => keys.delete(MOVE[e.code])); on(window, 'blur', () => keys.clear());
   on(window, 'beforeunload', (e) => { if (flying && keys.has('d') && keys.has('f')) e.preventDefault(); }); // Ctrl and W closes a tab on Windows and Linux: down and forward here
   on(ui.flying, 'click', (e) => { const kind = e.target.closest('[data-way]')?.dataset.way; if (kind) take(kind); if (e.detail && flying) ui.flying.focus({ preventScroll: true }); }); // so that Space goes up and does not press it again
-  for (const b of ui.flying.querySelectorAll('[data-hold]')) { const { hold } = b.dataset; on(b, 'pointerdown', () => { keys.add(hold); wake(); }); for (const end of ['pointerup', 'pointercancel', 'pointerleave']) on(b, end, () => keys.delete(hold)); on(b, 'contextmenu', (e) => e.preventDefault()); }
+  for (const b of ui.flying.querySelectorAll('[data-hold]')) { let hold; on(b, 'pointerdown', () => { keys.add(hold = b.dataset.hold); wake(); }); for (const end of ['pointerup', 'pointercancel', 'pointerleave']) on(b, end, () => keys.delete(hold)); on(b, 'contextmenu', (e) => e.preventDefault()); }
   on(cv, 'contextmenu', (e) => { if (flying) e.preventDefault(); }); // on a Mac that is Ctrl and a click
 
   const fingers = new Map(); let moved = 0;

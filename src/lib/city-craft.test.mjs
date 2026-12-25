@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CRAFT, step, street } from './city-craft.mjs';
+import { CRAFT, JET, step, street } from './city-craft.mjs';
 
 // one house of 5 x 5 at 20..25, 6 high, on flat ground
 const world = { w: 100, d: 100, floor: (x, z) => (x >= 20 && x < 25 && z >= 20 && z < 25 ? 6 : 0.3) };
@@ -15,9 +15,20 @@ test('a helicopter climbs over the house and lands on its roof', () => {
   const s = run(start('helicopter', { z: 28 }), ['u'], 2); assert.ok(s.y > 10);
   run(s, ['f'], 0.9); run(s, [], 6); s.x = 22.5; s.z = 22.5; run(s, ['d'], 6); assert.equal(s.y, 6);
 });
+test('a helicopter crashes when it flies into the house or drops on it, and not when it touches it or lands', () => {
+  const hits = (s, held, n) => { let most = 0; run(s, held, n, (q) => { most = Math.max(most, q.hit); assert.ok(!inside(q)); }); return most; };
+  assert.ok(hits(start('helicopter', { y: 3 }), ['f'], 3) > 9); assert.equal(hits(start('helicopter', { y: 3, z: 27 }), ['f'], 0.6), 0);
+  assert.ok(hits(start('helicopter', { y: 40, z: 22.5 }), ['d', 'run'], 4) > 14); assert.equal(hits(start('helicopter', { y: 40, z: 22.5 }), ['d'], 6), 0);
+});
 test('the jet flies over what stands ahead, stays under the ceiling and turns back at the edge', () => {
   run(start('jet', { v: 44, y: 3 }), [], 3, (s) => assert.ok(!inside(s))); run(start('jet', { v: 44, y: 200 }), ['u'], 20, (s) => assert.ok(s.y <= 250));
-  let far = 0; run(start('jet', { v: 44, y: 60 }), ['f', 'run'], 120, (s) => { far = Math.max(far, -s.x, -s.z, s.x - 100, s.z - 100); }); assert.ok(far < 179, `${far}`);
+  for (const v of JET) run(start('jet', { v, y: 3, z: 95 }), [], 8, (s) => assert.ok(!inside(s), `at ${v}`));
+  let far = 0; run(start('jet', { v: 44, y: 60 }), ['more'], 120, (s) => { far = Math.max(far, -s.x, -s.z, s.x - 100, s.z - 100); }); assert.ok(far < 400, `${far}`);
+});
+test('the jet: W climbs, S dives, Z and X set a speed that stays', () => {
+  const s = start('jet', { v: 44, y: 60, z: 90 }), was = (held, n) => { const { y, v } = s; run(s, held, n); return { up: s.y - y, faster: s.v - v }; };
+  assert.ok(was(['f'], 1).up > 5); was([], 1); assert.ok(was(['b'], 1).up < -5);
+  Object.assign(s, { x: 50, z: 50 }); was(['more'], 4); assert.equal(s.pace, JET[1]); was(['less'], 5); assert.equal(s.pace, JET[0]); Object.assign(s, { x: 50, z: 50 }); was([], 3); assert.ok(s.v < 13, `${s.v}`);
 });
 test('a walker walks, strafes, jumps and comes down again', () => {
   const s = run(start('foot'), ['f'], 2); assert.ok(s.z < 36.5 && s.z > 35); run(s, ['r'], 1); assert.ok(s.x > 24 && s.yaw === 0);

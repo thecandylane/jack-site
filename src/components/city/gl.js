@@ -404,6 +404,7 @@ export function makeGl(gl, rows, size) {
     for (const [loc, n, type, from] of layout) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, type, false, stride, from); gl.vertexAttribDivisor(loc, 1); }
     return {
       set(data) { gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); count = data.byteLength / stride; return this; },
+      part(from, data) { gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferSubData(gl.ARRAY_BUFFER, from, data); },
       draw(vertices = 36) { if (count) { gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, vertices, count); } },
     };
   };

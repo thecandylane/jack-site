@@ -7,12 +7,13 @@ import { rain } from './city/sound';
 // The ways to move, in the order of the number keys; the names are those of lib/city-craft.mjs.
 const WAYS = {
   look: ['Look around', 'Move with W A S D or the arrows. Space goes up, Ctrl or C goes down. Click a car, a train or a boat to ride along.'],
-  helicopter: ['Helicopter', 'W and S fly forward and back, A and D turn. Space goes up, Ctrl or C goes down. Shift goes faster.'],
-  jet: ['Jet', 'A and D turn. Space climbs, Ctrl or C dives. W goes faster, S goes slower.'],
+  helicopter: ['Helicopter', 'W and S fly forward and back, A and D turn. Space goes up, Ctrl or C goes down. Shift goes faster. Hit a building and it breaks, then grows back.'],
+  jet: ['Jet', 'W and S fly up and down, A and D turn. Z goes faster, X goes slower.'],
   car: ['Car', 'W and S drive, A and D steer. Hold Space in a turn to drift. Shift goes faster.'],
   foot: ['On foot', 'Walk with W A S D. Shift runs, and Space jumps. Enter opens the ref in front of you.'],
 };
 const PAD = { f: ['Forward', '▲'], b: ['Back', '▼'], L: ['Left', '◀'], R: ['Right', '▶'], u: ['Up', '+'], d: ['Down', '−'] }; // for fingers
+const JET = { f: ['Up', 'f'], b: ['Down', 'b'], u: ['Faster', 'more'], d: ['Slower', 'less'] }; // what the same buttons do in the jet
 
 // The city of refs behind the home page: what it needs in the page, and its start. The engine loads on its own, after
 // the words. Without WebGL or scripts nothing of this shows, and the page reads as a plain page.
@@ -64,7 +65,7 @@ export default function City({ refs, fields }) {
         <div className="ways">{Object.entries(WAYS).map(([k, [name]], i) => <button key={k} type="button" data-way={k} aria-pressed={mode === k}><kbd>{i + 1}</kbd>{name}</button>)}</div>
         <p className="keys">Drag to look. {WAYS[mode][1]}</p>
         <p className="touch">Drag to look, and hold the buttons to move. Tap a car, a train or a boat to ride along.</p>
-        <div className="pad">{Object.entries(PAD).map(([k, [name, sign]]) => <button key={k} type="button" data-hold={k} aria-label={name}>{sign}</button>)}</div>
+        <div className="pad">{Object.entries(PAD).map(([k, [name, sign]]) => { const [does, hold] = (mode === 'jet' && JET[k]) || [name, k]; return <button key={k} type="button" data-hold={hold} aria-label={does}>{sign}</button>; })}</div>
         <div className="keys-row"><button type="button" ref={land}>Back to the page</button><button type="button" className="sound" aria-pressed={ascii} onClick={() => city.ascii?.()}>ASCII</button>{sound}</div>
       </div>
       <p ref={tip} className="tip" hidden />

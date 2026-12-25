@@ -2,11 +2,13 @@
 // can test them; components/city/town.js holds the models and engine.js the camera.
 //
 // One of them is { kind, x, y, z, yaw, v, side, vy, turn, roll, nose }. Yaw 0 looks along -z and grows to the right.
-// The keys come as k(name), 0 or 1: f b forward and back, l r the letters and L R the arrows to the sides, u d, run.
+// The keys come as k(name), 0 or 1: f b forward and back, l r the letters and L R the arrows to the sides, u d, run, and
+// more less for the speed of the jet, which keeps what one sets (`pace`).
 // A car has no use for going up, so u is its handbrake: in a turn it lets go of the road and slides.
 // `world` is { w, d, floor(x, z) }: how high the roof or the ground is there.
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const PULL = 13, ROOF = 250, SEA = 90; // gravity, how high one can fly, and how far out
+export const JET = [12, 200]; // its slowest and its fastest
 
 // r: half its width for the walls. For the camera: how far back and how high it sits, how far down it looks, how fast it comes round.
 export const CRAFT = {
@@ -38,23 +40,26 @@ export function step(s, k, dt, world) {
     s.v = near(s.v, on > 0 ? (fast ? 38 : 20) : on * 9, 1.5); s.turn = near(s.turn, round * 1.7, 5); s.yaw += s.turn * dt;
     s.vy = near(s.vy, up * (fast ? 20 : 11), 3); s.nose = -s.v * 0.013; s.roll = s.turn * (0.08 + Math.abs(s.v) * 0.012); along = 1;
   } else { // the jet: it never stands still, climbs over what lies ahead, and turns back before it leaves the chart
-    const out = s.x < -SEA || s.z < -SEA || s.x > world.w + SEA || s.z > world.d + SEA, home = Math.atan2(world.w / 2 - s.x, s.z - world.d / 2) - s.yaw, way = Math.atan2(Math.sin(home), Math.cos(home));
-    s.v = near(s.v, out ? 50 : 44 + (on > 0 ? (fast ? 52 : 26) : on * 20), out ? 2 : 0.9);
+    const sea = SEA + Math.max(0, s.v - 50) * 0.8, /* the faster, the more room it needs */ out = s.x < -sea || s.z < -sea || s.x > world.w + sea || s.z > world.d + sea, home = Math.atan2(world.w / 2 - s.x, s.z - world.d / 2) - s.yaw, way = Math.atan2(Math.sin(home), Math.cos(home));
+    s.pace = clamp((s.pace ?? s.v) * Math.exp(clamp(k('more') + fast - k('less'), -1, 1) * dt), ...JET); s.v = near(s.v, out ? Math.min(s.pace, 110) : s.pace, out ? 4 : 2);
     s.turn = near(s.turn, out && Math.abs(way) > 0.6 ? Math.sign(way) * 1.6 : round * 1.15, 3); s.yaw += s.turn * dt; s.roll = s.turn * 0.85;
-    let climb = up * 0.6;
-    for (let t = 0.15; t < 1.4; t += 0.05) climb = Math.max(climb, Math.atan2(highest(s.x + Math.sin(s.yaw) * s.v * t, s.z - Math.cos(s.yaw) * s.v * t) + 2.5 - s.y, s.v * t));
+    let climb = clamp(on + up, -1, 1) * 0.6;
+    for (let t = 0.15; t < 1.4; t += Math.min(0.05, 2 / s.v)) climb = Math.max(climb, Math.atan2(highest(s.x + Math.sin(s.yaw) * s.v * t, s.z - Math.cos(s.yaw) * s.v * t) + 2.5 - s.y, s.v * t));
     if (s.y > ROOF - 20) climb = Math.min(climb, (ROOF - s.y) / 40);
     s.nose = near(s.nose, clamp(climb, -0.7, 1.2), climb > s.nose && climb > 0.61 ? 9 : 2.6); s.vy = Math.sin(s.nose) * s.v; along = Math.cos(s.nose);
   }
 
   // over the ground: along a wall one slides. Something that drove into the visitor holds nobody and lifts nobody
   const gx = (Math.sin(s.yaw) * s.v * along + Math.cos(s.yaw) * s.side) * dt, gz = (-Math.cos(s.yaw) * s.v * along + Math.sin(s.yaw) * s.side) * dt, lift = s.kind === 'jet' ? 1e3 : 0.16, most = Math.max(s.y + lift, highest(s.x, s.z));
-  const x = clamp(s.x + gx, -SEA * 2, world.w + SEA * 2), z = clamp(s.z + gz, -SEA * 2, world.d + SEA * 2), openX = highest(x, s.z) <= most, openZ = highest(openX ? x : s.x, z) <= most;
+  const end = SEA * (s.kind === 'jet' ? 5 : 2), x = clamp(s.x + gx, -end, world.w + end), z = clamp(s.z + gz, -end, world.d + end), openX = highest(x, s.z) <= most, openZ = highest(openX ? x : s.x, z) <= most;
   if (openX) s.x = x; if (openZ) s.z = z;
+  const blow = Math.max(openX ? 0 : Math.abs(gx), openZ ? 0 : Math.abs(gz)) / dt, leans = s.leans; s.leans = blow > 0; s.hit = 0; // hit: how hard a helicopter has just crashed, for engine.js to break the houses
+  if (s.kind === 'helicopter' && blow > 9 && !leans) { s.hit = blow; s.v *= -0.35; s.turn = s.turn < 0 ? -2 : 2; } else
   if (!openX && !openZ) { s.v = s.kind === 'car' ? s.v * -0.35 : 0; s.side = 0; }
 
   // up and down
   const under = highest(s.x, s.z), floor = under > s.y + lift ? s.y : under, stands = s.y <= floor + 0.01;
+  if (s.kind === 'helicopter' && s.vy < -14 && s.y + s.vy * dt <= floor) { s.hit = -s.vy; s.vy = 5; }
   if (s.kind === 'foot' || s.kind === 'car') { if (stands) s.vy = s.kind === 'foot' && k('u') ? (fast ? 7.5 : 4) : 0; else s.vy -= PULL * dt; }
   s.y = clamp(s.y + s.vy * dt, s.kind === 'jet' ? Math.min(floor + 1.2, s.y + 40 * dt) : floor, ROOF); if (s.y === floor && s.vy < 0) s.vy = 0;
   if (s.kind === 'helicopter' && s.y <= floor + 0.02) { s.nose = near(s.nose, 0, 60); s.roll = near(s.roll, 0, 60); }
