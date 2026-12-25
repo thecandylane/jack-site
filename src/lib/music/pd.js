@@ -150,6 +150,9 @@ const NOTES = {
   guitar: 'Guitar: it becomes the input of the sound card, for a real guitar.', cab: 'Speaker: its bass, middle and treble knobs.',
 };
 
+/** A folder name from a patch name. It ends up in a shell command, and the name may come from a link: letters, digits and dashes only. */
+export const pdFolder = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'patch';
+
 /** @returns {{ text: string, missing: string[] }} the file, and one line for each thing that does not come along */
 export function toPd(patch) {
   const main = new Canvas(), at = new Map(), loops = loopCables(patch), missing = new Set(), sends = new Map();

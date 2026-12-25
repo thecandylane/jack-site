@@ -4,7 +4,7 @@ import { MODULES, layout, fromTurn, toTurn } from './modules.js';
 import { LIMITS, addCable, addLast, addModule, cableError, chainOf, dropModule, loopCables, makeModule, packPatch, readPatch, setChain, setSource, unpackPatch } from './patch.js';
 import { CODE, STARTERS, board } from './starters.js';
 import { knobsFrom } from './faust.js';
-import { toPd } from './pd.js';
+import { pdFolder, toPd } from './pd.js';
 import { wav } from './wav.js';
 
 const packed = async (json) => {
@@ -134,6 +134,12 @@ test('the Pure Data file holds every module and cable, and says what it leaves o
   assert.ok(missing.some((x) => /^Compressor/.test(x)) && missing.some((x) => /^Speaker/.test(x)) && missing.some((x) => /^Guitar/.test(x)));
   const loop = toPd(STARTERS.find((s) => s.name === 'Dub echo').make()).text;
   assert.match(loop, /s~ (\S+)[^]*r~ \1/);
+});
+
+test('a patch name from a link cannot put anything into a command', () => {
+  assert.equal(pdFolder('Long jam'), 'long-jam');
+  assert.equal(pdFolder("a'; rm -rf ~ & $(x) ../\nb"), 'a-rm-rf-x-b');
+  assert.equal(pdFolder('!?'), 'patch');
 });
 
 test('a WAV file has the right header and holds the samples', () => {

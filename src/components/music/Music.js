@@ -6,7 +6,7 @@ import { programOf, specOf } from '@/lib/music/faust';
 import { keepBoard, keptBoard } from '@/lib/music/keep';
 import { createEngine } from '@/lib/music/engine';
 import { STARTERS } from '@/lib/music/starters';
-import { toPd } from '@/lib/music/pd';
+import { pdFolder, toPd } from '@/lib/music/pd';
 import { wav } from '@/lib/music/wav';
 import Board, { titleOf } from './Board';
 import Pedals from './Pedals';
@@ -234,7 +234,7 @@ export default function Music() {
     const id = setTimeout(() => setTaping((t) => t && t + 1), 1000);
     return () => clearTimeout(id);
   }, [taping]);
-  const pd = () => { const { text, missing: list } = toPd(patch); save('main.pd', text, 'text/plain'); setMissing(list); };
+  const pd = () => { const { text, missing: list } = toPd(patch); const name = pdFolder(patch.name); save(`${name}.pd`, text, 'text/plain'); setMissing({ name, list }); };
 
   useEffect(() => () => { stream.current?.getTracks().forEach((t) => t.stop()); sound.current?.ctx.close(); sound.current = null; }, []);
 
@@ -287,7 +287,7 @@ export default function Music() {
         <div className="mu-bar">
           <button type="button" className="mu-btn" onClick={share}>copy a link to this patch</button>
           <button type="button" className="mu-btn" aria-pressed={Boolean(taping)} onClick={record}>{taping ? `stop recording ${Math.floor(taping / 60)}:${String(taping % 60).padStart(2, '0')}` : 'record a WAV file'}</button>
-          <button type="button" className="mu-btn" onClick={pd}>download for Pure Data</button>
+          <button type="button" className="mu-btn" onClick={pd}>put it on a Pisound (Pure Data)</button>
           <button type="button" className="mu-btn" onClick={async () => { location.href = `/air#p=${await packPatch(patch)}`; }}>play it on the air guitar</button>
           <button type="button" className="mu-btn" aria-pressed={Boolean(midi)} onClick={() => ('requestMIDIAccess' in navigator ? connectMidi() : say('This browser has no Web MIDI. Chrome, Edge and Firefox have it.'))}>connect MIDI</button>
           {midi?.length > 0 && <button type="button" className="mu-btn" aria-pressed={mapping} onClick={() => { aim.current = null; setMapping(!mapping); say(mapping ? 'Mapping is off.' : 'Turn a knob on the page or press a pedal switch, then move the control on your MIDI device.'); }}>map a control</button>}
@@ -296,11 +296,13 @@ export default function Music() {
         {missing && (
           <div className="mu-pd">
             <p>
-              <code>main.pd</code> is saved. It is written for plain Pure Data. On a Raspberry Pi with Patchbox OS, make a folder for it
-              in <code>/usr/local/puredata-patches/</code>, put the file there, and pick the Pure Data module in <code>patchbox</code>.
-              It has not been tried in Pure Data or on a Pi yet.
+              <code>{missing.name}.pd</code> is saved. It is written for plain Pure Data. For a Raspberry Pi with Patchbox OS, go to
+              the folder with the file, run these two lines with your Pi&apos;s address in place of PI, then choose modules, Pure Data and {missing.name}.
             </p>
-            {missing.length > 0 ? <><p>These parts do not come along:</p><ul>{missing.map((m) => <li key={m}>{m}</li>)}</ul></> : <p>Every module of this patch came along.</p>}
+            <pre>{`scp ${missing.name}.pd patch@PI:
+ssh -t patch@PI 'D=/usr/local/puredata-patches/${missing.name}; sudo mkdir -p $D && sudo mv ${missing.name}.pd $D/main.pd && patchbox'`}</pre>
+            <p>I have not tried it in Pure Data or on a Pi yet.</p>
+            {missing.list.length > 0 ? <><p>These parts change or stay behind:</p><ul>{missing.list.map((m) => <li key={m}>{m}</li>)}</ul></> : <p>Every module of this patch came along.</p>}
           </div>
         )}
       </section>

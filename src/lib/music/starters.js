@@ -60,6 +60,10 @@ const LIST = [
   ['Clean guitar', 'Four pedals on a picked guitar.', () => board('Clean guitar', {
     guitar1: { riff: 'picking', bpm: 92, tone: 0.6 }, comp1: { sustain: 0.45, level: 1.5 }, chorus1: { rate: 0.7, depth: 0.4 }, delay1: { time: 0.489, repeat: 0.35, mix: 0.3 }, reverb1: { size: 0.75, mix: 0.35 }, out1: {},
   }, 'guitar1.out>comp1.in comp1.out>chorus1.in chorus1.out>delay1.in delay1.out>reverb1.in reverb1.out>out1.in')],
+  ['Long jam', 'The harder a note is picked, the wider its filter opens. Stomp the octave pedal to add a note below.', () => board('Long jam', {
+    guitar1: { riff: 'blues', bpm: 96, tone: 0.7 }, wah1: { mode: 'bandpass', sense: 0.45, low: 320, peak: 3.5, level: 2 }, octave1: { on: false, dry: 0.8, down: 0.5, up: 0.15 }, drive1: { kind: 'soft', gain: 6, tone: 5200, level: 0.7 },
+    phaser1: { rate: 0.25, depth: 0.7, back: 0.2 }, delay1: { time: 0.36, repeat: 0.3, mix: 0.22 }, cab1: { bass: 1, mid: 2, treble: 3 }, reverb1: { size: 0.65, mix: 0.25 }, out1: {},
+  }, 'guitar1.out>wah1.in wah1.out>octave1.in octave1.out>drive1.in drive1.out>phaser1.in phaser1.out>delay1.in delay1.out>cab1.in cab1.out>reverb1.in reverb1.out>out1.in')],
   ['Loud guitar', 'Drive into a speaker. Stomp the drive to hear what it does.', () => board('Loud guitar', {
     guitar1: { riff: 'heavy', bpm: 122, tone: 0.7 }, comp1: { sustain: 0.4, level: 0.9 }, drive1: { kind: 'hard', gain: 38, tone: 5000, level: 0.5 }, cab1: { bass: 4, mid: -3, treble: 3 }, delay1: { on: false, time: 0.37, repeat: 0.3, mix: 0.25 }, reverb1: { size: 0.5, mix: 0.18 }, out1: {},
   }, 'guitar1.out>comp1.in comp1.out>drive1.in drive1.out>cab1.in cab1.out>delay1.in delay1.out>reverb1.in reverb1.out>out1.in')],

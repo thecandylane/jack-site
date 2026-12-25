@@ -151,6 +151,7 @@
 .mu-box p { max-width: 90ch; margin-top: .5rem; }
 .mu-box ul { padding-left: 3ch; }
 .mu-box code { color: var(--accent); overflow-wrap: anywhere; }
+.mu-pd pre { margin-top: .5rem; padding: .75rem; border: 1px solid var(--frame); color: var(--accent); font: 13.5px/1.55 var(--mono); overflow-x: auto; }
 .mu-code label { display: block; margin-top: .75rem; color: var(--muted); }
 .mu-code textarea { display: block; width: 100%; padding: .75rem; border: 1px solid var(--frame); border-radius: 0; background: color-mix(in srgb, var(--bg) 70%, black); color: var(--fg); font: 13.5px/1.55 var(--mono); tab-size: 2; resize: vertical; }
 .mu-code [role="status"] { flex: 1 1 40ch; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
