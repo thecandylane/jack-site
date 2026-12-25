@@ -18,6 +18,7 @@ float shade(float face) { return face < 0.5 ? 1.0 : face < 1.5 ? 0.78 : face < 2
 `;
 const PIXEL = `
 uniform sampler2D glyphs, names; uniform highp sampler2DShadow shadows; uniform mat4 fromSun; uniform vec3 orb; uniform vec4 under; uniform float full;
+uniform vec3 lampAt[2], lampTo[2]; uniform vec4 lamps; // the lamps of what the visitor steers: where, which way; the cosines of its edge and of its bright middle, how far it reaches, how strong
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 // a thing in the phosphor's light: its own colour only shades it
 vec3 dusk(vec3 c) { float l = dot(c, vec3(0.35, 0.5, 0.15)); return mix(ink * pow(l, mix(1.4, 2.0, night)) * mix(1.0, 1.15, night), c * l, 0.22) * mix(1.0, 0.5, night); }
@@ -42,7 +43,8 @@ float lit(vec3 at) {
   vec3 q = (fromSun * vec4(at + n * 0.13, 1.0)).xyz * 0.5 + 0.5; vec2 d = 0.8 / vec2(textureSize(shadows, 0)); float open = 0.0;
   for (int i = 0; i < 4; i++) open += texture(shadows, q + vec3(d * vec2(i < 2 ? -1.0 : 1.0, i % 2 == 0 ? -1.0 : 1.0), 0.0));
   float high = under.w - at.y, wide = under.z * (1.0 + high * 0.05), spot = high < 0.0 ? 0.0 : smoothstep(wide, wide * 0.35, distance(at.xz, under.xy)) * 0.8 / (1.0 + high * 0.09) * step(0.5, n.y);
-  return (0.58 + 0.15 * n.z - 0.05 * n.x - 0.09 * max(n.y, 0.0) + 0.52 * min(1.0, 1.4 * max(0.0, dot(n, orb))) * mix(1.0, open * 0.25, full)) * (1.0 - spot);
+  float torch = 0.0; if (lamps.w > 0.0) for (int i = 0; i < 2; i++) { vec3 to = at - lampAt[i]; float away = max(length(to), 0.01); to /= away; torch += smoothstep(lamps.x, lamps.y, dot(to, lampTo[i])) * (0.3 + 0.7 * max(0.0, -dot(n, to))) * exp(-away / lamps.z); }
+  return (0.58 + 0.15 * n.z - 0.05 * n.x - 0.09 * max(n.y, 0.0) + 0.52 * min(1.0, 1.4 * max(0.0, dot(n, orb))) * mix(1.0, open * 0.25, full)) * (1.0 - spot) + torch * lamps.w;
 }
 // the ground floor: a door, and a window on each side of it. "high" is where the wall ends.
 vec3 shop(vec3 wall, vec2 at, float seed, float lit, float high) {
@@ -97,12 +99,21 @@ void main() {
   if (w.z > 0.5) k = windows(k, wall, w.x, w.y, w.w) + ink * street * 0.05 * night; o = vec4(far(k, world), 1.0);
 }`];
 
-// Loose parts: the town, trees, cranes, rails, beacons, birds. `act` is what a part does, see ACT below.
+// Where a craft or a walker is, where it heads, and its roll, nose and size. engine.js does the same sum for the lamps.
+const POSE = `
+uniform vec3 stand; uniform vec2 way; uniform vec3 tilt;
+vec3 posed(vec3 q) {
+  q *= tilt.z; vec2 r = vec2(cos(tilt.x), sin(tilt.x)), n = vec2(cos(tilt.y), sin(tilt.y));
+  q.yz = vec2(q.y * r.x - q.z * r.y, q.z * r.x + q.y * r.y); q.xy = vec2(q.x * n.x - q.y * n.y, q.y * n.x + q.x * n.y);
+  return stand + vec3(q.x * way.x - q.z * way.y, q.y, q.x * way.y + q.z * way.x);
+}
+`;
+// Loose parts: the town, trees, cranes, rails, birds. `act` is what a part does, see ACT below.
 const PARTS = [`
 layout(location=0) in vec3 p; layout(location=1) in float face;
 layout(location=3) in vec3 at; layout(location=4) in vec3 off; layout(location=5) in vec3 size; layout(location=6) in vec4 turn; // top x, top z, yaw, glow
 layout(location=7) in vec2 act; layout(location=8) in vec3 rgb;
-uniform float grow, solid; uniform vec3 stand; uniform vec2 way; uniform vec3 tilt; flat out vec4 c; out vec3 world; out vec2 wall; flat out vec2 w; // stand, way and tilt: where a walker or a craft is, where it heads, and its roll, nose and size
+uniform float grow, solid; flat out vec4 c; out vec3 world; out vec2 wall; flat out vec2 w; ${POSE}
 void main() {
   vec3 q = vec3((p.x - 0.5) * size.x * mix(1.0, turn.x, p.y), p.y * size.y, (p.z - 0.5) * size.z * mix(1.0, turn.y, p.y)), o2 = off;
   float yaw = turn.z, swing = 0.0, glow = turn.w, t = time, k = act.y; int a = int(act.x);
@@ -116,13 +127,10 @@ void main() {
   if (a == 5 || a == 6) { swing = k + t * 0.16; float up = sin(t * 7.0 + k * 20.0) * 0.45; q.y += (a == 5 ? p.x : 1.0 - p.x) * up; o2.y += sin(t * 0.4 + k) * 1.5; }
   float cy = cos(yaw), sy = sin(yaw), cs = cos(swing), ss = sin(swing);
   q = o2 + vec3(q.x * cy - q.z * sy, q.y, q.x * sy + q.z * cy); q.xz = vec2(q.x * cs - q.z * ss, q.x * ss + q.z * cs);
-  world = (at + q * vec3(1.0, grow, 1.0)) * tilt.z; vec2 rs = vec2(cos(tilt.x), sin(tilt.x)), ns = vec2(cos(tilt.y), sin(tilt.y));
-  world.yz = vec2(world.y * rs.x - world.z * rs.y, world.z * rs.x + world.y * rs.y); world.xy = vec2(world.x * ns.x - world.y * ns.y, world.y * ns.x + world.x * ns.y);
-  world = stand + vec3(world.x * way.x - world.z * way.y, world.y, world.x * way.y + world.z * way.x); wall = vec2((face < 2.5 ? (p.x - 0.5) * size.x : (p.z - 0.5) * size.z) * (face == 1.0 || face == 4.0 ? 1.0 : -1.0), p.y * size.y);
+  world = posed(at + q * vec3(1.0, grow, 1.0)); wall = vec2((face < 2.5 ? (p.x - 0.5) * size.x : (p.z - 0.5) * size.z) * (face == 1.0 || face == 4.0 ? 1.0 : -1.0), p.y * size.y);
   c = vec4(rgb, glow); w = vec2(k * 255.0, glow < 0.0 && face > 0.5 ? 1.0 : 0.0); gl_Position = vp * vec4(world, 1.0);
-}`, `flat in vec4 c; in vec3 world; in vec2 wall; flat in vec2 w; uniform float beam; ${PIXEL}
+}`, `flat in vec4 c; in vec3 world; in vec2 wall; flat in vec2 w; ${PIXEL}
 void main() {
-  if (beam > 0.5) { o = vec4(c.rgb * c.a * (0.35 + 0.65 * night), 1.0); return; }
   vec3 b = c.rgb * lit(world), k = mix(dusk(b), b * 1.25, clamp(c.a, 0.0, 1.0)); if (w.y > 0.5) k = windows(k, wall, w.x, 1.0, 0.0); o = vec4(far(k, world), 1.0);
 }`];
 
@@ -130,7 +138,7 @@ const MOVERS = [`
 layout(location=0) in vec3 p; layout(location=1) in float face;
 layout(location=3) in vec4 loop; layout(location=4) in vec4 go; // start, speed, lane, bend
 layout(location=5) in vec4 size; layout(location=6) in vec3 rgb; layout(location=7) in vec3 top; // base height; top x, top z, glow
-uniform float grow; flat out vec4 c; out vec3 world; out float ahead;
+uniform float grow, beam; flat out vec4 c; out vec3 world; out vec2 ahead;
 vec2 point(vec4 r, float s) {
   float w = r.z - r.x, d = r.w - r.y; s = mod(s, 2.0 * (w + d));
   return s < w ? vec2(r.x + s, r.y) : s < w + d ? vec2(r.z, r.y + s - w) : s < 2.0 * w + d ? vec2(r.z - s + w + d, r.w) : vec2(r.x, r.w - s + 2.0 * w + d);
@@ -139,16 +147,37 @@ void main() {
   float lane = max(go.z, 0.0); vec4 r = loop + vec4(lane, lane, -lane, -lane); float s = go.x + go.y * time;
   vec2 a = point(r, s - go.w), b = point(r, s + go.w), f = normalize(b - a), m = (a + b) * 0.5;
   float limb = step(top.z, -0.5); // an arm or a leg: it hangs top.y beside the middle and swings
-  vec2 q = vec2((p.x - 0.5) * size.x * mix(1.0, top.x, p.y) + limb * (1.0 - p.y) * 0.05 * sin(s * 21.0 + top.z * 3.14159), (p.z - 0.5) * size.z * mix(1.0, mix(top.y, 1.0, limb), p.y) + max(-go.z, 0.0) + limb * top.y); ahead = p.x;
+  vec2 q = vec2((p.x - 0.5) * size.x * mix(1.0, top.x, p.y) + limb * (1.0 - p.y) * 0.05 * sin(s * 21.0 + top.z * 3.14159), (p.z - 0.5) * size.z * mix(1.0, mix(top.y, 1.0, limb), p.y) * mix(1.0, mix(0.55, 2.2, p.x), beam) + max(-go.z, 0.0) + limb * top.y); ahead = vec2(p.x, p.z * 2.0 - 1.0);
   world = vec3(m.x + f.x * q.x - f.y * q.y, size.w + p.y * size.y, m.y + f.y * q.x + f.x * q.y);
   // lamps: white in front, red behind
   float lamp = max(top.z, 0.0) * step(2.5, face); vec3 col = rgb;
   if (lamp > 0.0 && top.z < 1.5) col = mix(col, face > 3.5 ? vec3(1.0, 0.16, 0.12) : vec3(1.0, 0.95, 0.75), night);
   c = vec4(col, top.z > 1.5 ? top.z - 1.0 : max(top.z, 0.0) * night * max(lamp, 0.35)); gl_Position = grow > 0.99 ? vp * vec4(world, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
-}`, `flat in vec4 c; in vec3 world; in float ahead; uniform float beam; ${PIXEL}
+}`, `flat in vec4 c; in vec3 world; in vec2 ahead; uniform float beam; ${PIXEL}
 void main() {
-  if (beam > 0.5) { o = vec4(c.rgb * (1.0 - ahead) * (1.0 - ahead) * smoothstep(0.6, 0.95, night) * 0.4, 1.0); return; } // the light in front of a car
+  if (beam > 0.5) { float side = 1.0 - ahead.y * ahead.y; o = vec4(c.rgb * side * side * pow(1.0 - ahead.x, 1.6) * smoothstep(0.0, 0.12, ahead.x) * smoothstep(0.6, 0.95, night) * 0.5, 1.0); return; } // the light in front of a car
   float l = lit(world); o = vec4(far(mix(dusk(c.rgb * l), c.rgb * max(l, night), clamp(c.a, 0.0, 1.0)), world), 1.0);
+}`];
+
+// Light in the air: a soft beam that starts at `a` and fades on its way to `b`, always turned to the eye, or a patch on the ground.
+const BEAMS = [`
+layout(location=0) in vec3 p; layout(location=3) in vec3 a; layout(location=4) in vec3 b;
+layout(location=5) in vec4 how; layout(location=6) in vec4 rgb; // half its width at a and at b, how bright, its phase; colour and act
+uniform float grow, reach; out vec3 world; out vec3 at; flat out vec3 c; ${POSE}
+void main() {
+  float wide = how.y, bright = how.z * grow * (0.35 + 0.65 * night), k = how.w; int act = int(rgb.w); vec2 q = vec2(p.x, p.z * 2.0 - 1.0);
+  if (act == 3) bright *= 0.35 + 0.65 * pow(0.5 + 0.5 * sin(time * 2.4 + k * 6.3), 2.0);
+  if (act == 7) bright *= 0.22 + 1.1 * exp(-swept(a.xz) * 7.0);
+  if (wide < 0.0) { q.x = q.x * 2.0 - 1.0; world = posed(a + vec3(q.x * how.x, 0.0, -q.y * wide)); at = vec3(q, -1.0); } // a patch: how.x by -how.y
+  else {
+    vec3 A = posed(a), B = posed(a + (b - a) * reach), to = normalize(B - A), m = mix(A, B, q.x), over = cross(to, normalize(eye - m)); float half_ = mix(how.x, mix(how.x, wide, reach), q.x);
+    bright *= smoothstep(0.03, 0.35, length(over)); world = m + normalize(over + vec3(1e-5)) * half_ * q.y; at = vec3(q.x, q.y * half_, half_);
+  }
+  c = rgb.rgb * bright; gl_Position = vp * vec4(world, 1.0);
+}`, `in vec3 world; in vec3 at; flat in vec3 c; ${PIXEL}
+void main() {
+  float u = at.z < 0.0 ? min(1.0, length(at.xy)) : at.y / at.z, k = (1.0 - u * u) * (1.0 - u * u) * smoothstep(0.1, 0.8, distance(world, eye));
+  o = vec4(c * k * (at.z < 0.0 ? 1.0 : pow(1.0 - at.x, 1.25)), 1.0);
 }`];
 
 // A city block's ground: street, kerb and yard are read off the position on the lattice, so blocks join without a seam.
@@ -316,7 +345,7 @@ export function makeGl(gl, rows, size) {
   const cast = (draw) => { gl.bindFramebuffer(gl.FRAMEBUFFER, map); gl.viewport(0, 0, size, size); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); draw(); gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null); };
   const bare = ([vertex]) => program([vertex, 'void main() {}']); // only how far away
 
-  // one box, or two for the buildings: position, face, tier
+  // one box with its underside, or two boxes for the buildings: position, face, tier
   const quad = (a, b, c, d, face, tier) => [a, b, c, a, c, d].flatMap((v) => [...v, face, tier]);
   const box = (tier) => [
     ...quad([0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0], 0, tier),
@@ -325,7 +354,7 @@ export function makeGl(gl, rows, size) {
   ];
   const mesh = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, mesh);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...box(0), ...box(1)]), gl.STATIC_DRAW);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...box(0), ...quad([0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1], 0, 0), ...box(1)]), gl.STATIC_DRAW);
 
   /** A set of instances. `layout` lists [location, numbers, type, bytes from the start]; `set` replaces the data. */
   const instances = (stride, layout) => {
@@ -337,16 +366,17 @@ export function makeGl(gl, rows, size) {
     for (const [loc, n, type, from] of layout) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, type, false, stride, from); gl.vertexAttribDivisor(loc, 1); }
     return {
       set(data) { gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); count = data.byteLength / stride; return this; },
-      draw(vertices = 30) { if (count) { gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, vertices, count); } },
+      draw(vertices = 36) { if (count) { gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, vertices, count); } },
     };
   };
   const floats = (...sizes) => { let from = 0; const layout = sizes.map((n, i) => { const at = [3 + i, n, gl.FLOAT, from]; from += n * 4; return at; }); return instances(from, layout); };
 
   return {
-    programs: { buildings: program(BUILDINGS), parts: program(PARTS), movers: program(MOVERS), ground: program(GROUND), sea: program(SEA), sky: program(SKY), fall: program(FALL), cloud: program(CLOUD), sign: program(SIGN), castBuildings: bare(BUILDINGS), castParts: bare(PARTS) },
+    programs: { buildings: program(BUILDINGS), parts: program(PARTS), beams: program(BEAMS), movers: program(MOVERS), ground: program(GROUND), sea: program(SEA), sky: program(SKY), fall: program(FALL), cloud: program(CLOUD), sign: program(SIGN), castBuildings: bare(BUILDINGS), castParts: bare(PARTS) },
     cast, sheet,
     buildings: (data) => instances(8, [[3, 2, gl.UNSIGNED_SHORT, 0], [4, 4, gl.UNSIGNED_BYTE, 4]]).set(data),
     parts: (data) => floats(3, 3, 3, 4, 2, 3).set(data),
+    beams: (data) => floats(3, 3, 4, 4).set(data),
     movers: (data) => floats(4, 4, 4, 3, 3).set(data),
     ground: (data) => floats(3).set(data),
     sign: (data) => floats(4, 3).set(data),

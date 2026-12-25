@@ -39,8 +39,8 @@ export function traffic(plan, people = 1400) {
   }
   const { town: t, pitch: P } = plan, all = [t.x, t.z, t.x + t.w * P, t.z + t.d * P];
   const walkers = [
-    { kind: 'rabbit', loop: all, start: around(all) * 0.52, speed: 2.4, lane: 0.95, bend: 0.3, y: 0.8, back: 5.2, up: 1.9, wide: 14 },
-    { kind: 'person', loop: [t.x + P, t.z + P, t.x + 3 * P, t.z + 2 * P], start: P * 4, speed: 0.42, lane: 0.98, bend: 0.1, y: 0.75, back: 3, up: 0.8, wide: 8 },
+    { kind: 'rabbit', loop: all, start: around(all) * 0.52, speed: 1.2, lane: 0.93, bend: 0.2, size: 0.13, y: 0.4, back: 1.7, up: 0.75, wide: 12 },
+    { kind: 'person', loop: [t.x + P, t.z + P, t.x + 3 * P, t.z + 2 * P], start: P * 4, speed: 0.42, lane: 0.98, bend: 0.1, size: 0.47, y: 0.55, back: 1.7, up: 0.35, wide: 8 },
   ].map(ride);
   return { rides, walkers, boxes: new Float32Array(boxes), beams: new Float32Array(beams) };
 }

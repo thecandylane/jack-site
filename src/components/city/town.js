@@ -13,6 +13,13 @@ export function parts() {
   };
   return { on, data: () => new Float32Array(out) };
 }
+/** The same for light in the air: from `x, y, z`, half as wide as `w`, to `x2, y2, z2`, half as wide as `w2`. It is brightest
+    where it starts. Below zero `w2` makes it a patch of light on the ground, `w` by -`w2`. */
+export function beams() {
+  const out = [];
+  const on = (at) => (x, y, z, x2, y2, z2, w, w2, color, { glow = 0.3, act = 0, k = 0 } = {}) => { out.push(at[0] + x, at[1] + y, at[2] + z, at[0] + x2, at[1] + y2, at[2] + z2, w, w2, glow, k, ...rgb(color), act); };
+  return { on, data: () => new Float32Array(out) };
+}
 const WINDOWS = { glow: -1 };
 export const LEVEL = 1.4; // from one train line up to the next
 
@@ -26,7 +33,7 @@ const DRAW = {
       for (let i = 0; i < 5; i++) b(x, 7.8, -2.7, 0.8, 0.8, 0.8, '#c9d2f2', { act: ACT.rise, k: k * 0.2 + i / 5 });
     }
     b(0, 0, 1.62, 2, 1.7, 0.1, '#ff9a2e', { glow: 1, act: ACT.blink, k: 0.2 });
-    light(0, 0.02, 2.6, 2.6, 0.02, 2, '#ff7a1e', { glow: 0.5, act: ACT.blink, k: 0.2 });
+    light(0, 0.03, 2.7, 0, 0, 0, 2, -1.5, '#ff7a1e', { glow: 0.7, act: ACT.blink, k: 0.2 });
     b(2.3, 0, 2.6, 0.7, 0.55, 0.5, '#2b3052'); b(2.3, 0.55, 2.6, 1.5, 0.4, 0.6, '#454c78');
   },
   lab(b) { // a white laboratory under a large green flask
@@ -49,7 +56,7 @@ const DRAW = {
     b(0, 0, 0, 6.4, 0.6, 4.6, '#1c1440'); b(0, 0.6, -1.9, 5.4, 4, 0.2, '#c23cff', { glow: 0.85, act: ACT.blink, k: 0.6 });
     for (const x of [-3, 3]) b(x, 0.6, -1.6, 0.4, 5.6, 0.4, '#8f9bd8'); b(0, 6, -1.6, 6.6, 0.4, 0.5, '#8f9bd8');
     for (const [i, color] of ['#ffffff', '#ffe45c', '#5af2d6', '#ff8dba', '#ffb62e'].entries()) b(-2.2 + i * 1.1, 1.8 + (i % 2) * 1.6, 0.6 + (i % 3) * 0.5, 1.15, 0.8, 0.08, color, { act: ACT.hover, k: i / 5, glow: 0.7 });
-    for (const [x, color] of [[-1.9, '#ff3ca8'], [0, '#5a7dff'], [1.9, '#ffb62e']]) light(x, 0.6, -0.4, 2.2, 5.4, 2, color, { tx: 0.08, tz: 0.08, glow: 0.3, act: ACT.blink, k: x });
+    for (const [x, color] of [[-1.9, '#ff3ca8'], [0, '#5a7dff'], [1.9, '#ffb62e']]) light(x, 6, -1.4, x * 0.8, 0.6, 0.6, 0.08, 1.3, color, { glow: 0.6, act: ACT.blink, k: x });
   },
   blog(b) { // a pile of books
     let y = 0;
@@ -91,7 +98,7 @@ const DRAW = {
     g(0, 0.4, 0.28, 0.9, 0.2, 0.08, '#ffffff'); g(0, 1.5, 0.28, 0.8, 0.3, 0.08, '#0a1247');
     g(0, 2.45, 0, 0.42, 2.6, 0.28, '#8d6a42'); g(0, 5.05, 0, 0.75, 0.8, 0.28, '#f6ecd9');
     for (const x of [-0.12, 0, 0.12]) g(x, 0.5, 0.36, 0.04, 4.9, 0.04, '#5af2d6', { glow: 1 });
-    light(0, 0.32, 1.2, 2.8, 0.02, 1.6, '#ff3ca8', { glow: 0.5 });
+    light(0, 0.33, 1.2, 0, 0, 0, 1.9, -1.2, '#ff3ca8', { glow: 0.6 });
   },
 };
 
@@ -110,7 +117,8 @@ export const WALKERS = {
   },
 };
 
-/** What the visitor steers (lib/city-craft.mjs), nose along x: `b` for its body, `hub(x, y, z)` for what turns there, `light` for its beams. */
+/** What the visitor steers (lib/city-craft.mjs), nose along x: `b` for its body, `hub(x, y, z)` for what turns there, `light` for its beams.
+    LAMPS below are where its beams start and which way they shine: engine.js lets them fall on what lies ahead. */
 export const CRAFTS = {
   helicopter(b, hub, light) {
     const hull = '#eef2ff', dark = '#141c4d', on = { glow: 0.55 };
@@ -118,7 +126,8 @@ export const CRAFTS = {
     b(-0.95, 0.44, 0, 1.3, 0.15, 0.14, hull, on); b(-1.5, 0.44, 0, 0.26, 0.5, 0.06, '#ff4a55', { glow: 0.8, tx: 0.6 }); b(-1.3, 0.5, 0, 0.18, 0.04, 0.6, hull, on); b(-1.52, 0.66, 0.07, 0.42, 0.42, 0.02, '#aebbe8', { glow: 0.2 });
     for (const z of [-0.3, 0.3]) { b(0.1, 0, z, 1.15, 0.05, 0.05, dark); for (const x of [-0.2, 0.4]) b(x, 0.03, z * 0.92, 0.05, 0.2, 0.05, dark); }
     b(0, 0.78, 0, 0.1, 0.16, 0.1, dark); for (const yaw of [0, Math.PI / 2]) hub(0, 0.94, 0)(0, 0, 0, 2.2, 0.03, 0.12, '#c9d2f2', { yaw, act: ACT.spin, glow: 0.4 });
-    b(-0.1, 0.14, 0, 0.09, 0.07, 0.09, '#ff2a4a', { glow: 1, act: ACT.blink }); light(2.6, -8, 0, 4.4, 8.3, 4.4, '#cfe8ff', { tx: 0.03, tz: 0.03, glow: 0.16 });
+    b(-0.1, 0.14, 0, 0.09, 0.07, 0.09, '#ff2a4a', { glow: 1, act: ACT.blink });
+    b(0.5, 0.1, 0, 0.2, 0.12, 0.18, dark); b(0.55, 0.08, 0, 0.13, 0.05, 0.13, '#ffffff', { glow: 1 }); light(0.55, 0.08, 0, 5.05, -8.92, 0, 0.07, 2.1, '#cfe8ff', { glow: 0.3 }); // the searchlight under its nose
   },
   jet(b, hub, light) {
     const hull = '#aebbe8', dark = '#141c4d', on = { glow: 0.5 };
@@ -127,22 +136,27 @@ export const CRAFTS = {
     for (const s of [-1, 1]) {
       b(-0.42, 0.3, s * 0.72, 0.82, 0.04, 0.9, hull, { ...on, yaw: s * -0.5 }); b(-0.72, 0.3, s * 1.06, 0.4, 0.045, 0.62, hull, { ...on, yaw: s * -0.62 }); b(-1.12, 0.3, s * 0.42, 0.4, 0.04, 0.56, hull, { ...on, yaw: s * -0.5 });
       b(-0.98, 0.42, s * 0.2, 0.5, 0.5, 0.05, hull, { ...on, tx: 0.45 }); b(-0.98, 0.3, s * 1.36, 0.16, 0.06, 0.06, s < 0 ? '#ff2a4a' : '#43dd8b', { glow: 1, act: ACT.blink, k: 0.4 });
-      b(-1.16, 0.2, s * 0.12, 0.12, 0.2, 0.18, '#ff9a2e', { glow: 1 }); light(-1.75, 0.23, s * 0.12, 1.1, 0.12, 0.12, '#ff8a2e', { glow: 0.9, act: ACT.blink, k: s * 0.3 });
+      b(-1.16, 0.2, s * 0.12, 0.12, 0.2, 0.18, '#ff9a2e', { glow: 1 }); light(-1.2, 0.3, s * 0.12, -2.9, 0.3, s * 0.12, 0.13, 0.05, '#ff8a2e', { glow: 1.6, act: ACT.blink, k: s * 0.3 });
     }
   },
   car(b, hub, light) {
     const red = '#ff3ca8', on = { glow: 0.7 };
     b(0, 0.07, 0, 0.94, 0.15, 0.42, red, on); b(-0.04, 0.22, 0, 0.6, 0.14, 0.38, '#0a1247', { tx: 0.62, tz: 0.82 }); b(-0.42, 0.24, 0, 0.1, 0.09, 0.42, red, on);
     for (const x of [-0.28, 0.28]) for (const z of [-0.19, 0.19]) b(x, 0, z, 0.2, 0.18, 0.07, '#05070f');
-    for (const z of [-0.14, 0.14]) { b(0.46, 0.13, z, 0.04, 0.05, 0.09, '#fff3c4', { glow: 1 }); b(-0.47, 0.13, z, 0.02, 0.05, 0.1, '#ff2a4a', { glow: 1 }); light(1.7, 0.03, z * 1.6, 2.4, 0.02, 0.5, '#fff3c4', { glow: 0.22 }); }
+    for (const z of [-0.14, 0.14]) { b(0.46, 0.13, z, 0.04, 0.05, 0.09, '#fff3c4', { glow: 1 }); b(-0.47, 0.13, z, 0.02, 0.05, 0.1, '#ff2a4a', { glow: 1 }); light(0.48, 0.155, z, 4.4, 0.02, z * 4, 0.035, 0.75, '#fff3c4', { glow: 0.2 }); }
   },
+};
+/** [where the lamps are, which way they shine, cosine of the edge, of the bright middle, reach, strength]. */
+export const LAMPS = {
+  helicopter: [[[0.55, 0.08, 0]], [[4.5, -9, 0]], 0.968, 0.99, 60, 1.5],
+  car: [[[0.48, 0.155, -0.14], [0.48, 0.155, 0.14]], [[1, -0.075, -0.05], [1, -0.075, 0.05]], 0.9, 0.985, 6, 1.9],
 };
 /** The middle of each plot, in the order of PLACES. */
 export const plots = (plan) => PLACES.map((p, i) => ({ ...p, x: plan.town.x + (i % plan.town.w) * plan.pitch + 4.5, z: plan.town.z + Math.floor(i / plan.town.w) * plan.pitch + 4.5 }));
 
 /** Everything that stands: [solid parts, beams of light]. `tall(i)` is the height of a building, `spot(i)` its place. */
 export function standing(plan, { spot, tall }) {
-  const solid = parts(), light = parts();
+  const solid = parts(), light = beams();
   for (let i = 0; i < 14; i++) plan.trees.push([plan.town.x + (plan.town.w - 1) * plan.pitch + 1 + (i * 5) % 7, plan.town.z + (plan.town.d - 1) * plan.pitch + 1 + (i * 3) % 7]); // the last block is a park
   for (const p of plots(plan)) { const b = solid.on([p.x, 0.3, p.z]); DRAW[p.key]((x, y, z, w, h, d, color, more) => b(x, y, z, w, h, d, color, { glow: 0.62, ...more }), light.on([p.x, 0.3, p.z])); } // the only things here in colours of their own
   for (const [x, z] of plan.trees) { const s = 0.8 + ((x * 7 + z * 13) % 5) / 10, b = solid.on([x + 0.5, 0.3, z + 0.5]), color = (x + z) % 3 ? '#3cc474' : '#6ad568'; b(0, 0, 0, 0.09, 0.3 * s, 0.09, '#8d6a42'); for (const [y, wide, high] of [[0.24, 0.72, 0.62], [0.6, 0.54, 0.52], [0.92, 0.34, 0.42]]) b(0, y * s, 0, wide * s, high * s, wide * s, color, { tx: 0.12, tz: 0.12, yaw: x + z + y * 2 }); }
@@ -154,7 +168,7 @@ export function standing(plan, { spot, tall }) {
   for (const [i] of plan.beacons) {
     const at = spot(i, tall(i));
     solid.on(at)(0, 0, 0, 0.5, 0.6, 0.5, '#ffffff', { glow: 1, act: ACT.echo });
-    light.on(at)(0, 0.5, 0, 0.55, 26, 0.55, '#ff5a7a', { glow: 0.9, act: ACT.echo });
+    light.on(at)(0, 0.5, 0, 0, 27, 0, 0.42, 0.3, '#ff5a7a', { glow: 1.2, act: ACT.echo });
   }
   // rails over the streets, each line at its own level, on gates the cars and the lower trains pass through
   const P = plan.pitch, gates = new Map();

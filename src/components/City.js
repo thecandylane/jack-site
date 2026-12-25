@@ -9,7 +9,7 @@ const WAYS = {
   look: ['Look around', 'Move with W A S D or the arrows. Space goes up, Ctrl or C goes down. Click a car, a train or a boat to ride along.'],
   helicopter: ['Helicopter', 'W and S fly forward and back, A and D turn. Space goes up, Ctrl or C goes down. Shift goes faster.'],
   jet: ['Jet', 'A and D turn. Space climbs, Ctrl or C dives. W goes faster, S goes slower.'],
-  car: ['Car', 'W and S drive, A and D steer. Shift goes faster, and Space jumps.'],
+  car: ['Car', 'W and S drive, A and D steer. Hold Space in a turn to drift. Shift goes faster.'],
   foot: ['On foot', 'Walk with W A S D. Shift runs, and Space jumps. Enter opens the ref in front of you.'],
 };
 const PAD = { f: ['Forward', '▲'], b: ['Back', '▼'], L: ['Left', '◀'], R: ['Right', '▶'], u: ['Up', '+'], d: ['Down', '−'] }; // for fingers

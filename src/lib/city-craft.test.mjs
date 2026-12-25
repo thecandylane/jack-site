@@ -26,6 +26,13 @@ test('a walker walks, strafes, jumps and comes down again', () => {
 test('a car does not turn on the spot, and turns the other way when it backs up', () => {
   assert.equal(run(start('car'), ['r'], 1).yaw, 0); assert.ok(run(start('car'), ['f', 'r'], 1).yaw > 0.5); assert.ok(run(start('car'), ['b', 'r'], 1).yaw < -0.3);
 });
+test('a car drifts while Space is held in a turn, and grips again after it', () => {
+  const s = run(start('car', { x: 70, z: 90 }), ['f'], 4), fast = s.v, slip = () => Math.atan2(-s.side, s.v), speed = () => Math.hypot(s.v, s.side);
+  run(s, ['f', 'u'], 0.5); assert.equal(Math.abs(s.side), 0); // straight on it only rolls
+  run(s, ['f', 'r', 'u'], 1.2, () => assert.ok(speed() < fast + 0.5)); assert.ok(slip() > 0.5 && slip() < 1.3, `${slip()}`);
+  run(s, ['f', 'l', 'u'], 1.2); assert.ok(slip() < -0.5, 'and swings over to the other side');
+  run(s, ['f'], 1.5); assert.ok(Math.abs(s.side) < 0.2 && s.v > fast * 0.7);
+});
 test('one lands on a street and looks along it', () => {
   const plan = { pitch: 9, blocks: [[2, 2], [3, 2]] };
   assert.deepEqual(street(plan, 22, 19.5, 0.2, 0), { x: 18, z: 19.5, yaw: 0 });

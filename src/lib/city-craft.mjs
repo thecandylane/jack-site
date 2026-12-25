@@ -3,6 +3,7 @@
 //
 // One of them is { kind, x, y, z, yaw, v, side, vy, turn, roll, nose }. Yaw 0 looks along -z and grows to the right.
 // The keys come as k(name), 0 or 1: f b forward and back, l r the letters and L R the arrows to the sides, u d, run.
+// A car has no use for going up, so u is its handbrake: in a turn it lets go of the road and slides.
 // `world` is { w, d, floor(x, z) }: how high the roof or the ground is there.
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const PULL = 13, ROOF = 250, SEA = 90; // gravity, how high one can fly, and how far out
@@ -26,8 +27,13 @@ export function step(s, k, dt, world) {
     const speed = (fast ? 5 : 2.2) * (on && side ? Math.SQRT1_2 : 1);
     s.yaw += arrows * 2.2 * dt; s.v = near(s.v, on * speed, 12); s.side = near(s.side, side * speed, 12); along = 1;
   } else if (s.kind === 'car') {
-    s.v = near(s.v, on > 0 ? (fast ? 17 : 9) : on * 4, on * s.v < 0 ? 5 : on ? 1.5 : 1.1);
-    s.turn = near(s.turn, round * 2.6 * clamp(s.v / 3, -1, 1), 9); s.yaw += s.turn * dt; s.roll = -s.turn * 0.04; along = 1;
+    const slides = k('u') && s.v > 2.5 && s.y <= highest(s.x, s.z) + 0.01, slip = Math.atan2(-s.side, Math.max(s.v, 0.1)); // slip: how far it points into the turn, away from where it goes
+    s.v = near(s.v, on > 0 ? (fast ? 17 : 9) : on * 4, slides ? 0.5 : on * s.v < 0 ? 5 : on ? 1.5 : 1.1);
+    s.turn = near(s.turn, slides ? round * 3.2 - slip * 3 : round * 2.6 * clamp(s.v / 3, -1, 1), slides ? 6 : 9); const d = s.turn * dt; s.yaw += d;
+    if (slides || Math.abs(s.side) > 0.05) { // the car turns, its speed does not: what the tyres then stop sideways drives it on, by half
+      const v = s.v * Math.cos(d) + s.side * Math.sin(d), across = s.side * Math.cos(d) - s.v * Math.sin(d); s.side = near(across, 0, slides ? 1.5 : 4); s.v = v + (Math.abs(across) - Math.abs(s.side)) * 0.5;
+    } else s.side = 0;
+    s.roll = s.side * 0.02 - s.turn * 0.04; along = 1;
   } else if (s.kind === 'helicopter') {
     s.v = near(s.v, on > 0 ? (fast ? 38 : 20) : on * 9, 1.5); s.turn = near(s.turn, round * 1.7, 5); s.yaw += s.turn * dt;
     s.vy = near(s.vy, up * (fast ? 20 : 11), 3); s.nose = -s.v * 0.013; s.roll = s.turn * (0.08 + Math.abs(s.v) * 0.012); along = 1;
@@ -45,11 +51,11 @@ export function step(s, k, dt, world) {
   const gx = (Math.sin(s.yaw) * s.v * along + Math.cos(s.yaw) * s.side) * dt, gz = (-Math.cos(s.yaw) * s.v * along + Math.sin(s.yaw) * s.side) * dt, lift = s.kind === 'jet' ? 1e3 : 0.16;
   const x = clamp(s.x + gx, -SEA * 2, world.w + SEA * 2), z = clamp(s.z + gz, -SEA * 2, world.d + SEA * 2), openX = highest(x, s.z) <= s.y + lift, openZ = highest(openX ? x : s.x, z) <= s.y + lift;
   if (openX) s.x = x; if (openZ) s.z = z;
-  if (!openX && !openZ) { if (s.kind === 'car') s.v *= -0.35; else s.v = s.side = 0; }
+  if (!openX && !openZ) { s.v = s.kind === 'car' ? s.v * -0.35 : 0; s.side = 0; }
 
   // up and down
   const floor = highest(s.x, s.z), stands = s.y <= floor + 0.01;
-  if (s.kind === 'foot' || s.kind === 'car') { if (stands) s.vy = k('u') ? (s.kind === 'car' ? 5 : fast ? 7.5 : 4) : 0; else s.vy -= PULL * dt; }
+  if (s.kind === 'foot' || s.kind === 'car') { if (stands) s.vy = s.kind === 'foot' && k('u') ? (fast ? 7.5 : 4) : 0; else s.vy -= PULL * dt; }
   s.y = clamp(s.y + s.vy * dt, s.kind === 'jet' ? Math.min(floor + 1.2, s.y + 40 * dt) : floor, ROOF); if (s.y === floor && s.vy < 0) s.vy = 0;
   if (s.kind === 'helicopter' && s.y <= floor + 0.02) { s.nose = near(s.nose, 0, 60); s.roll = near(s.roll, 0, 60); }
   return s.kind === 'jet' || Math.abs(s.v) + Math.abs(s.side) + Math.abs(s.vy) + Math.abs(s.turn) > 0.02 || s.y > floor + 0.02 && s.kind !== 'helicopter';
