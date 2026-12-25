@@ -88,7 +88,7 @@ export default function Music() {
         s.on.tape = ({ tape: piece, last }) => { tape.current.push(piece); if (last) { save(`${now.current.patch.name || 'patch'}.wav`, wav(tape.current, s.ctx.sampleRate), 'audio/wav'); tape.current = []; } };
       }
       clearTimeout(s.sleep);
-      await s.ctx.resume();
+      await Promise.race([s.ctx.resume(), new Promise((_, no) => setTimeout(no, 6000, new Error('the sound card does not answer. Switch it on, or unplug it, and try again.')))]);
       s.volume(now.current.volume);
       s.sync(now.current.patch);
       s.restart();
@@ -198,14 +198,19 @@ export default function Music() {
   const inMeter = useRef(null), [quiet, setQuiet] = useState(null);
   useEffect(() => { // shows what the sound card sends before any pedal, and says so when that is nothing or too little
     if (!card) return;
-    let any = performance.now(), string = 0, enough = any;
+    let any = performance.now(), string = 0, enough = any, since = any, clock = sound.current.ctx.currentTime, stuck = false;
     const id = setInterval(() => {
       const peak = sound.current.heard(), t = performance.now();
       inMeter.current?.style.setProperty('--level', Math.sqrt(Math.min(1, peak)));
       if (peak > 0.002 || now.current.state !== 'on') any = t;
       if (peak > 0.015) string = t; // more than hiss
       if (peak * (sourceOf(now.current.patch)?.knobs.level ?? 1) > 0.1) enough = t;
-      setQuiet(t - any > 6000 ? 'none' : t - string < 3000 && t - enough > 6000 ? 'low' : null);
+      if (t - since > 3000) { // a sound card that is switched off can hold up the sound of the whole page
+        const at = sound.current.ctx.currentTime;
+        stuck = now.current.state === 'on' && (at - clock) * 1000 < (t - since) * 0.8;
+        since = t; clock = at;
+      }
+      setQuiet(stuck ? 'stuck' : t - any > 6000 ? 'none' : t - string < 3000 && t - enough > 6000 ? 'low' : null);
     }, 100);
     return () => { clearInterval(id); setQuiet(null); };
   }, [card]);
@@ -301,9 +306,9 @@ export default function Music() {
           <label>input <select value={card.id} onChange={(e) => plugIn(e.target.value)}>{card.all.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
           <span className="mu-meter" ref={inMeter} role="img" aria-label="Level of your guitar"><i /></span>
           <button type="button" className="mu-btn" onClick={() => unplug()}>unplug</button>
-          {quiet === 'none' && <p role="status"><b>No sound comes in.</b> Play a string and watch the bar. If it stays empty, turn up the volume on your interface and check the cable.</p>}
+          {quiet === 'none' && <p role="status"><b>No sound comes in.</b> Is your interface switched on? Turn up its volume, check the cable, then play a string and watch the bar.</p>}
+          {quiet === 'stuck' && <p role="status"><b>The sound is stuck.</b> Switch your interface on, unplug its cable, plug it in again and reload this page.</p>}
           {quiet === 'low' && <p role="status"><b>Your guitar is very quiet.</b> Turn up the volume on your interface, or the Gain knob under Pedals.</p>}
-          {/Mac.*Firefox/.test(navigator.userAgent) && <p><b>Does it cut out?</b> Firefox on a Mac can break up the sound of a USB input. Open this page in Chrome or Safari.</p>}
           {lag && <p>{lag.in === undefined
             ? `The browser reports ${ms(lag.out)} of delay on the way out. It does not say how much the sound card adds on the way in.`
             : `The browser reports ${ms(lag.in + lag.out)} of delay from string to ear: ${ms(lag.in)} in and ${ms(lag.out)} out.`} A shorter delay is easier to play with. Use headphones, because speakers near a microphone howl.</p>}
