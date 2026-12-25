@@ -208,7 +208,7 @@ export default function Terminal({ posts }) {
       case 'coolfolio': location.href = '/coolfolio'; break;
       case 'go': {
         const to = arg.toLowerCase();
-        if (!to) print({ t: [...PLACES.map((p) => p.key), 'harbour'].join('  ') }, { t: 'or an island, such as go security, or a ride: go train, go boat, go car', c: 'muted' });
+        if (!to) print({ t: [...PLACES.map((p) => p.key), 'harbour'].join('  ') }, { t: 'or an island, such as go security, or a ride: go train, go boat, go car', c: 'muted' }, { t: 'or steer yourself: go helicopter, go jet, go foot', c: 'muted' });
         else if (location.pathname !== '/') location.href = `/#go/${to.replace(/\W+/g, '-')}`;
         else if (!city.go) print({ t: 'The city is not running in this browser.', c: 'err' });
         else { const at = city.go(to); print(at ? { t: `Flying to ${at}. Esc closes the terminal, and once more goes back to the page.` } : { t: `No place called ${to}. go lists them.`, c: 'err' }); }

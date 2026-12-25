@@ -4,11 +4,21 @@ import { useEffect, useRef, useState } from 'react';
 import { PLACES, city } from '@/lib/places';
 import { rain } from './city/sound';
 
+// The ways to move, in the order of the number keys; the names are those of lib/city-craft.mjs.
+const WAYS = {
+  look: ['Look around', 'Move with W A S D or the arrows. Space goes up, Ctrl or C goes down. Click a car, a train or a boat to ride along.'],
+  helicopter: ['Helicopter', 'W and S fly forward and back, A and D turn. Space goes up, Ctrl or C goes down. Shift goes faster.'],
+  jet: ['Jet', 'A and D turn. Space climbs, Ctrl or C dives. W goes faster, S goes slower.'],
+  car: ['Car', 'W and S drive, A and D steer. Shift goes faster, and Space jumps.'],
+  foot: ['On foot', 'Walk with W A S D. Shift runs, and Space jumps. Enter opens the ref in front of you.'],
+};
+const PAD = { f: ['Forward', '▲'], b: ['Back', '▼'], L: ['Left', '◀'], R: ['Right', '▶'], u: ['Up', '+'], d: ['Down', '−'] }; // for fingers
+
 // The city of refs behind the home page: what it needs in the page, and its start. The engine loads on its own, after
 // the words. Without WebGL or scripts nothing of this shows, and the page reads as a plain page.
 export default function City({ refs, fields }) {
-  const canvas = useRef(null), signs = useRef(null), hud = useRef(null), count = useRef(null), fly = useRef(null), flying = useRef(null), land = useRef(null), tip = useRef(null);
-  const [wet, setWet] = useState(false);
+  const canvas = useRef(null), signs = useRef(null), hud = useRef(null), count = useRef(null), fly = useRef(null), flying = useRef(null), land = useRef(null), dial = useRef(null), tip = useRef(null);
+  const [wet, setWet] = useState(false), [mode, setMode] = useState('look');
 
   useEffect(() => {
     let gone = false, engine;
@@ -17,7 +27,7 @@ export default function City({ refs, fields }) {
       if (!sessionStorage.getItem('city')) document.documentElement.classList.add('start');
       sessionStorage.setItem('city', '1');
     } catch {}
-    const ui = Object.fromEntries(Object.entries({ canvas, signs, hud, count, fly, flying, land, tip }).map(([k, r]) => [k, r.current]));
+    const ui = { mode: setMode, ...Object.fromEntries(Object.entries({ canvas, signs, hud, count, fly, flying, land, dial, tip }).map(([k, r]) => [k, r.current])) };
     import('./city/engine').then((m) => (gone ? null : m.startCity(ui))).then((e) => {
       if (gone) e?.stop();
       else if (e) { engine = e; Object.assign(city, e); }
@@ -48,9 +58,12 @@ export default function City({ refs, fields }) {
         </details>
         <div className="keys-row"><button type="button" ref={fly}>Fly over it</button><a className="button" href="#terminal">Terminal</a>{sound}</div>
       </div>
-      <div ref={flying} className="flying" hidden>
-        <p className="keys">Drag to look. Move with W A S D or the arrows, and go up or down with E and Q. Click a car, a train or a boat to ride along.</p>
-        <p className="touch">Drag to look, use two fingers to move, and tap a car, a train or a boat to ride along.</p>
+      <div ref={flying} className="flying" data-mode={mode} role="group" aria-label="Moving through the city" tabIndex={-1} hidden>
+        <p ref={dial} className="dial" aria-hidden="true" />
+        <div className="ways">{Object.entries(WAYS).map(([k, [name]], i) => <button key={k} type="button" data-way={k} aria-pressed={mode === k}><kbd>{i + 1}</kbd>{name}</button>)}</div>
+        <p className="keys">Drag to look. {WAYS[mode][1]}</p>
+        <p className="touch">Drag to look, and hold the buttons to move. Tap a car, a train or a boat to ride along.</p>
+        <div className="pad">{Object.entries(PAD).map(([k, [name, sign]]) => <button key={k} type="button" data-hold={k} aria-label={name}>{sign}</button>)}</div>
         <div className="keys-row"><button type="button" ref={land}>Back to the page</button>{sound}</div>
       </div>
       <p ref={tip} className="tip" hidden />

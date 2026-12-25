@@ -2,16 +2,18 @@
 // free flight the visitor steers. This file holds the camera, the pointer and the frame; gl.js draws, town.js and
 // traffic.js say what stands and what moves, and scripts/city.mjs planned all of it from ref-radar's catalog.
 import { makeGl } from './gl';
-import { plots, rgb, standing, parts, WALKERS } from './town';
+import { plots, rgb, standing, parts, WALKERS, CRAFTS, SPOT } from './town';
 import { traffic } from './traffic';
 import { along } from './paths';
 import { heaven, weather } from './sky';
+import { CRAFT, step, street } from '@/lib/city-craft.mjs';
 
 const mix = (a, b, t) => a + (b - a) * t, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), smooth = (t) => t * t * (3 - 2 * t);
 const ramp = (lo, hi, v) => smooth(clamp((v - lo) / (hi - lo), 0, 1));
 const RISE = 2200; // ms the city takes to rise on a first visit
 const CEILING = 250; // how high one can fly
-const MOVE = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', KeyE: 'u', KeyQ: 'd' };
+const MOVE = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'L', KeyD: 'r', ArrowRight: 'R', Space: 'u', KeyE: 'u', ControlLeft: 'd', ControlRight: 'd', KeyC: 'd', KeyQ: 'd', ShiftLeft: 'run', ShiftRight: 'run' };
+const WAYS = ['look', ...Object.keys(CRAFT)]; // the number keys, in the order of the buttons
 const HIGH = { forge: 9.5, headers: 8.6, lab: 8.4, coolfolio: 7.6, blog: 8.4, you: 7.6, farmmind: 6.4, music: 6.2, 'air-guitar': 7.6 }; // where a landmark's sign hangs, just over its roof
 const typing = (el) => /^(input|textarea|select)$/i.test(el?.tagName ?? '');
 
@@ -34,19 +36,24 @@ export async function startCity(ui) {
   for (let i = 0; i < N; i++) at[Z(i) * plan.w + X(i)] = i;
   for (const [p, { x, z }] of town.entries()) for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) at[Math.floor(z + b) * plan.w + Math.floor(x + a)] = -2 - p;
   const top = (i) => (i >= 0 ? 0.3 + tall(i) : i < -1 ? (HIGH[town[-2 - i].key] ?? 3.6) - 0.8 : 0);
+  const across = plan.w / plan.pitch, dry = new Set(plan.blocks.map(([x, z]) => z * across + x)), land = (x, z) => x >= 0 && x < plan.w && dry.has(Math.floor(z / plan.pitch) * across + Math.floor(x / plan.pitch));
+  const shore = (x, z, by) => land(x - by, z - by) || land(x + by, z - by) || land(x - by, z + by) || land(x + by, z + by);
+  const world = { w: plan.w, d: plan.d, floor: (x, z) => { const i = cell(x, z); return i >= 0 ? 0.3 + Math.max(tall(i) + 0.3, tall(i) * 1.12) : i < -1 ? top(i) : shore(x, z, 0.99) ? 0.28 : shore(x, z, 2.4) ? 0.14 : 0; } }; // one may walk on the water
   const spot = (i, up = 0) => [X(i) + 0.5, 0.3 + up, Z(i) + 0.5];
 
   const { programs, ...make } = makeGl(gl, plan.sky), { rides, walkers, boxes } = traffic(plan), { slabs, falls: streams } = weather(plan), [solid, light] = standing(plan, { spot, tall });
   const buildings = make.buildings(bytes), things = make.parts(solid), beams = make.parts(light), movers = make.movers(boxes), found = make.parts(new Float32Array(0));
   const ground = make.ground(new Float32Array(plan.blocks.flat())), falls = make.fall(new Float32Array(streams)), clouds = make.cloud(new Float32Array(slabs));
   for (const v of walkers) { const p = parts(); WALKERS[v.kind](p.on([0, 0, 0])); v.body = make.parts(p.data()); }
+  const bodies = Object.fromEntries(Object.entries(CRAFTS).map(([kind, draw]) => { const p = parts(), l = parts(); draw(p.on([0, 0, 0]), (...at) => p.on(at), l.on([0, 0, 0])); return [kind, { solid: make.parts(p.data()), light: make.parts(l.data()) }]; }));
+  const under = (() => { const p = parts(); SPOT(p.on([0, 0, 0])); return make.parts(p.data()); })();
   const palette = new Float32Array(plan.fields.flatMap((f) => rgb(f.color)));
   let ink; const phosphor = () => { ink = rgb(getComputedStyle(root).getPropertyValue('--accent').trim()); }; phosphor(); // the switch in the bar turns the city too
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.CULL_FACE); gl.blendFunc(gl.ONE, gl.ONE);
 
   /* ---- the camera: where it is and where it wants to be ---- */
-  let w = 1, h = 1, narrow = false, ratio = Math.min(devicePixelRatio, 2), stops = [], flying = false, riding = null, trip = null, aim, time = 0;
-  const vp = new Float32Array(16), cam = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, sx: 0, sy: 0 }, goal = { ...cam };
+  let w = 1, h = 1, narrow = false, ratio = Math.min(devicePixelRatio, 2), stops = [], flying = false, riding = null, craft = null, trip = null, aim, time = 0;
+  const vp = new Float32Array(16), cam = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, sx: 0, sy: 0 }, goal = { ...cam };
   const field = Object.fromEntries(plan.fields.map((f) => [f.key, f])), secs = [...document.querySelectorAll('main section[data-at]')];
   const harbour = { x: plan.town.x + (plan.town.w * plan.pitch) / 2, z: plan.town.z + (plan.town.d * plan.pitch) / 2 };
   const look = (key, i) => key === 'town' ? { ...harbour, z: harbour.z - 2, r: narrow ? 112 : 63, yaw: narrow ? -0.8 : -0.62, pitch: narrow ? -0.42 : -0.29 }
@@ -74,8 +81,8 @@ export async function startCity(ui) {
 
   let ray, view; // ray: the direction a point of the screen looks in; view: the same for the sky's shader
   function matrix() {
-    const f = 1 / Math.tan(0.44), n = 0.4, z = 1500, asp = w / h, { yaw, pitch } = cam, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-    const R = [cy, 0, sy], F = [sy * cp, sp, -cy * cp], U = [-sy * sp, cp, cy * sp], dot = (a) => -(a[0] * cam.x + a[1] * cam.y + a[2] * cam.z);
+    const f = 1 / Math.tan(0.44), n = craft?.kind === 'foot' ? 0.1 : 0.4, z = 1500, asp = w / h, { yaw, pitch } = cam, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const cr = Math.cos(cam.roll), sr = Math.sin(cam.roll), F = [sy * cp, sp, -cy * cp], R0 = [cy, 0, sy], U0 = [-sy * sp, cp, cy * sp], R = R0.map((v, i) => v * cr - U0[i] * sr), U = U0.map((v, i) => v * cr + R0[i] * sr), dot = (a) => -(a[0] * cam.x + a[1] * cam.y + a[2] * cam.z);
     for (let c = 0; c < 4; c++) { const rx = c < 3 ? R[c] : dot(R), u = c < 3 ? U[c] : dot(U), fw = c < 3 ? F[c] : dot(F); vp[c * 4] = (f / asp) * rx + cam.sx * fw; vp[c * 4 + 1] = f * u + cam.sy * fw; vp[c * 4 + 2] = ((z + n) / (z - n)) * fw - (c === 3 ? (2 * z * n) / (z - n) : 0); vp[c * 4 + 3] = fw; }
     ray = (px, py) => { const a = (((px / w) * 2 - 1 - cam.sx) * asp) / f, b = (1 - (py / h) * 2 - cam.sy) / f; return [0, 1, 2].map((k) => F[k] + R[k] * a + U[k] * b); };
     view = { ahead: [0, 1, 2].map((k) => F[k] - (R[k] * cam.sx * asp + U[k] * cam.sy) / f), across: R.map((v) => (v * asp) / f), above: U.map((v) => v / f), sharp: (f * cv.height) / 2 };
@@ -83,24 +90,25 @@ export async function startCity(ui) {
   const onScreen = (x, y, z) => { const q = vp[3] * x + vp[7] * y + vp[11] * z + vp[15]; return [((vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / q + 1) * w / 2, (1 - (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / q) * h / 2, q]; };
 
   /* ---- what the pointer is on: a vehicle near it, or the first building its ray meets, walked cell by cell ---- */
-  const hand = { x: 0, z: 0, up: 0, want: 0, px: -1, py: -1, block: -1, ride: null };
+  const hand = { x: 0, z: 0, up: 0, want: 0, px: -1, py: -1, at: [0, 0], block: -1, ride: null };
   const where = (v) => along(v.loop, v.lane, v.start + v.speed * time, v.bend);
   function find() {
-    hand.block = -1; hand.ride = null; if (hand.px < 0) { hand.want = 0; return; }
-    const d = ray(hand.px, hand.py), tIn = d[1] < 0 ? Math.max(0, (24 - cam.y) / d[1]) : 0, x = cam.x + d[0] * tIn, y = cam.y + d[1] * tIn, z = cam.z + d[2] * tIn;
+    const foot = craft?.kind === 'foot'; hand.block = -1; hand.ride = null; if (hand.px < 0 && !foot) { hand.want = 0; return; }
+    const [px, py] = hand.at = hand.px < 0 ? [w / 2, h * 0.47] : [hand.px, hand.py], d = ray(px, py), // a walker points with the middle of the view
+      far = foot ? 15 : 1e9, tIn = d[1] < 0 ? Math.max(0, (24 - cam.y) / d[1]) : 0, x = cam.x + d[0] * tIn, y = cam.y + d[1] * tIn, z = cam.z + d[2] * tIn;
     let cx = Math.floor(x), cz = Math.floor(z), t = 0; const sx = Math.sign(d[0]), sz = Math.sign(d[2]), dx = Math.abs(1 / d[0]), dz = Math.abs(1 / d[2]);
     let tx = (sx > 0 ? cx + 1 - x : x - cx) * dx, tz = (sz > 0 ? cz + 1 - z : z - cz) * dz;
-    for (let k = 0; k < 1200; k++) {
+    for (let k = 0; k < 1200 && t < far; k++) {
       const out = Math.min(tx, tz), low = Math.min(y + d[1] * t, y + d[1] * out), i = cell(cx, cz);
       if (i !== -1 && low <= top(i)) { hand.block = i; break; }
       if (low < 0.3 && d[1] < 0) break;
       t = out; if (tx < tz) { tx += dx; cx += sx; } else { tz += dz; cz += sz; }
     }
     const depth = tIn + t; let best = coarse ? 26 : 15;
-    for (const v of rides) { const p = where(v), [px, py, q] = onScreen(p.x, v.y, p.z), gap = Math.hypot(px - hand.px, py - hand.py) - (v.wide ?? 0); if (q > 1 && q < depth + 3 && q < 150 && gap < best) { best = gap; hand.ride = v; } }
+    for (const v of rides) { const p = where(v), [x, y, q] = onScreen(p.x, v.y, p.z), gap = Math.hypot(x - px, y - py) - (v.wide ?? 0); if (q > 1 && q < Math.min(depth + 3, 150, far) && gap < best) { best = gap; hand.ride = v; } }
     if (hand.ride) hand.block = -1;
     if (hand.block >= 0) { const k = hand.up < 0.05 ? 1 : 0.3; hand.x = mix(hand.x, cx + 0.5, k); hand.z = mix(hand.z, cz + 0.5, k); }
-    hand.want = hand.block >= 0 && !still ? 1 : 0;
+    hand.want = hand.block >= 0 && !still && !craft ? 1 : 0;
   }
   let names, asked; // the refs' names are 700 KB, so they come with the first look around
   const load = () => (asked ??= fetch('/city/names.json').then((r) => r.json()).then((n) => { names = n.ids; wake(); return names; }).catch(() => { asked = null; }));
@@ -114,10 +122,10 @@ export async function startCity(ui) {
     const { tip } = ui, id = names?.[hand.block], place = town[-2 - hand.block], text = hand.ride ? say(hand.ride) : place ? place.name : id && plain(id);
     tip.hidden = !text; cv.style.cursor = text ? 'pointer' : ''; if (!text) return;
     if (tip.textContent !== text) tip.textContent = text;
-    const b = tip.getBoundingClientRect(); tip.style.transform = `translate(${clamp(hand.px + 14, 8, Math.max(8, w - b.width - 8))}px, ${Math.max(60, hand.py - 44)}px)`;
+    const b = tip.getBoundingClientRect(); tip.style.transform = `translate(${clamp(hand.at[0] + 14, 8, Math.max(8, w - b.width - 8))}px, ${Math.max(60, hand.at[1] - 44)}px)`;
   }
   function board(v) {
-    if (!flying) fly(true); trip = null; hand.px = -1; riding = { v, yaw: 0, pitch: -0.24 };
+    if (!flying) fly(true); leave(); trip = null; hand.px = -1; riding = { v, yaw: 0, pitch: -0.24 };
     if (v.kind === 'person' && !still) riding.spin = performance.now(); // the city stops and the view goes round
     if (v.kind === 'rabbit') { if (still) dispatchEvent(new Event('rabbit')); else chase(v); }
   }
@@ -168,9 +176,10 @@ export async function startCity(ui) {
       Object.assign(cam, goal, orbit({ x: mix(plan.w / 2, aim.x, k), z: mix(plan.d / 2, aim.z, k), r: 40 * (aim.r / 40) ** t + Math.sin(t * Math.PI) * 130, yaw: mix(-1.2, aim.yaw, k), pitch: mix(-1.2, aim.pitch, k) }));
       ui.count.textContent = Math.min(N, 2 ** Math.floor(grow)).toLocaleString('en-US'); if (t === 1) settle();
     } else if (trip) {
-      const t = Math.min(1, (now - trip.at) / trip.ms), k = smooth(t); busy = true;
+      const t = clamp((now - trip.at) / trip.ms, 0, 1), k = smooth(t); busy = true;
       for (const a in goal) cam[a] = mix(trip.from[a], goal[a], k); cam.y += Math.sin(t * Math.PI) * trip.lift; if (t === 1) trip = null;
-    } else {
+    } else if (craft) Object.assign(cam, goal); // it moves smoothly by itself
+    else {
       const k = still && !flying ? 1 : 1 - Math.exp(-dt * (riding ? 5 : flying ? 14 : 5));
       for (const a in goal) { const d = goal[a] - cam[a]; if (Math.abs(d) > (a[0] === 's' ? 0.0005 : 0.002)) { cam[a] += d * k; busy = true; } else cam[a] = goal[a]; }
     }
@@ -186,10 +195,12 @@ export async function startCity(ui) {
     const over = heaven(new Date(), [10, 22][sky]), night = mix(0.45, 1, sky ?? nightAt(new Date())), haze = ink.map((v) => v * mix(0.42, 0.09, night)), up = born ? clamp((grow - LOG + 2) / 3, 0, 1) : 1;
     const use = (p) => { p.use(); gl.uniformMatrix4fv(p.u('vp'), false, vp); gl.uniform3f(p.u('eye'), cam.x, cam.y, cam.z); gl.uniform3fv(p.u('haze'), haze); gl.uniform3fv(p.u('ink'), ink); gl.uniform1f(p.u('sharp'), view.sharp); gl.uniform1f(p.u('night'), night); gl.uniform1f(p.u('time'), time); gl.uniform1f(p.u('grow'), up); gl.uniform2f(p.u('mid'), plan.w / 2, plan.d / 2); return p; };
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    let p = use(programs.buildings); gl.uniform1f(p.u('grow'), grow); gl.uniform3fv(p.u('pal'), palette); gl.uniform3f(p.u('hand'), hand.x, hand.z, hand.up); gl.uniform1f(p.u('pick'), hand.block); buildings.draw(60);
-    const put = (x, y, z, dx, dz) => { gl.uniform3f(p.u('stand'), x, y, z); gl.uniform2f(p.u('way'), dx, dz); };
-    p = use(programs.parts); gl.uniform1f(p.u('beam'), 0); put(0, 0, 0, 1, 0); things.draw();
-    for (const v of walkers) { const s = v.start + v.speed * time, at = where(v); put(at.x, 0.31 + (v.kind === 'rabbit' && v.speed ? Math.abs(Math.sin(s * 1.5)) * 0.55 : 0), at.z, at.dx, at.dz); v.body.draw(); }
+    let p = use(programs.buildings); gl.uniform1f(p.u('grow'), grow); gl.uniform3fv(p.u('pal'), palette); gl.uniform3f(p.u('hand'), hand.x, hand.z, hand.up); gl.uniform1f(p.u('pick'), craft?.kind === 'foot' ? -1 : hand.block); buildings.draw(60);
+    const put = (x, y, z, dx = 1, dz = 0, roll = 0, nose = 0, size = 1) => { gl.uniform3f(p.u('stand'), x, y, z); gl.uniform2f(p.u('way'), dx, dz); gl.uniform3f(p.u('tilt'), roll, nose, size); };
+    const body = craft && bodies[craft.kind], hold = () => put(craft.x, craft.y, craft.z, Math.sin(craft.yaw), -Math.cos(craft.yaw), craft.roll, craft.nose);
+    p = use(programs.parts); gl.uniform1f(p.u('beam'), 0); put(0, 0, 0); things.draw();
+    if (body) { hold(); body.solid.draw(); put(craft.x, world.floor(craft.x, craft.z) + 0.03, craft.z, Math.sin(craft.yaw), -Math.cos(craft.yaw)); under.draw(); }
+    for (const v of walkers) { const s = v.start + v.speed * time, at = where(v), size = craft?.kind === 'foot' ? mix(0.42, 1, ramp(4, 40, Math.hypot(at.x - cam.x, at.z - cam.z))) : 1; put(at.x, 0.31 + (v.kind === 'rabbit' && v.speed ? Math.abs(Math.sin(s * 1.5)) * 0.55 : 0) * size, at.z, at.dx, at.dz, 0, 0, size); v.body.draw(); } // large enough to find from the air, as large as the others for a walker
     use(programs.movers); movers.draw();
     p = use(programs.ground); gl.uniform1f(p.u('grow'), born ? Math.sqrt(2 ** grow) * 1.9 : 1e6);
     for (const rim of [0, 1]) { gl.uniform1f(p.u('rim'), rim); ground.draw(); }
@@ -199,7 +210,7 @@ export async function startCity(ui) {
     p = use(programs.sea); orbs(); make.plain();
     p = use(programs.sky); orbs(); for (const k of ['ahead', 'across', 'above']) gl.uniform3fv(p.u(k), view[k]); make.plain();
     gl.enable(gl.BLEND); gl.depthMask(false); use(programs.fall); falls.draw(6); gl.enable(gl.CULL_FACE);
-    p = use(programs.parts); gl.uniform1f(p.u('beam'), 1); put(0, 0, 0, 1, 0); beams.draw(); gl.uniform1f(p.u('night'), 1); found.draw();
+    p = use(programs.parts); gl.uniform1f(p.u('beam'), 1); if (body) { hold(); body.light.draw(); } put(0, 0, 0); beams.draw(); gl.uniform1f(p.u('night'), 1); found.draw();
     gl.disable(gl.BLEND); gl.depthMask(true);
   }
   function wake() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
@@ -216,21 +227,49 @@ export async function startCity(ui) {
     const pull = (v, size) => v + clamp(clamp(v, -edge, size + edge) - v, -climb, climb); // backing away upwards turns the view down on the city
     goal.x = pull(goal.x, plan.w); goal.z = pull(goal.z, plan.d); goal.pitch = Math.min(goal.pitch, -0.85 * ramp(50, CEILING, goal.y));
   }
+  const held = (c) => +keys.has(c);
   function steer(dt) {
-    if (keys.size) { riding = trip = null; const k = (c) => +keys.has(c), s = (9 + goal.y * 0.95) * dt; move((k('f') - k('b')) * s, (k('r') - k('l')) * s, (k('u') - k('d')) * s); return true; }
+    if (craft) { const on = step(craft, held, dt, world); sit(craft, dt); return on || keys.size > 0; }
+    if (keys.size) { riding = trip = null; const s = (9 + goal.y * 0.95) * (held('run') ? 2 : 1) * dt; move((held('f') - held('b')) * s, clamp(held('r') + held('R') - held('l') - held('L'), -1, 1) * s, (held('u') - held('d')) * s); return true; }
     if (!riding) return false;
     if (riding.spin) { const t = Math.min(1, (performance.now() - riding.spin) / 6000); riding.yaw = smooth(t) * Math.PI * 2; if (t === 1) riding.spin = 0; }
     const { v } = riding, p = where(v), way = Math.atan2(p.dx, -p.dz) + riding.yaw, yaw = cam.yaw + ((way - cam.yaw + Math.PI * 5) % (Math.PI * 2)) - Math.PI; // the short way round
     Object.assign(goal, { x: p.x - Math.sin(yaw) * v.back, y: v.y + v.up, z: p.z + Math.cos(yaw) * v.back, yaw, pitch: riding.pitch }); return true;
   }
+  /** The camera of a craft: in the head of a walker, or behind the machine and never inside a building. */
+  function sit(s, dt) {
+    const c = CRAFT[s.kind]; if (!c.back) { Object.assign(goal, { x: s.x, y: s.y + c.up, z: s.z, yaw: s.yaw, pitch: s.tip, roll: 0 }); return; }
+    if (!fingers.size && Math.abs(s.v) > 1) s.look -= Math.sin(s.look / 2) * 2 * (1 - Math.exp(-dt * 1.2)); // on the move the view comes back behind it
+    s.way += (s.yaw - s.way) * (1 - Math.exp(-dt * c.ease));
+    const yaw = s.way + s.look, eye = s.y + c.up, to = (p) => [Math.sin(yaw) * Math.cos(p), Math.sin(p), -Math.cos(yaw) * Math.cos(p)], tilt = (up) => clamp(c.tilt + s.tip - up, -1.5, 0.6);
+    const room = (p) => { const [x, y, z] = to(p); let d = 0; while (d < s.far && world.floor(s.x - x * (d + 0.6), s.z - z * (d + 0.6)) < eye - y * (d + 0.6) - 0.25) d += 0.2; return d; };
+    let up = 0; while (up < 1.2 && room(tilt(up)) < Math.min(s.far, c.back) * 0.7) up += 0.2; // with a wall behind it the camera looks over the roof
+    s.rise += (up - s.rise) * (1 - Math.exp(-dt * 3)); const pitch = tilt(s.rise), free = room(pitch), [x, y, z] = to(pitch);
+    s.near += (Math.min(free, s.far) - s.near) * (1 - Math.exp(-dt * (free < s.near ? 22 : 3)));
+    Object.assign(goal, { x: s.x - x * s.near, y: Math.max(0.5, eye - y * s.near), z: s.z - z * s.near, yaw, pitch, roll: s.roll * c.lean });
+    const text = `ALT ${String(Math.round(s.y * 10)).padStart(4, '0')} SPD ${String(Math.round(Math.abs(s.v) * 10)).padStart(3, '0')} HDG ${String(((Math.round((s.yaw * 180) / Math.PI) % 360) + 360) % 360).padStart(3, '0')}`;
+    if (ui.dial.textContent !== text && ++ticks % 5 === 0) ui.dial.textContent = text;
+  }
+  let ticks = 0;
+  /** Gets into one of WAYS, from wherever the view or the last craft is. */
+  function take(kind) {
+    fly(true); if (kind === (craft?.kind ?? 'look') && !riding) return; load(); hand.px = -1; riding = null; const c = CRAFT[kind], was = craft, from = { ...cam }; ui.mode(kind); craft = null; goal.roll = 0;
+    if (!c) { Object.assign(goal, cam, { roll: 0 }); move(-6, 0, 3); wake(); return; }
+    const tip = cam.pitch - (c.back > 6 ? 0 : 0.16), ahead = [Math.sin(cam.yaw) * Math.cos(tip), Math.sin(tip), -Math.cos(cam.yaw) * Math.cos(tip)], s = { kind, x: cam.x, y: cam.y, z: cam.z, yaw: cam.yaw, v: 0, side: 0, vy: 0, turn: 0, roll: 0, nose: 0, look: 0, tip: 0, rise: 0, far: c.back, near: c.back };
+    if (was) Object.assign(s, { x: was.x, y: was.y, z: was.z, yaw: was.yaw }); else { const t = kind === 'foot' || kind === 'car' ? clamp(ahead[1] < -0.04 ? cam.y / -ahead[1] : 20, 0, 75) : 9; s.x += ahead[0] * t; s.y += ahead[1] * t; s.z += ahead[2] * t; } // on the ground one lands where one looks
+    if (kind === 'foot' || kind === 'car') { if (!was || world.floor(s.x, s.z) > 0.3 || was.y > 1.5) { const p = street(plan, s.x, s.z, s.yaw, kind === 'car' ? 0.42 : 0.72); Object.assign(s, p); } s.y = world.floor(s.x, s.z); }
+    else { s.y = Math.max(s.y, world.floor(s.x, s.z) + (kind === 'jet' ? 9 : 1.5)); if (kind === 'jet') s.v = 44; }
+    s.way = s.yaw; craft = s; sit(s, 0); const far = Math.hypot(goal.x - from.x, goal.y - from.y, goal.z - from.z); trip = still ? null : { from, at: performance.now(), ms: clamp(500 + far * 22, 700, 2400), lift: 0 }; wake();
+  }
+  const leave = () => { if (craft) { craft = null; goal.roll = 0; ui.mode('look'); } };
   function fly(go) {
-    if (go === flying) return; settle(); flying = go; riding = trip = null; keys.clear(); root.classList.toggle('fly', go); ui.flying.hidden = !go; hand.px = -1;
-    if (go) { load(); Object.assign(goal, cam, { sx: 0, sy: 0 }); if (!still) move(12, 0, 0); if (!typing(document.activeElement)) ui.land.focus({ preventScroll: true }); } else ui.fly.focus({ preventScroll: true });
+    if (go === flying) return; settle(); leave(); flying = go; riding = trip = null; keys.clear(); root.classList.toggle('fly', go); ui.flying.hidden = !go; hand.px = -1;
+    if (go) { load(); Object.assign(goal, cam, { sx: 0, sy: 0 }); if (!still) move(12, 0, 0); if (!typing(document.activeElement)) ui.flying.focus({ preventScroll: true }); } else ui.fly.focus({ preventScroll: true });
     measure(); wake();
   }
   /** A longer flight to a new view, over the roofs. */
   function travel(view) {
-    fly(true); riding = null; const from = { ...cam }; Object.assign(goal, orbit(view), { sx: 0, sy: 0 });
+    fly(true); leave(); riding = null; const from = { ...cam }; Object.assign(goal, orbit(view), { sx: 0, sy: 0 });
     goal.yaw = from.yaw + ((goal.yaw - from.yaw + Math.PI * 5) % (Math.PI * 2)) - Math.PI;
     const far = Math.hypot(goal.x - from.x, goal.z - from.z); if (still) Object.assign(cam, goal); else trip = { from, at: performance.now(), ms: 700 + far * 7, lift: far * 0.16 }; wake();
   }
@@ -239,10 +278,15 @@ export async function startCity(ui) {
   // before the terminal hears it: Escape closes the terminal first, and leaves the flight only when none is open
   on(window, 'keydown', (e) => {
     settle(); if (!flying || typing(e.target)) return;
-    if (e.key === 'Escape' && !document.querySelector('.term-win')) { if (riding) { riding = null; wake(); } else fly(false); return; }
-    const m = MOVE[e.code]; if (m && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); keys.add(m); wake(); }
+    if (e.key === 'Escape' && !document.querySelector('.term-win')) { if (riding) { riding = null; wake(); } else if (craft) take('look'); else fly(false); return; }
+    if (e.metaKey || e.altKey || (/^(Space|Enter)$/.test(e.code) && e.target.closest?.('button, a'))) return; // those keys press the button that has the focus
+    const m = MOVE[e.code], way = WAYS[e.key - 1]; if (m) { e.preventDefault(); keys.add(m); wake(); } else if (way) take(way); else if (e.key === 'Enter' && craft?.kind === 'foot') enter();
   }, { capture: true });
   on(window, 'keyup', (e) => keys.delete(MOVE[e.code])); on(window, 'blur', () => keys.clear());
+  on(window, 'beforeunload', (e) => { if (flying && keys.has('d') && keys.has('f')) e.preventDefault(); }); // Ctrl and W closes a tab on Windows and Linux: down and forward here
+  on(ui.flying, 'click', (e) => { const kind = e.target.closest('[data-way]')?.dataset.way; if (kind) take(kind); if (e.detail && flying) ui.flying.focus({ preventScroll: true }); }); // so that Space goes up and does not press it again
+  for (const b of ui.flying.querySelectorAll('[data-hold]')) { const { hold } = b.dataset; on(b, 'pointerdown', () => { keys.add(hold); wake(); }); for (const end of ['pointerup', 'pointercancel', 'pointerleave']) on(b, end, () => keys.delete(hold)); on(b, 'contextmenu', (e) => e.preventDefault()); }
+  on(cv, 'contextmenu', (e) => { if (flying) e.preventDefault(); }); // on a Mac that is Ctrl and a click
 
   const fingers = new Map(); let moved = 0;
   on(cv, 'pointerdown', (e) => { settle(); moved = 0; fingers.set(e.pointerId, [e.clientX, e.clientY]); if (flying) cv.setPointerCapture(e.pointerId); });
@@ -250,8 +294,9 @@ export async function startCity(ui) {
     if (!e.buttons) fingers.delete(e.pointerId); // let go over a sheet, where the city does not hear it
     const was = fingers.get(e.pointerId);
     if (was && flying) {
-      const dx = e.clientX - was[0], dy = e.clientY - was[1], s = 0.02 + goal.y * 0.0022, turn = riding ?? goal; moved += Math.abs(dx) + Math.abs(dy); trip = null;
-      if (fingers.size > 1) { riding = null; const o = [...fingers].find(([k]) => k !== e.pointerId)[1], gap = Math.hypot(e.clientX - o[0], e.clientY - o[1]) - Math.hypot(was[0] - o[0], was[1] - o[1]); move(gap * s * 1.5 + dy * s, -dx * s, 0); }
+      const dx = e.clientX - was[0], dy = e.clientY - was[1], s = 0.02 + goal.y * 0.0022, turn = riding ?? goal; moved += Math.abs(dx) + Math.abs(dy); if (!craft) trip = null;
+      if (craft) { const walks = craft.kind === 'foot'; craft[walks ? 'yaw' : 'look'] -= dx * 0.0035; craft.tip = clamp(craft.tip - dy * 0.0035, -1.4, walks ? 1.4 : 0.8); }
+      else if (fingers.size > 1) { riding = null; const o = [...fingers].find(([k]) => k !== e.pointerId)[1], gap = Math.hypot(e.clientX - o[0], e.clientY - o[1]) - Math.hypot(was[0] - o[0], was[1] - o[1]); move(gap * s * 1.5 + dy * s, -dx * s, 0); }
       else { turn.yaw -= dx * 0.0035; turn.pitch = clamp(turn.pitch - dy * 0.0035, -1.5, 0.6); } // to the side the city follows the hand, up and down the view does
       fingers.set(e.pointerId, [e.clientX, e.clientY]); if (moved > 6) hand.px = -1;
     } else if (e.pointerType === 'mouse') { hand.px = e.clientX; hand.py = e.clientY; load(); }
@@ -264,7 +309,7 @@ export async function startCity(ui) {
     wake();
   });
   on(cv, 'pointercancel', (e) => fingers.delete(e.pointerId)); on(cv, 'pointerleave', (e) => { if (e.pointerType === 'mouse') { hand.px = -1; wake(); } });
-  on(cv, 'wheel', (e) => { if (flying) { e.preventDefault(); riding = trip = null; move(-e.deltaY * (0.02 + goal.y * 0.002), 0, 0); wake(); } }, { passive: false });
+  on(cv, 'wheel', (e) => { if (craft) { e.preventDefault(); craft.far = clamp(craft.far * (1 + e.deltaY * 0.001), CRAFT[craft.kind].back * 0.4, CRAFT[craft.kind].back * 4); wake(); } else if (flying) { e.preventDefault(); riding = trip = null; move(-e.deltaY * (0.02 + goal.y * 0.002), 0, 0); wake(); } }, { passive: false });
   on(window, 'wheel', settle, { passive: true }); on(window, 'scroll', () => { if (narrow) hand.px = -1; wake(); }, { passive: true });
   on(document, 'visibilitychange', wake);
   const seeInk = new MutationObserver(() => { phosphor(); wake(); }); seeInk.observe(root, { attributeFilter: ['class'] });
@@ -278,6 +323,7 @@ export async function startCity(ui) {
   function go(word) {
     const v = rides.filter((r) => r.kind === word);
     if (v.length) { board(v[Math.floor(Math.random() * v.length)]); load(); wake(); return { rabbit: 'the white rabbit', person: 'the person in red' }[word] ?? `a ${word}`; }
+    if (CRAFT[word]) { take(word); return word === 'foot' ? 'the street' : `the ${word}`; }
     if (word === 'page') { fly(false); return 'the page'; }
     const to = views.find((p) => p.key === word || p.name.toLowerCase() === word) ?? views.find((p) => p.name.toLowerCase().includes(word));
     if (to) travel(to.view); return to?.name;
@@ -296,5 +342,5 @@ export async function startCity(ui) {
 
   measure(); rail(); Object.assign(cam, goal); root.classList.add('map'); document.fonts.ready.then(() => { measure(); wake(); }); wake();
   const asked1 = location.hash.match(/^#go\/([\w-]+)$/); if (asked1) { settle(); go(asked1[1]); }
-  return { go, light: shine, sky: setSky, stop, names: views.map((v) => v.key), look: () => ({ ...cam, time, ratio, flying, riding: riding?.v.kind }) };
+  return { go, light: shine, sky: setSky, stop, names: views.map((v) => v.key), look: () => ({ ...cam, time, ratio, flying, riding: riding?.v.kind, craft: craft && { ...craft } }) };
 }

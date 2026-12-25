@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { CRAFT, step, street } from './city-craft.mjs';
+
+// one house of 5 x 5 at 20..25, 6 high, on flat ground
+const world = { w: 100, d: 100, floor: (x, z) => (x >= 20 && x < 25 && z >= 20 && z < 25 ? 6 : 0.3) };
+const start = (kind, more) => ({ kind, x: 22.5, y: 0.3, z: 40, yaw: 0, v: 0, side: 0, vy: 0, turn: 0, roll: 0, nose: 0, ...more });
+const run = (s, held, seconds, seen) => { for (let t = 0; t < seconds; t += 1 / 60) { step(s, (c) => +held.includes(c), 1 / 60, world); seen?.(s); } return s; };
+const inside = (s) => s.x > 20 && s.x < 25 && s.z > 20 && s.z < 25 && s.y < 5.8;
+
+test('nobody gets into a house', () => {
+  for (const kind of Object.keys(CRAFT)) for (const yaw of [0, 0.3, -0.5]) run(start(kind, { yaw, v: kind === 'jet' ? 44 : 0, y: kind === 'jet' ? 5 : 0.3 }), ['f', 'run'], 8, (s) => assert.ok(!inside(s), `${kind} at ${s.x} ${s.y} ${s.z}`));
+});
+test('a helicopter climbs over the house and lands on its roof', () => {
+  const s = run(start('helicopter', { z: 28 }), ['u'], 2); assert.ok(s.y > 10);
+  run(s, ['f'], 0.9); run(s, [], 6); s.x = 22.5; s.z = 22.5; run(s, ['d'], 6); assert.equal(s.y, 6);
+});
+test('the jet flies over what stands ahead, stays under the ceiling and turns back at the edge', () => {
+  run(start('jet', { v: 44, y: 3 }), [], 3, (s) => assert.ok(!inside(s))); run(start('jet', { v: 44, y: 200 }), ['u'], 20, (s) => assert.ok(s.y <= 250));
+  let far = 0; run(start('jet', { v: 44, y: 60 }), ['f', 'run'], 120, (s) => { far = Math.max(far, -s.x, -s.z, s.x - 100, s.z - 100); }); assert.ok(far < 179, `${far}`);
+});
+test('a walker walks, strafes, jumps and comes down again', () => {
+  const s = run(start('foot'), ['f'], 2); assert.ok(s.z < 36.5 && s.z > 35); run(s, ['r'], 1); assert.ok(s.x > 24 && s.yaw === 0);
+  let top = 0; run(s, ['u'], 0.1); run(s, [], 2, (q) => { top = Math.max(top, q.y); }); assert.ok(top > 0.8 && s.y === 0.3); assert.equal(step(s, () => 0, 1 / 60, world), false);
+});
+test('a car does not turn on the spot, and turns the other way when it backs up', () => {
+  assert.equal(run(start('car'), ['r'], 1).yaw, 0); assert.ok(run(start('car'), ['f', 'r'], 1).yaw > 0.5); assert.ok(run(start('car'), ['b', 'r'], 1).yaw < -0.3);
+});
+test('one lands on a street and looks along it', () => {
+  const plan = { pitch: 9, blocks: [[2, 2], [3, 2]] };
+  assert.deepEqual(street(plan, 22, 19.5, 0.2, 0), { x: 18, z: 19.5, yaw: 0 });
+  const s = street(plan, 90, 90, 1.4, 0.4); assert.ok(Math.abs(s.z - 27.4) < 1e-9 && s.x <= 36.01 && Math.abs(s.yaw - Math.PI / 2) < 1e-9);
+});

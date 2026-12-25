@@ -1,0 +1,64 @@
+// What a visitor can steer through the city: a helicopter, a jet, a car, or their own two feet. Only sums here, so node
+// can test them; components/city/town.js holds the models and engine.js the camera.
+//
+// One of them is { kind, x, y, z, yaw, v, side, vy, turn, roll, nose }. Yaw 0 looks along -z and grows to the right.
+// The keys come as k(name), 0 or 1: f b forward and back, l r the letters and L R the arrows to the sides, u d, run.
+// `world` is { w, d, floor(x, z) }: how high the roof or the ground is there.
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const PULL = 13, ROOF = 250, SEA = 90; // gravity, how high one can fly, and how far out
+
+// r: half its width for the walls. For the camera: how far back and how high it sits, how far down it looks, how fast it comes round.
+export const CRAFT = {
+  helicopter: { r: 0.5, back: 6.5, up: 0.9, tilt: -0.26, ease: 3.5, lean: 0.12 },
+  jet: { r: 0.5, back: 8, up: 0.9, tilt: -0.16, ease: 4, lean: 0.4 },
+  car: { r: 0.3, back: 4.2, up: 0.55, tilt: -0.24, ease: 4.5, lean: 0 },
+  foot: { r: 0.14, back: 0, up: 0.36 },
+};
+
+/** Moves `s` on by `dt` seconds. True while anything of it still moves. */
+export function step(s, k, dt, world) {
+  const { r } = CRAFT[s.kind], near = (was, to, rate) => was + (to - was) * (1 - Math.exp(-dt * rate));
+  const on = k('f') - k('b'), side = k('r') - k('l'), arrows = k('R') - k('L'), up = k('u') - k('d'), fast = k('run'), round = clamp(side + arrows, -1, 1);
+  const highest = (x, z) => Math.max(world.floor(x - r, z - r), world.floor(x + r, z - r), world.floor(x - r, z + r), world.floor(x + r, z + r));
+  let along = 0; // how much of the speed goes over the ground
+
+  if (s.kind === 'foot') {
+    const speed = (fast ? 5 : 2.2) * (on && side ? Math.SQRT1_2 : 1);
+    s.yaw += arrows * 2.2 * dt; s.v = near(s.v, on * speed, 12); s.side = near(s.side, side * speed, 12); along = 1;
+  } else if (s.kind === 'car') {
+    s.v = near(s.v, on > 0 ? (fast ? 17 : 9) : on * 4, on * s.v < 0 ? 5 : on ? 1.5 : 1.1);
+    s.turn = near(s.turn, round * 2.6 * clamp(s.v / 3, -1, 1), 9); s.yaw += s.turn * dt; s.roll = -s.turn * 0.04; along = 1;
+  } else if (s.kind === 'helicopter') {
+    s.v = near(s.v, on > 0 ? (fast ? 38 : 20) : on * 9, 1.5); s.turn = near(s.turn, round * 1.7, 5); s.yaw += s.turn * dt;
+    s.vy = near(s.vy, up * (fast ? 20 : 11), 3); s.nose = -s.v * 0.013; s.roll = s.turn * (0.08 + Math.abs(s.v) * 0.012); along = 1;
+  } else { // the jet: it never stands still, climbs over what lies ahead, and turns back before it leaves the chart
+    const out = s.x < -SEA || s.z < -SEA || s.x > world.w + SEA || s.z > world.d + SEA, home = Math.atan2(world.w / 2 - s.x, s.z - world.d / 2) - s.yaw, way = Math.atan2(Math.sin(home), Math.cos(home));
+    s.v = near(s.v, out ? 50 : 44 + (on > 0 ? (fast ? 52 : 26) : on * 20), out ? 2 : 0.9);
+    s.turn = near(s.turn, out && Math.abs(way) > 0.6 ? Math.sign(way) * 1.6 : round * 1.15, 3); s.yaw += s.turn * dt; s.roll = s.turn * 0.85;
+    let climb = up * 0.6;
+    for (let t = 0.15; t < 1.4; t += 0.05) climb = Math.max(climb, Math.atan2(highest(s.x + Math.sin(s.yaw) * s.v * t, s.z - Math.cos(s.yaw) * s.v * t) + 2.5 - s.y, s.v * t));
+    if (s.y > ROOF - 20) climb = Math.min(climb, (ROOF - s.y) / 40);
+    s.nose = near(s.nose, clamp(climb, -0.7, 1.2), climb > s.nose && climb > 0.61 ? 9 : 2.6); s.vy = Math.sin(s.nose) * s.v; along = Math.cos(s.nose);
+  }
+
+  // over the ground: along a wall one slides
+  const gx = (Math.sin(s.yaw) * s.v * along + Math.cos(s.yaw) * s.side) * dt, gz = (-Math.cos(s.yaw) * s.v * along + Math.sin(s.yaw) * s.side) * dt, lift = s.kind === 'jet' ? 1e3 : 0.16;
+  const x = clamp(s.x + gx, -SEA * 2, world.w + SEA * 2), z = clamp(s.z + gz, -SEA * 2, world.d + SEA * 2), openX = highest(x, s.z) <= s.y + lift, openZ = highest(openX ? x : s.x, z) <= s.y + lift;
+  if (openX) s.x = x; if (openZ) s.z = z;
+  if (!openX && !openZ) { if (s.kind === 'car') s.v *= -0.35; else s.v = s.side = 0; }
+
+  // up and down
+  const floor = highest(s.x, s.z), stands = s.y <= floor + 0.01;
+  if (s.kind === 'foot' || s.kind === 'car') { if (stands) s.vy = k('u') ? (s.kind === 'car' ? 5 : fast ? 7.5 : 4) : 0; else s.vy -= PULL * dt; }
+  s.y = clamp(s.y + s.vy * dt, s.kind === 'jet' ? Math.min(floor + 1.2, s.y + 40 * dt) : floor, ROOF); if (s.y === floor && s.vy < 0) s.vy = 0;
+  if (s.kind === 'helicopter' && s.y <= floor + 0.02) { s.nose = near(s.nose, 0, 60); s.roll = near(s.roll, 0, 60); }
+  return s.kind === 'jet' || Math.abs(s.v) + Math.abs(s.side) + Math.abs(s.vy) + Math.abs(s.turn) > 0.02 || s.y > floor + 0.02 && s.kind !== 'helicopter';
+}
+
+/** A place on the street nearest to a point, looking along it: { x, z, yaw }. `blocks` are the plan's, `lane` how far right of the middle. */
+export function street({ blocks, pitch }, x, z, yaw, lane) {
+  const far = ([a, b]) => Math.hypot(Math.max(a * pitch - x, 0, x - (a + 1) * pitch), Math.max(b * pitch - z, 0, z - (b + 1) * pitch));
+  const [a, b] = blocks.reduce((p, q) => (far(q) < far(p) ? q : p)), way = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2), snap = (v, n) => (v - n * pitch < pitch / 2 ? n : n + 1) * pitch;
+  const px = clamp(x, a * pitch, (a + 1) * pitch), pz = clamp(z, b * pitch, (b + 1) * pitch), east = Math.abs(Math.sin(way)) > 0.5;
+  return { x: (east ? px : snap(px, a)) + Math.cos(way) * lane, z: (east ? snap(pz, b) : pz) + Math.sin(way) * lane, yaw: way };
+}

@@ -79,10 +79,11 @@ const PARTS = [`
 layout(location=0) in vec3 p; layout(location=1) in float face;
 layout(location=3) in vec3 at; layout(location=4) in vec3 off; layout(location=5) in vec3 size; layout(location=6) in vec4 turn; // top x, top z, yaw, glow
 layout(location=7) in vec2 act; layout(location=8) in vec3 rgb;
-uniform float grow; uniform vec3 stand; uniform vec2 way; flat out vec4 c; out vec3 world; out vec2 wall; flat out vec2 w; ${LIGHT} // stand and way: where a walker is and where it heads
+uniform float grow; uniform vec3 stand; uniform vec2 way; uniform vec3 tilt; flat out vec4 c; out vec3 world; out vec2 wall; flat out vec2 w; ${LIGHT} // stand, way and tilt: where a walker or a craft is, where it heads, and its roll, nose and size
 void main() {
   vec3 q = vec3((p.x - 0.5) * size.x * mix(1.0, turn.x, p.y), p.y * size.y, (p.z - 0.5) * size.z * mix(1.0, turn.y, p.y)), o2 = off;
   float yaw = turn.z, swing = 0.0, glow = turn.w, t = time, k = act.y; int a = int(act.x);
+  if (a == 8) swing = t * 27.0;
   if (a == 1) swing = k + sin(t * 0.22 + k * 3.0) * 1.5;
   if (a == 2) { float s = fract(t * 0.09 + k); q *= (0.4 + s * 1.5) * smoothstep(1.0, 0.75, s); o2.y += s * 7.0; o2.x += s * s * 3.0; }
   if (a == 3) glow *= 0.35 + 0.65 * pow(0.5 + 0.5 * sin(t * 2.4 + k * 6.3), 2.0);
@@ -91,7 +92,9 @@ void main() {
   if (a == 5 || a == 6) { swing = k + t * 0.16; float up = sin(t * 7.0 + k * 20.0) * 0.45; q.y += (a == 5 ? p.x : 1.0 - p.x) * up; o2.y += sin(t * 0.4 + k) * 1.5; }
   float cy = cos(yaw), sy = sin(yaw), cs = cos(swing), ss = sin(swing);
   q = o2 + vec3(q.x * cy - q.z * sy, q.y, q.x * sy + q.z * cy); q.xz = vec2(q.x * cs - q.z * ss, q.x * ss + q.z * cs);
-  world = at + q * vec3(1.0, grow, 1.0); world = stand + vec3(world.x * way.x - world.z * way.y, world.y, world.x * way.y + world.z * way.x); wall = vec2(face < 2.5 ? (p.x - 0.5) * size.x : (p.z - 0.5) * size.z, p.y * size.y);
+  world = (at + q * vec3(1.0, grow, 1.0)) * tilt.z; vec2 rs = vec2(cos(tilt.x), sin(tilt.x)), ns = vec2(cos(tilt.y), sin(tilt.y));
+  world.yz = vec2(world.y * rs.x - world.z * rs.y, world.z * rs.x + world.y * rs.y); world.xy = vec2(world.x * ns.x - world.y * ns.y, world.y * ns.x + world.x * ns.y);
+  world = stand + vec3(world.x * way.x - world.z * way.y, world.y, world.x * way.y + world.z * way.x); wall = vec2(face < 2.5 ? (p.x - 0.5) * size.x : (p.z - 0.5) * size.z, p.y * size.y);
   c = vec4(rgb * shade(face), glow); w = vec2(k * 255.0, glow < 0.0 && face > 0.5 ? 1.0 : 0.0); gl_Position = vp * vec4(world, 1.0);
 }`, `flat in vec4 c; in vec3 world; in vec2 wall; flat in vec2 w; uniform float beam; ${PIXEL}
 void main() {
@@ -235,8 +238,8 @@ void main() {
   o = vec4(far(haze * 0.7 + ink * k.y * (0.17 + 0.07 * hash(id)) + mark * mix(ink, vec3(1.0), run * 0.5) * (0.2 + 0.8 * run) * k.y, world), 1.0);
 }`];
 
-/** What a loose part can do: swing like a crane's arm, rise like smoke, blink, hover, fly in a circle on two wings, or flash when the radar passes. */
-export const ACT = { swing: 1, rise: 2, blink: 3, hover: 4, wingR: 5, wingL: 6, echo: 7 };
+/** What a loose part can do: swing like a crane's arm, rise like smoke, blink, hover, fly in a circle on two wings, flash when the radar passes, or spin like a rotor. */
+export const ACT = { swing: 1, rise: 2, blink: 3, hover: 4, wingR: 5, wingL: 6, echo: 7, spin: 8 };
 
 export function makeGl(gl, rows) {
   const program = ([vertex, fragment]) => {

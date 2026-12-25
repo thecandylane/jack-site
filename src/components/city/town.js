@@ -110,6 +110,36 @@ export const WALKERS = {
   },
 };
 
+/** What the visitor steers (lib/city-craft.mjs), nose along x: `b` for its body, `hub(x, y, z)` for what turns there, `light` for its beams. */
+export const CRAFTS = {
+  helicopter(b, hub, light) {
+    const hull = '#eef2ff', dark = '#141c4d', on = { glow: 0.55 };
+    b(0.1, 0.2, 0, 1, 0.34, 0.56, hull, { ...on, tz: 1.05 }); b(0.05, 0.54, 0, 0.86, 0.26, 0.58, hull, { ...on, tx: 0.7, tz: 0.7 }); b(0.5, 0.32, 0, 0.42, 0.36, 0.46, '#46cdff', { glow: 0.7, tx: 0.45, tz: 0.85 }); b(0.2, 0.56, 0, 0.4, 0.14, 0.6, dark, { tz: 0.85 });
+    b(-0.95, 0.44, 0, 1.3, 0.15, 0.14, hull, on); b(-1.5, 0.44, 0, 0.26, 0.5, 0.06, '#ff4a55', { glow: 0.8, tx: 0.6 }); b(-1.3, 0.5, 0, 0.18, 0.04, 0.6, hull, on); b(-1.52, 0.66, 0.07, 0.42, 0.42, 0.02, '#aebbe8', { glow: 0.2 });
+    for (const z of [-0.3, 0.3]) { b(0.1, 0, z, 1.15, 0.05, 0.05, dark); for (const x of [-0.2, 0.4]) b(x, 0.03, z * 0.92, 0.05, 0.2, 0.05, dark); }
+    b(0, 0.78, 0, 0.1, 0.16, 0.1, dark); for (const yaw of [0, Math.PI / 2]) hub(0, 0.94, 0)(0, 0, 0, 2.2, 0.03, 0.12, '#c9d2f2', { yaw, act: ACT.spin, glow: 0.4 });
+    b(-0.1, 0.14, 0, 0.09, 0.07, 0.09, '#ff2a4a', { glow: 1, act: ACT.blink }); light(2.6, -8, 0, 4.4, 8.3, 4.4, '#cfe8ff', { tx: 0.03, tz: 0.03, glow: 0.16 });
+  },
+  jet(b, hub, light) {
+    const hull = '#aebbe8', dark = '#141c4d', on = { glow: 0.5 };
+    b(-0.1, 0.2, 0, 2, 0.3, 0.4, hull, { ...on, tz: 0.6 }); b(1.1, 0.22, 0, 0.5, 0.22, 0.28, hull, { ...on, tz: 0.6 }); b(1.48, 0.25, 0, 0.36, 0.14, 0.17, hull, { ...on, tz: 0.6 }); b(1.78, 0.28, 0, 0.36, 0.07, 0.07, dark);
+    b(0.68, 0.42, 0, 0.8, 0.18, 0.22, '#ffb62e', { glow: 0.75, tx: 0.5, tz: 0.5 }); for (const z of [-0.26, 0.26]) b(0.05, 0.16, z, 1.1, 0.24, 0.16, hull, on);
+    for (const s of [-1, 1]) {
+      b(-0.42, 0.3, s * 0.72, 0.82, 0.04, 0.9, hull, { ...on, yaw: s * -0.5 }); b(-0.72, 0.3, s * 1.06, 0.4, 0.045, 0.62, hull, { ...on, yaw: s * -0.62 }); b(-1.12, 0.3, s * 0.42, 0.4, 0.04, 0.56, hull, { ...on, yaw: s * -0.5 });
+      b(-0.98, 0.42, s * 0.2, 0.5, 0.5, 0.05, hull, { ...on, tx: 0.45 }); b(-0.98, 0.3, s * 1.36, 0.16, 0.06, 0.06, s < 0 ? '#ff2a4a' : '#43dd8b', { glow: 1, act: ACT.blink, k: 0.4 });
+      b(-1.16, 0.2, s * 0.12, 0.12, 0.2, 0.18, '#ff9a2e', { glow: 1 }); light(-1.75, 0.23, s * 0.12, 1.1, 0.12, 0.12, '#ff8a2e', { glow: 0.9, act: ACT.blink, k: s * 0.3 });
+    }
+  },
+  car(b, hub, light) {
+    const red = '#ff3ca8', on = { glow: 0.7 };
+    b(0, 0.07, 0, 0.94, 0.15, 0.42, red, on); b(-0.04, 0.22, 0, 0.6, 0.14, 0.38, '#0a1247', { tx: 0.62, tz: 0.82 }); b(-0.42, 0.24, 0, 0.1, 0.09, 0.42, red, on);
+    for (const x of [-0.28, 0.28]) for (const z of [-0.19, 0.19]) b(x, 0, z, 0.2, 0.18, 0.07, '#05070f');
+    for (const z of [-0.14, 0.14]) { b(0.46, 0.13, z, 0.04, 0.05, 0.09, '#fff3c4', { glow: 1 }); b(-0.47, 0.13, z, 0.02, 0.05, 0.1, '#ff2a4a', { glow: 1 }); light(1.7, 0.03, z * 1.6, 2.4, 0.02, 0.5, '#fff3c4', { glow: 0.22 }); }
+  },
+};
+/** The dark spot on the ground under a craft. */
+export const SPOT = (b) => { b(0, 0, 0, 1.5, 0.01, 0.8, '#000000'); b(0, 0, 0, 0.9, 0.011, 1.3, '#000000'); };
+
 /** The middle of each plot, in the order of PLACES. */
 export const plots = (plan) => PLACES.map((p, i) => ({ ...p, x: plan.town.x + (i % plan.town.w) * plan.pitch + 4.5, z: plan.town.z + Math.floor(i / plan.town.w) * plan.pitch + 4.5 }));
 
