@@ -1,4 +1,4 @@
-// The buildings of this site's own town, and the other loose parts of the city: trees, cranes, rails, beacons, birds.
+// The buildings of this site's own town, and the other loose parts of the city: trees, cranes, rails, bridges, beacons.
 // A part is a box: where it stands, how large it is, how its top narrows, and what it does (ACT in gl.js).
 import { PLACES } from '@/lib/places';
 import { ACT } from './gl';
@@ -142,7 +142,7 @@ export const CRAFTS = {
   car(b, hub, light) {
     const red = '#ff3ca8', on = { glow: 0.7 };
     b(0, 0.07, 0, 0.94, 0.15, 0.42, red, on); b(-0.04, 0.22, 0, 0.6, 0.14, 0.38, '#0a1247', { tx: 0.62, tz: 0.82 }); b(-0.42, 0.24, 0, 0.1, 0.09, 0.42, red, on);
-    for (const x of [-0.28, 0.28]) for (const z of [-0.19, 0.19]) b(x, 0, z, 0.2, 0.18, 0.07, '#05070f');
+    for (const x of [-0.28, 0.28]) for (const z of [-0.19, 0.19]) b(x, 0, z, 0.19, 0.19, 0.07, '#05070f', { act: ACT.wheel });
     for (const z of [-0.14, 0.14]) { b(0.46, 0.13, z, 0.04, 0.05, 0.09, '#fff3c4', { glow: 1 }); b(-0.47, 0.13, z, 0.02, 0.05, 0.1, '#ff2a4a', { glow: 1 }); light(0.48, 0.155, z, 4.4, 0.02, z * 4, 0.035, 0.75, '#fff3c4', { glow: 0.2 }); }
   },
 };
@@ -182,11 +182,12 @@ export function standing(plan, { spot, tall }) {
     const b = solid.on([x, 0, z]), a = w ? [0, 0.74] : [0.74, 0];
     for (const s of [-1, 1]) b(s * a[0], 0, s * a[1], 0.12, Math.max(...ys) + 0.1, 0.12, '#8795cf'); for (const y of ys) b(0, y - 0.12, 0, w ? 0.16 : 1.6, 0.16, w ? 1.6 : 0.16, '#8795cf');
   }
-  // birds over the harbour and the four largest islands
-  const { town } = plan, flocks = [[town.x + 18, town.z + 4], ...[...plan.fields].sort((a, b) => b.n - a.n).slice(0, 4).map((f) => [f.x, f.z + f.r])];
-  for (const [f, [x, z]] of flocks.entries()) for (let i = 0; i < 9; i++) {
-    const row = Math.ceil(i / 2), k = f + (row * 1.9 + (i % 2) * 0.4) / (16 + f), b = solid.on([x, 13 + f * 1.5, z]), r = 17 + f + (i % 2 ? 1 : -1) * row * 1.1;
-    b(r + 0.4, 0, 0, 0.85, 0.07, 0.34, '#ffffff', { act: ACT.wingR, k, glow: 0.5 }); b(r - 0.4, 0, 0, 0.85, 0.07, 0.34, '#ffffff', { act: ACT.wingL, k, glow: 0.5 });
+  // what a bridge has besides the street that gl.js draws on it: piers, a rail on each side, and a gate at each end
+  for (const [bx, bz, s, n] of plan.bridges) {
+    const long = n * P - 2, box = (u, side, y, l, h, w, color, more) => solid.on(s ? [bx * P + side, 0, bz * P + 1 + u] : [bx * P + 1 + u, 0, bz * P + side])(0, y, 0, s ? w : l, h, s ? l : w, color, more);
+    for (let u = 1; u < long; u += 2.5) box(u, 0, -0.1, 0.3, 0.26, 1.8, '#8795cf');
+    for (const side of [-1.05, 1.05]) { box(long / 2, side, 0.52, long, 0.035, 0.05, '#dfe5ff'); for (let u = 0.25; u < long; u += 0.5) box(u, side, 0.16, 0.03, 0.36, 0.03, '#8795cf'); for (const u of [0, long]) box(u, side, 0, 0.14, 1.7, 0.14, '#dfe5ff'); }
+    for (const u of [0, long]) box(u, 0, 1.6, 0.12, 0.16, 2.5, '#dfe5ff');
   }
   return [solid.data(), light.data()];
 }

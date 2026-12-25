@@ -23,6 +23,11 @@ test('a walker walks, strafes, jumps and comes down again', () => {
   const s = run(start('foot'), ['f'], 2); assert.ok(s.z < 36.5 && s.z > 35); run(s, ['r'], 1); assert.ok(s.x > 24 && s.yaw === 0);
   let top = 0; run(s, ['u'], 0.1); run(s, [], 2, (q) => { top = Math.max(top, q.y); }); assert.ok(top > 0.8 && s.y === 0.3); assert.equal(step(s, () => 0, 1 / 60, world), false);
 });
+test('one whom a car drives into is not lifted on its roof, and can walk away', () => {
+  let car = 0.3; const street = { w: 100, d: 100, floor: (x, z) => (Math.abs(x - 50) < 0.6 && Math.abs(z - 50) < 0.6 ? car : x > 51 ? 6 : 0.3) }, go = (s, held, n) => { for (let i = 0; i < n; i++) step(s, (c) => +held.includes(c), 1 / 60, street); return s; };
+  const s = go(start('foot', { x: 50, z: 50 }), [], 10); car = 0.66; go(s, [], 30); assert.equal(s.y, 0.3);
+  assert.ok(go(s, ['r'], 120).x < 51, 'not into a house'); assert.ok(go(s, ['b'], 60).z > 51 && s.y === 0.3);
+});
 test('a car does not turn on the spot, and turns the other way when it backs up', () => {
   assert.equal(run(start('car'), ['r'], 1).yaw, 0); assert.ok(run(start('car'), ['f', 'r'], 1).yaw > 0.5); assert.ok(run(start('car'), ['b', 'r'], 1).yaw < -0.3);
 });

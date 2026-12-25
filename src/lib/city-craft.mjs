@@ -47,14 +47,14 @@ export function step(s, k, dt, world) {
     s.nose = near(s.nose, clamp(climb, -0.7, 1.2), climb > s.nose && climb > 0.61 ? 9 : 2.6); s.vy = Math.sin(s.nose) * s.v; along = Math.cos(s.nose);
   }
 
-  // over the ground: along a wall one slides
-  const gx = (Math.sin(s.yaw) * s.v * along + Math.cos(s.yaw) * s.side) * dt, gz = (-Math.cos(s.yaw) * s.v * along + Math.sin(s.yaw) * s.side) * dt, lift = s.kind === 'jet' ? 1e3 : 0.16;
-  const x = clamp(s.x + gx, -SEA * 2, world.w + SEA * 2), z = clamp(s.z + gz, -SEA * 2, world.d + SEA * 2), openX = highest(x, s.z) <= s.y + lift, openZ = highest(openX ? x : s.x, z) <= s.y + lift;
+  // over the ground: along a wall one slides. Something that drove into the visitor holds nobody and lifts nobody
+  const gx = (Math.sin(s.yaw) * s.v * along + Math.cos(s.yaw) * s.side) * dt, gz = (-Math.cos(s.yaw) * s.v * along + Math.sin(s.yaw) * s.side) * dt, lift = s.kind === 'jet' ? 1e3 : 0.16, most = Math.max(s.y + lift, highest(s.x, s.z));
+  const x = clamp(s.x + gx, -SEA * 2, world.w + SEA * 2), z = clamp(s.z + gz, -SEA * 2, world.d + SEA * 2), openX = highest(x, s.z) <= most, openZ = highest(openX ? x : s.x, z) <= most;
   if (openX) s.x = x; if (openZ) s.z = z;
   if (!openX && !openZ) { s.v = s.kind === 'car' ? s.v * -0.35 : 0; s.side = 0; }
 
   // up and down
-  const floor = highest(s.x, s.z), stands = s.y <= floor + 0.01;
+  const under = highest(s.x, s.z), floor = under > s.y + lift ? s.y : under, stands = s.y <= floor + 0.01;
   if (s.kind === 'foot' || s.kind === 'car') { if (stands) s.vy = s.kind === 'foot' && k('u') ? (fast ? 7.5 : 4) : 0; else s.vy -= PULL * dt; }
   s.y = clamp(s.y + s.vy * dt, s.kind === 'jet' ? Math.min(floor + 1.2, s.y + 40 * dt) : floor, ROOF); if (s.y === floor && s.vy < 0) s.vy = 0;
   if (s.kind === 'helicopter' && s.y <= floor + 0.02) { s.nose = near(s.nose, 0, 60); s.roll = near(s.roll, 0, 60); }

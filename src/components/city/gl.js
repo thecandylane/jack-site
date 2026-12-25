@@ -1,5 +1,6 @@
 // The programs that draw the city, in WebGL2. Everything is a box: instances say where it stands, how large it is,
-// how much its top narrows, and how it moves. The movement is worked out in the shaders, so the page only sends the time.
+// how much its top narrows, and how it moves. What turns, blinks or falls is worked out here from the time; where the cars,
+// people, trains, boats and birds are comes as a small texture (`poses`) from lib/city-life.mjs.
 // The city is one phosphor, the page's accent colour (`ink`); only the town keeps colours of its own. The letters in the
 // sky, on the sea and in the windows are the names of the refs added last (plan.sky), in the site's 8x8 font.
 // The sun or the moon lights it and casts one map of shadows for the whole city, drawn again only when the light has moved.
@@ -11,6 +12,11 @@ uniform mat4 vp; uniform vec3 eye, haze, ink; uniform vec2 mid; uniform float ni
 // the radar over the middle of the city: how many turns ago its beam passed a place
 float swept(vec2 at) { vec2 d = at - mid; return fract((time * 0.45 - atan(d.y, d.x)) / 6.28319); }
 vec2 drift(float k) { return vec2(sin(time * 0.031 + k * 6.3) * 9.0, cos(time * 0.024 + k * 9.0) * 7.0); } // a cloud's, and that of all that falls from it
+`;
+// A wheel is a box too: only its sides are drawn full size, as a disc (spokes), and the tread between them keeps inside that disc.
+const WHEEL = `
+vec3 tread(vec3 p, float face) { return face < 0.5 || face > 2.5 ? vec3(0.5 + (p.xy - 0.5) * 0.7, p.z) : p; }
+float rolled(vec2 at, vec2 way) { return dot(mod(at + 4.5, 9.0) - 4.5, way) * 11.73; } // read off the place, so it needs no memory
 `;
 // face: 0 top, 1 and 2 the long sides, 3 front, 4 back. Only the clouds use it: they stand in the light, not under it.
 const LIGHT = `
@@ -45,6 +51,12 @@ float lit(vec3 at) {
   float high = under.w - at.y, wide = under.z * (1.0 + high * 0.05), spot = high < 0.0 ? 0.0 : smoothstep(wide, wide * 0.35, distance(at.xz, under.xy)) * 0.8 / (1.0 + high * 0.09) * step(0.5, n.y);
   float torch = 0.0; if (lamps.w > 0.0) for (int i = 0; i < 2; i++) { vec3 to = at - lampAt[i]; float away = max(length(to), 0.01); to /= away; torch += smoothstep(lamps.x, lamps.y, dot(to, lampTo[i])) * (0.3 + 0.7 * max(0.0, -dot(n, to))) * exp(-away / lamps.z); }
   return (0.58 + 0.15 * n.z - 0.05 * n.x - 0.09 * max(n.y, 0.0) + 0.52 * min(1.0, 1.4 * max(0.0, dot(n, orb))) * mix(1.0, open * 0.25, full)) * (1.0 - spot) + torch * lamps.w;
+}
+// a wheel: q from its middle in radii, and how far it has turned. Five spokes.
+vec3 spokes(vec3 c, vec2 q, float turn) {
+  float r = length(q), soft = fwidth(r); if (r > 1.0) discard;
+  float spoke = smoothstep(-0.1, 0.5, cos(5.0 * (atan(q.y, q.x + 1e-4) + turn))), metal = smoothstep(0.7 + soft, 0.7, r) * max(max(spoke, smoothstep(0.24 + soft, 0.24, r)), smoothstep(0.58, 0.58 + soft, r));
+  return mix(c, vec3(0.6, 0.66, 0.86), mix(0.35 * step(r, 0.7), metal, clamp(1.5 - soft * 4.0, 0.0, 1.0)));
 }
 // the ground floor: a door, and a window on each side of it. "high" is where the wall ends.
 vec3 shop(vec3 wall, vec2 at, float seed, float lit, float high) {
@@ -108,15 +120,16 @@ vec3 posed(vec3 q) {
   return stand + vec3(q.x * way.x - q.z * way.y, q.y, q.x * way.y + q.z * way.x);
 }
 `;
-// Loose parts: the town, trees, cranes, rails, birds. `act` is what a part does, see ACT below.
+// Loose parts: the town, trees, cranes, rails. `act` is what a part does, see ACT below.
 const PARTS = [`
 layout(location=0) in vec3 p; layout(location=1) in float face;
 layout(location=3) in vec3 at; layout(location=4) in vec3 off; layout(location=5) in vec3 size; layout(location=6) in vec4 turn; // top x, top z, yaw, glow
 layout(location=7) in vec2 act; layout(location=8) in vec3 rgb;
-uniform float grow, solid; flat out vec4 c; out vec3 world; out vec2 wall; flat out vec2 w; ${POSE}
+uniform float grow, solid; flat out vec4 c; out vec3 world; out vec2 wall; flat out vec2 w; ${POSE}${WHEEL}
 void main() {
-  vec3 q = vec3((p.x - 0.5) * size.x * mix(1.0, turn.x, p.y), p.y * size.y, (p.z - 0.5) * size.z * mix(1.0, turn.y, p.y)), o2 = off;
-  float yaw = turn.z, swing = 0.0, glow = turn.w, t = time, k = act.y; int a = int(act.x);
+  int a = int(act.x); vec3 P = a == 9 ? tread(p, face) : p;
+  vec3 q = vec3((P.x - 0.5) * size.x * mix(1.0, turn.x, P.y), P.y * size.y, (P.z - 0.5) * size.z * mix(1.0, turn.y, P.y)), o2 = off;
+  float yaw = turn.z, swing = 0.0, glow = turn.w, t = time, k = act.y;
   if (solid > 0.5 && a > 0 && a != 3 && a != 7) q *= 0.0; // what moves casts no shadow
   if (a == 8) swing = t * 27.0;
   if (a == 1) swing = k + sin(t * 0.22 + k * 3.0) * 1.5;
@@ -124,39 +137,57 @@ void main() {
   if (a == 3) glow *= 0.35 + 0.65 * pow(0.5 + 0.5 * sin(t * 2.4 + k * 6.3), 2.0);
   if (a == 7) glow *= 0.22 + 1.1 * exp(-swept(at.xz) * 7.0);
   if (a == 4) o2 += vec3(sin(t * 0.7 + k * 6.3) * 0.8, sin(t * 1.1 + k * 9.0) * 0.45, cos(t * 0.5 + k * 4.0) * 0.4);
-  if (a == 5 || a == 6) { swing = k + t * 0.16; float up = sin(t * 7.0 + k * 20.0) * 0.45; q.y += (a == 5 ? p.x : 1.0 - p.x) * up; o2.y += sin(t * 0.4 + k) * 1.5; }
   float cy = cos(yaw), sy = sin(yaw), cs = cos(swing), ss = sin(swing);
   q = o2 + vec3(q.x * cy - q.z * sy, q.y, q.x * sy + q.z * cy); q.xz = vec2(q.x * cs - q.z * ss, q.x * ss + q.z * cs);
   world = posed(at + q * vec3(1.0, grow, 1.0)); wall = vec2((face < 2.5 ? (p.x - 0.5) * size.x : (p.z - 0.5) * size.z) * (face == 1.0 || face == 4.0 ? 1.0 : -1.0), p.y * size.y);
   c = vec4(rgb, glow); w = vec2(k * 255.0, glow < 0.0 && face > 0.5 ? 1.0 : 0.0); gl_Position = vp * vec4(world, 1.0);
+  if (a == 9) { wall = p.xy * 2.0 - 1.0; w = vec2(rolled(stand.xz, way), face > 0.5 && face < 2.5 ? 2.0 : 0.0); }
 }`, `flat in vec4 c; in vec3 world; in vec2 wall; flat in vec2 w; ${PIXEL}
 void main() {
-  vec3 b = c.rgb * lit(world), k = mix(dusk(b), b * 1.25, clamp(c.a, 0.0, 1.0)); if (w.y > 0.5) k = windows(k, wall, w.x, 1.0, 0.0); o = vec4(far(k, world), 1.0);
+  float l = lit(world); vec3 b = (w.y > 1.5 ? spokes(c.rgb, wall, w.x) : c.rgb) * l, k = mix(dusk(b), b * 1.25, clamp(c.a, 0.0, 1.0)); if (w.y == 1.0) k = windows(k, wall, w.x, 1.0, 0.0); o = vec4(far(k, world), 1.0);
 }`];
 
+// The boxes of all that lives. Where each body is and what it does stands in `poses`, see write() in lib/city-life.mjs.
+export const PART = { plain: 0, legR: 1, legL: 2, wing: 3, car: 4, roof: 5, lamp: 6, brake: 7, person: 8, wheel: 9 };
 const MOVERS = [`
 layout(location=0) in vec3 p; layout(location=1) in float face;
-layout(location=3) in vec4 loop; layout(location=4) in vec4 go; // start, speed, lane, bend
-layout(location=5) in vec4 size; layout(location=6) in vec3 rgb; layout(location=7) in vec3 top; // base height; top x, top z, glow
-uniform float grow, beam; flat out vec4 c; out vec3 world; out vec2 ahead;
-vec2 point(vec4 r, float s) {
-  float w = r.z - r.x, d = r.w - r.y; s = mod(s, 2.0 * (w + d));
-  return s < w ? vec2(r.x + s, r.y) : s < w + d ? vec2(r.z, r.y + s - w) : s < 2.0 * w + d ? vec2(r.z - s + w + d, r.w) : vec2(r.x, r.w - s + 2.0 * w + d);
-}
+layout(location=3) in vec4 who; layout(location=4) in vec4 size; // the body, how far ahead of its middle and right of it, PART; base height last
+layout(location=5) in vec3 rgb; layout(location=6) in vec3 top; // top x, top z, glow
+uniform highp sampler2D poses; uniform float grow, beam; flat out vec4 c; flat out vec4 does; flat out vec3 wide; out vec3 world; out vec3 at; ${WHEEL}
 void main() {
-  float lane = max(go.z, 0.0); vec4 r = loop + vec4(lane, lane, -lane, -lane); float s = go.x + go.y * time;
-  vec2 a = point(r, s - go.w), b = point(r, s + go.w), f = normalize(b - a), m = (a + b) * 0.5;
-  float limb = step(top.z, -0.5); // an arm or a leg: it hangs top.y beside the middle and swings
-  vec2 q = vec2((p.x - 0.5) * size.x * mix(1.0, top.x, p.y) + limb * (1.0 - p.y) * 0.05 * sin(s * 21.0 + top.z * 3.14159), (p.z - 0.5) * size.z * mix(1.0, mix(top.y, 1.0, limb), p.y) * mix(1.0, mix(0.55, 2.2, p.x), beam) + max(-go.z, 0.0) + limb * top.y); ahead = vec2(p.x, p.z * 2.0 - 1.0);
-  world = vec3(m.x + f.x * q.x - f.y * q.y, size.w + p.y * size.y, m.y + f.y * q.x + f.x * q.y);
-  // lamps: white in front, red behind
+  int i = int(who.x) * 2, part = int(who.w); vec4 A = texelFetch(poses, ivec2(i % 128, i / 128), 0), B = texelFetch(poses, ivec2(i % 128 + 1, i / 128), 0);
+  vec3 P = part == 9 ? tread(p, face) : p;
+  vec3 q = vec3((P.x - 0.5) * size.x * mix(1.0, top.x, P.y) + who.y, size.w + P.y * size.y, (P.z - 0.5) * size.z * mix(1.0, top.y, P.y) * mix(1.0, mix(0.55, 2.2, P.x), beam * step(float(part), 6.5)) + who.z);
+  if (part == 1 || part == 2) q.x += (1.0 - p.y) * 0.05 * B.w * sin(A.w + float(part) * 3.14159); // a leg or an arm hangs and swings
+  if (part == 3) q.y += abs(q.z) * sin(A.w) * 0.7;
+  float cr = cos(B.z), sr = sin(B.z); q.yz = vec2(q.y * cr - q.z * sr, q.z * cr + q.y * sr);
+  world = vec3(A.x + B.x * q.x - B.y * q.z, A.y + q.y, A.z + B.y * q.x + B.x * q.z); at = p; wide = vec3(size.xz, part == 9 ? rolled(A.xz, B.xy) : who.x * 0.37);
+  bool gone = grow < 0.99 || (part == 1 || part == 2 || part == 8) && distance(eye.xz, A.xz) < 0.45 && eye.y < 1.6; // nobody stands in the visitor's eye
+  // the ends of a train: white in front, red behind
   float lamp = max(top.z, 0.0) * step(2.5, face); vec3 col = rgb;
-  if (lamp > 0.0 && top.z < 1.5) col = mix(col, face > 3.5 ? vec3(1.0, 0.16, 0.12) : vec3(1.0, 0.95, 0.75), night);
-  c = vec4(col, top.z > 1.5 ? top.z - 1.0 : max(top.z, 0.0) * night * max(lamp, 0.35)); gl_Position = grow > 0.99 ? vp * vec4(world, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
-}`, `flat in vec4 c; in vec3 world; in vec2 ahead; uniform float beam; ${PIXEL}
+  if (part == 0 && lamp > 0.0 && top.z < 1.5) col = mix(col, face > 3.5 ? vec3(1.0, 0.16, 0.12) : vec3(1.0, 0.95, 0.75), night);
+  c = vec4(col, top.z > 1.5 ? top.z - 1.0 : max(top.z, 0.0) * night * max(lamp, 0.35)); does = vec4(who.w, A.w, B.w, face);
+  gl_Position = gone ? vec4(2.0, 2.0, 2.0, 1.0) : vp * vec4(world, 1.0);
+}`, `flat in vec4 c; flat in vec4 does; flat in vec3 wide; in vec3 world; in vec3 at; uniform float beam; ${PIXEL}
 void main() {
-  if (beam > 0.5) { float side = 1.0 - ahead.y * ahead.y; o = vec4(c.rgb * side * side * pow(1.0 - ahead.x, 1.6) * smoothstep(0.0, 0.12, ahead.x) * smoothstep(0.6, 0.95, night) * 0.5, 1.0); return; } // the light in front of a car
-  float l = lit(world); o = vec4(far(mix(dusk(c.rgb * l), c.rgb * max(l, night), clamp(c.a, 0.0, 1.0)), world), 1.0);
+  int part = int(does.x), on = int(does.z); // on: 1 brakes, 2 wants to turn left, 4 right
+  if (beam > 0.5) { // light on the road: before a car, and red behind one that brakes
+    float off = at.z * 2.0 - 1.0, side = 1.0 - off * off, u = part == 6 ? at.x : 1.0 - at.x;
+    o = vec4(c.rgb * side * side * pow(1.0 - u, 1.6) * smoothstep(0.0, 0.12, u) * smoothstep(0.6, 0.95, night) * (part == 6 ? 0.5 : float(on & 1)), 1.0); return;
+  }
+  float l = lit(world); vec3 paint = part == 9 && does.w > 0.5 && does.w < 2.5 ? spokes(c.rgb, at.xy * 2.0 - 1.0, wide.z) : c.rgb, k = mix(dusk(paint * l), paint * max(l, night), clamp(c.a, 0.0, 1.0));
+  if (part == 4 && does.w > 0.5) { // the lamps of a car: two round ones in front, two red ones behind, and the signals at its corners
+    bool front = does.w == 3.0, back = does.w == 4.0; float x = (at.x - 0.5) * wide.x, y = at.y * 0.14 - 0.075, z = (at.z - 0.5) * wide.y, soft = 0.004 + fwidth(z) + fwidth(y);
+    if (front) { float r = length(vec2(abs(z) - 0.13, y)); k = mix(k, vec3(0.02), smoothstep(0.052 + soft, 0.052, r)); k = mix(k, vec3(1.0, 0.98, 0.88) * mix(0.75, 1.0, night), smoothstep(0.04 + soft, 0.04, r)); }
+    if (back) k = mix(k, vec3(1.0, 0.13, 0.12) * ((on & 1) == 1 ? 1.0 : mix(0.3, 0.45, night)), smoothstep(soft, 0.0, max(abs(abs(z) - 0.14) - 0.042, abs(y) - 0.02)));
+    bool right = front || back ? z > 0.0 : does.w == 1.0; float edge = front || back ? abs(abs(z) - 0.2) - 0.012 : abs(abs(x) - 0.445) - 0.02;
+    if ((on & (right ? 4 : 2)) != 0) k = mix(k, vec3(1.0, 0.62, 0.1), smoothstep(soft, 0.0, max(edge, abs(y) - 0.022)) * step(0.45, fract(time * 1.7 + wide.z)));
+  }
+  if (part == 5 && does.w < 0.5) { // on its roof a light for each of its neurons: GO and HALT behind, LEFT, AHEAD and RIGHT in front
+    vec2 q = (at.xz - 0.5) * wide.xy; int n = int(does.y);
+    for (int j = 0; j < 5; j++) { float r = distance(q, j < 2 ? vec2(-0.07, float(j) * 0.1 - 0.05) : vec2(0.07, float(j - 3) * 0.09)), s = float((n >> (4 * j)) & 15) / 15.0; k = mix(k, mix(vec3(0.02), mix(ink, vec3(1.0), 0.6), s), smoothstep(0.034, 0.026, r)); }
+  }
+  o = vec4(far(k, world), 1.0);
 }`];
 
 // Light in the air: a soft beam that starts at `a` and fades on its way to `b`, always turned to the eye, or a patch on the ground.
@@ -182,25 +213,27 @@ void main() {
 
 // A city block's ground: street, kerb and yard are read off the position on the lattice, so blocks join without a seam.
 const GROUND = [`
-layout(location=0) in vec3 p; layout(location=1) in float face; layout(location=3) in vec3 at;
-uniform float spread, rim; out vec3 world; flat out float k;
+layout(location=0) in vec3 p; layout(location=1) in float face; layout(location=3) in vec3 at; // which block and its field; a bridge: from which crossing, and 20 or, along z, 40 and its length
+uniform float spread, rim; out vec3 world; flat out float k; flat out vec4 span;
 void main() {
-  float m = 1.0 + rim * 1.5; vec2 a = at.xy * 9.0 - m, b = at.xy * 9.0 + 9.0 + m; float top = rim > 0.5 ? 0.16 : 0.3;
-  world = vec3(mix(a.x, b.x, p.x), p.y * top - 0.02, mix(a.y, b.y, p.z)); k = at.z;
-  gl_Position = distance((a + b) * 0.5, mid) < spread ? vp * vec4(world, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
-}`, `in vec3 world; flat in float k; uniform float rim; ${PIXEL}
+  float m = 1.0 + rim * 1.5, low = -0.02; vec2 a = at.xy * 9.0 - m, b = at.xy * 9.0 + 9.0 + m; k = at.z; span = vec4(at.xy * 9.0, 0.0, 0.0);
+  if (k > 19.0) { span.w = step(39.0, k); span.z = (k - 20.0 - 20.0 * span.w) * 9.0; low = 0.16; vec2 from = vec2(1.0, -1.0), to = vec2(span.z - 1.0, 1.0); a = span.xy + (span.w > 0.5 ? from.yx : from); b = span.xy + (span.w > 0.5 ? to.yx : to); }
+  world = vec3(mix(a.x, b.x, p.x), mix(low, rim > 0.5 ? 0.14 : 0.28, p.y), mix(a.y, b.y, p.z));
+  gl_Position = distance((a + b) * 0.5, mid) < spread && !(rim > 0.5 && k > 19.0) ? vp * vec4(world, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+}`, `in vec3 world; flat in float k; flat in vec4 span; uniform float rim; ${PIXEL}
 void main() {
   vec3 c = vec3(0.96, 0.87, 0.66); float lamp = 0.0; // the shore
   if (rim < 0.5) {
     vec2 m = mod(world.xz + 4.5, 9.0) - 4.5, d = abs(m), soft = fwidth(world.xz); float near = min(d.x, d.y), end = max(d.x, d.y), wide = max(soft.x, soft.y), fine = clamp(1.3 - wide * 14.0, 0.0, 1.0);
+    bool south = d.x < d.y; if (span.z > 0.0) { south = span.w > 0.5; vec2 q = world.xz - span.xy; if (south) q = q.yx; near = abs(q.y); end = min(q.x, span.z - q.x); }
     vec3 yard = k > 11.5 ? vec3(0.8, 0.84, 0.96) : vec3(0.2, 0.6, 0.38);
     c = near < 0.8 ? vec3(0.13, 0.17, 0.4) * mix(1.7, 1.0, night) : near < 1.02 ? vec3(0.62, 0.68, 0.9) : yard;
-    vec2 run = d.x < d.y ? world.zx : world.xz; float dash = step(near, 0.04) * step(0.5, fract(run.x * 0.7)) * step(1.9, end);
-    dash += step(near, 0.74) * (step(abs(end - 1.3), 0.2) * step(0.5, fract((d.x < d.y ? m.x : m.y) * 3.3)) + step(abs(end - 1.66), 0.03)); // where people cross
+    vec2 run = south ? world.zx : world.xz; float dash = step(near, 0.04) * step(0.5, fract(run.x * 0.7)) * step(1.9, end);
+    dash += step(near, 0.74) * (step(abs(end - 1.3), 0.2) * step(0.5, fract((south ? m.x : m.y) * 3.3)) + step(abs(end - 1.66), 0.03)); // where people cross
     float grain = hash(floor(world.xz * 24.0)) - 0.5; vec2 slab = abs(fract(vec2(run.x * 4.5, (near - 0.8) * 9.1)) - 0.5); // seen from close by
     c *= 1.0 + fine * (near < 0.8 ? grain * 0.4 : near < 1.02 ? (near < 0.825 ? 0.35 : -0.35 * step(0.46, max(slab.x, slab.y)) + grain * 0.1) : grain * 0.6);
     c = mix(c, vec3(0.85, 0.88, 1.0) * (1.0 + grain * 0.3 * fine), dash * clamp(1.0 - wide * 5.0, 0.0, 1.0));
-    vec2 l = vec2(abs(fract(run.x / 4.5) - 0.5) * 4.5, near - 0.9); lamp = near < 1.6 ? exp(-dot(l, l) * 2.4) : 0.0; // one each half block, on both pavements
+    vec2 l = vec2(abs(fract(run.x / 4.5) - 0.5) * 4.5, near - 0.68); lamp = near < 1.6 ? exp(-dot(l, l) * 2.4) : 0.0; // one each half block, on both pavements
   }
   o = vec4(far(dusk(c * lit(world)) + mix(ink, vec3(1.0), 0.15) * lamp * smoothstep(0.5, 0.95, night) * 0.5, world), 1.0);
 }`];
@@ -308,8 +341,8 @@ void main() {
   o = vec4(far(ink * 0.03 + mix(ink, vec3(1.0), 0.25) * mark, world), 1.0);
 }`];
 
-/** What a loose part can do: swing like a crane's arm, rise like smoke, blink, hover, fly in a circle on two wings, flash when the radar passes, or spin like a rotor. */
-export const ACT = { swing: 1, rise: 2, blink: 3, hover: 4, wingR: 5, wingL: 6, echo: 7, spin: 8 };
+/** What a loose part can do: swing like a crane's arm, rise like smoke, blink, hover, flash when the radar passes, or spin like a rotor. */
+export const ACT = { swing: 1, rise: 2, blink: 3, hover: 4, echo: 7, spin: 8, wheel: 9 };
 
 /** `rows` are the names, `size` the width of the map of shadows. */
 export function makeGl(gl, rows, size) {
@@ -324,7 +357,7 @@ export function makeGl(gl, rows, size) {
     gl.linkProgram(p);
     const at = {}; // uniform locations, looked up once
     const u = (name) => (at[name] ??= gl.getUniformLocation(p, name));
-    gl.useProgram(p); gl.uniform1i(u('glyphs'), 0); gl.uniform1i(u('names'), 1); gl.uniform1i(u('shadows'), 2);
+    gl.useProgram(p); gl.uniform1i(u('glyphs'), 0); gl.uniform1i(u('names'), 1); gl.uniform1i(u('shadows'), 2); gl.uniform1i(u('poses'), 6); // lens.js has 3, 4 and 5
     return { use: () => gl.useProgram(p), u };
   };
 
@@ -377,7 +410,12 @@ export function makeGl(gl, rows, size) {
     buildings: (data) => instances(8, [[3, 2, gl.UNSIGNED_SHORT, 0], [4, 4, gl.UNSIGNED_BYTE, 4]]).set(data),
     parts: (data) => floats(3, 3, 3, 4, 2, 3).set(data),
     beams: (data) => floats(3, 3, 4, 4).set(data),
-    movers: (data) => floats(4, 4, 4, 3, 3).set(data),
+    movers: (data) => floats(4, 4, 3, 3).set(data),
+    /** The poses as a texture, 64 bodies in a row. Returns what sends them again. */
+    poses(data) {
+      const rows = data.length / 512; texture(6, gl.NEAREST, gl.NEAREST); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 128, rows);
+      return () => { gl.activeTexture(gl.TEXTURE6); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 128, rows, gl.RGBA, gl.FLOAT, data); };
+    },
     ground: (data) => floats(3).set(data),
     sign: (data) => floats(4, 3).set(data),
     fall: (data) => floats(4, 2).set(data),

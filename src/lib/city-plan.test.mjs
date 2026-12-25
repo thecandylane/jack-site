@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { LOTS, PITCH, pack, planCity } from './city-plan.mjs';
-import { along } from '../components/city/paths.js';
 import { heaven, phaseOf, weather } from '../components/city/sky.js';
 import { shapes } from '../components/city/lens.js';
 
@@ -32,44 +31,28 @@ test('the same catalog gives the same city, and dark windows are the quiet refs'
   for (const b of plan.buildings) assert.equal(b.lit, b.r.maturity !== 'quiet');
 });
 
-test('a car stands for a ref that gained stars and keeps to land', () => {
+test('a car stands for a ref that gained stars and lives on land', () => {
   const land = new Set(plan.blocks.map(([x, z]) => `${x},${z}`));
-  for (const [i, x0, z0, x1, z1] of plan.cars) {
-    assert.ok(plan.buildings[i].r.stats.star_delta_7d > 0);
-    for (let x = x0; x < x1; x++) for (let z = z0; z < z1; z++) assert.ok(land.has(`${x},${z}`));
-  }
+  for (const [i, x, z, stars] of plan.cars) { assert.ok(stars > 0 && plan.buildings[i].r.stats.star_delta_7d === stars); assert.ok(land.has(`${x},${z}`)); }
 });
 
-test('no car and no train ever drives through another', () => {
-  assert.ok(plan.lines.length > 1 && plan.cars.length > 60);
+test('no two train lines share a street on one level', () => {
+  assert.ok(plan.lines.length > 1 && plan.cars.length > 20);
   const streets = ({ loop: [x0, z0, x1, z1] }) => { const s = new Set(); for (let x = x0; x <= x1; x++) s.add(`${x},${z0}`).add(`${x},${z1}`); for (let z = z0; z <= z1; z++) s.add(`${x0},${z}`).add(`${x1},${z}`); return s; };
   for (const [i, a] of plan.lines.entries()) for (const b of plan.lines.slice(0, i)) if (a.level === b.level) { // on one level: no street and no crossing in common
     const there = streets(b); assert.ok(![...streets(a)].some((p) => there.has(p)), `${a.a}-${a.b} meets ${b.a}-${b.b}`);
   }
-  const apart = (p, q) => { // two boxes on the ground, 0.92 by 0.42: is there an axis that keeps them apart?
-    const x = q.x - p.x, z = q.z - p.z, c = Math.abs(p.dx * q.dx + p.dz * q.dz), s = Math.abs(p.dx * q.dz - p.dz * q.dx), long = 0.46, wide = 0.21;
-    return [p, q].some((a) => Math.abs(x * a.dx + z * a.dz) > long + long * c + wide * s || Math.abs(z * a.dx - x * a.dz) > wide + wide * c + long * s);
-  };
-  for (let s = 0; s < 1500; s += 1.37) {
-    const cells = new Map();
-    for (const [, x0, z0, x1, z1, start] of plan.cars) {
-      const p = along([x0, z0, x1, z1].map((v) => v * PITCH), -0.42, start + s, 0.9), i = Math.floor(p.x / 2), j = Math.floor(p.z / 2);
-      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of cells.get(`${i + a},${j + b}`) ?? []) assert.ok(apart(p, q), `two cars meet at ${p.x.toFixed(1)}, ${p.z.toFixed(1)} after ${s.toFixed(1)}`);
-      const key = `${i},${j}`; if (!cells.has(key)) cells.set(key, []); cells.get(key).push(p);
-    }
-  }
 });
 
-test('a way round a loop has no jumps and comes back to where it began', () => {
-  const loop = [9, 18, 36, 45], round = 2 * (27 + 27) - 8 * 0.42;
-  let last = along(loop, 0.42, 0, 0.4);
-  for (let s = 0.1; s <= round; s += 0.1) {
-    const p = along(loop, 0.42, s, 0.4);
-    assert.ok(Math.hypot(p.x - last.x, p.z - last.z) < 0.2, `a jump at ${s}`);
-    last = p;
+test('the bridges join every island to the town, and none of them crosses land', () => {
+  const land = new Set(plan.blocks.map(([x, z]) => `${x},${z}`)), near = (x, z) => [[0, 0], [-1, 0], [0, -1], [-1, -1]].map(([a, b]) => `${x + a},${z + b}`).filter((c) => land.has(c));
+  const way = new Map([...land].map((c) => { const [x, z] = c.split(',').map(Number); return [c, near(x, z).concat(near(x + 1, z + 1)).filter((o) => o !== c)]; }));
+  for (const [x, z, s, n] of plan.bridges) {
+    const ends = [near(x, z), near(x + (s ? 0 : n), z + (s ? n : 0))]; assert.ok(ends.every((e) => e.length), 'a bridge ends in the sea'); way.get(ends[0][0]).push(ends[1][0]); way.get(ends[1][0]).push(ends[0][0]);
+    for (let i = 1; i < n; i++) assert.equal(near(x + (s ? 0 : i), z + (s ? i : 0)).length, 0);
   }
-  const end = along(loop, 0.42, round, 0.4), first = along(loop, 0.42, 0, 0.4);
-  assert.ok(Math.hypot(end.x - first.x, end.z - first.z) < 0.01);
+  const line = [`${plan.town.x / PITCH},${plan.town.z / PITCH}`], seen = new Set(line); for (const c of line) for (const o of way.get(c)) if (!seen.has(o)) { seen.add(o); line.push(o); }
+  assert.equal(seen.size, land.size);
 });
 
 test('the newest names fall first, in rows the sky can hold, and never over the town', () => {

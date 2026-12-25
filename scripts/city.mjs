@@ -23,7 +23,7 @@ if (!process.argv.includes('--keep') || !fs.existsSync(`${OUT}/plan.json`)) {
     fs.writeFileSync(`${OUT}/names.json`, JSON.stringify({ ids: buildings.map((b) => b.r.id), topics: Object.values(plan.topics), topic: buildings.map((b) => topics.indexOf(b.topic)) }));
     delete plan.topics;
     fs.writeFileSync(`${OUT}/plan.json`, JSON.stringify(plan));
-    console.log(`city: ${plan.refs} buildings on ${plan.blocks.length} blocks, ${plan.w} x ${plan.d}, ${plan.lines.length} train lines, ${plan.cars.length} cars, ${plan.boats.length} boat routes, ${plan.cranes.length} cranes`);
+    console.log(`city: ${plan.refs} buildings on ${plan.blocks.length} blocks, ${plan.w} x ${plan.d}, ${plan.lines.length} train lines, ${plan.cars.length} cars, ${plan.bridges.length} bridges, ${plan.cranes.length} cranes`);
   } catch (e) {
     console.warn(`city: not updated (${e.message})${fs.existsSync(`${OUT}/plan.json`) ? ', the last one stays' : ''}`);
   }

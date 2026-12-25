@@ -1,16 +1,17 @@
 // The city of refs: one building for each ref. Scrolling the page flies the camera to the place a section is about; in
 // free flight the visitor steers. This file holds the camera, the pointer and the frame; gl.js draws, town.js and
-// traffic.js say what stands and what moves, and scripts/city.mjs planned all of it from ref-radar's catalog.
+// traffic.js build what stands and what moves, lib/city-life.mjs is the life in it, and scripts/city.mjs planned it all
+// from ref-radar's catalog.
 import { makeGl } from './gl';
 import { makeLens } from './lens';
 import { closeBy } from './near';
 import { beams as lights, plots, rgb, standing, parts, WALKERS, CRAFTS, LAMPS } from './town';
 import { traffic } from './traffic';
-import { along } from './paths';
 import { heaven, weather } from './sky';
 import { CRAFT, step, street } from '@/lib/city-craft.mjs';
+import { life, NEURONS } from '@/lib/city-life.mjs';
 
-const mix = (a, b, t) => a + (b - a) * t, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), smooth = (t) => t * t * (3 - 2 * t);
+const mix = (a, b, t) => a + (b - a) * t, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), smooth = (t) => t * t * (3 - 2 * t), short = (a) => Math.atan2(Math.sin(a), Math.cos(a)); // short: a turn, the short way round
 const ramp = (lo, hi, v) => smooth(clamp((v - lo) / (hi - lo), 0, 1));
 const RISE = 2200; // ms the city takes to rise on a first visit
 const CEILING = 250; // how high one can fly
@@ -40,14 +41,22 @@ export async function startCity(ui) {
   const top = (i) => (i >= 0 ? 0.3 + tall(i) : i < -1 ? (HIGH[town[-2 - i].key] ?? 3.6) - 0.8 : 0);
   const across = plan.w / plan.pitch, dry = new Set(plan.blocks.map(([x, z]) => z * across + x)), land = (x, z) => x >= 0 && x < plan.w && dry.has(Math.floor(z / plan.pitch) * across + Math.floor(x / plan.pitch));
   const shore = (x, z, by) => land(x - by, z - by) || land(x + by, z - by) || land(x - by, z + by) || land(x + by, z + by);
-  const world = { w: plan.w, d: plan.d, floor: (x, z) => { const i = cell(x, z); return i >= 0 ? 0.3 + Math.max(tall(i) + 0.3, tall(i) * 1.12) : i < -1 ? top(i) : shore(x, z, 0.99) ? 0.28 : shore(x, z, 2.4) ? 0.14 : 0; } }; // one may walk on the water
+  /** How high the roof or the ground is at a place, bridges and their rails too. One may walk on the water. */
+  const decks = plan.bridges.map(([x, z, s, n]) => [x, z, x + (s ? 0 : n), z + (s ? n : 0)].map((v) => v * plan.pitch));
+  function high(x, z) {
+    const i = cell(x, z); if (i !== -1) return i < -1 ? top(i) : 0.3 + Math.max(tall(i) + 0.3, tall(i) * 1.12); if (shore(x, z, 0.99)) return 0.28;
+    for (const [a, b, c, d] of decks) { const off = b === d ? (x > a + 0.9 && x < c - 0.9 ? Math.abs(z - b) : 9) : z > b + 0.9 && z < d - 0.9 ? Math.abs(x - a) : 9; if (off < 1.25) return off < 1 ? 0.28 : 0.6; }
+    return shore(x, z, 2.4) ? 0.14 : 0;
+  }
+  let around = []; // the cars near what the visitor steers: it can not drive through them
+  const roof = (x, z) => (around.some((c) => Math.abs((x - c.x) * c.dx + (z - c.z) * c.dz) < 0.56 && Math.abs((z - c.z) * c.dx - (x - c.x) * c.dz) < 0.31) ? 0.66 : 0), world = { w: plan.w, d: plan.d, floor: (x, z) => Math.max(high(x, z), roof(x, z)) };
   const spot = (i, up = 0) => [X(i) + 0.5, 0.3 + up, Z(i) + 0.5];
 
-  const { programs, cast, sheet, ...make } = makeGl(gl, plan.sky, coarse ? 2048 : 4096), { rides, walkers, boxes, beams: headlights } = traffic(plan, coarse ? 500 : 1400), { slabs, falls: streams } = weather(plan), [solid, light] = standing(plan, { spot, tall });
-  const buildings = make.buildings(bytes), things = make.parts(solid), beams = make.beams(light), movers = make.movers(boxes), roads = make.movers(headlights), found = make.beams(new Float32Array(0));
+  const { programs, cast, sheet, ...make } = makeGl(gl, plan.sky, coarse ? 2048 : 4096), living = life(plan, { people: coarse ? 500 : 1400 }), { rides, boxes, light: headlights } = traffic(plan, living), { slabs, falls: streams } = weather(plan), [solid, light] = standing(plan, { spot, tall });
+  const buildings = make.buildings(bytes), things = make.parts(solid), beams = make.beams(light), movers = make.movers(boxes), roads = make.movers(headlights), found = make.beams(new Float32Array(0)), send = make.poses(living.poses); send();
   const none = new Float32Array(0), close = { solid: make.parts(none), light: make.beams(none), letters: make.sign(none), x: 1e9, z: 0, ids: null }, skids = [], trail = { solid: make.parts(none), light: make.beams(none) };
-  const ground = make.ground(new Float32Array(plan.blocks.flat())), falls = make.fall(new Float32Array(streams)), clouds = make.cloud(new Float32Array(slabs));
-  for (const v of walkers) { const p = parts(); WALKERS[v.kind](p.on([0, 0, 0])); v.body = make.parts(p.data()); }
+  const ground = make.ground(new Float32Array([...plan.blocks, ...plan.bridges.map(([x, z, s, n]) => [x, z, (s ? 40 : 20) + n])].flat())), falls = make.fall(new Float32Array(streams)), clouds = make.cloud(new Float32Array(slabs));
+  const walkers = [living.rabbit, living.red]; for (const v of walkers) { const p = parts(); WALKERS[v.kind](p.on([0, 0, 0])); v.body = make.parts(p.data()); }
   const bodies = Object.fromEntries(Object.entries(CRAFTS).map(([kind, draw]) => { const p = parts(), l = lights(); draw(p.on([0, 0, 0]), (...at) => p.on(at), l.on([0, 0, 0])); return [kind, { solid: make.parts(p.data()), light: make.beams(l.data()) }]; }));
   const palette = new Float32Array(plan.fields.flatMap((f) => rgb(f.color)));
   let ink; const phosphor = () => { ink = rgb(getComputedStyle(root).getPropertyValue('--accent').trim()); }; phosphor(); // the switch in the bar turns the city too
@@ -86,7 +95,7 @@ export async function startCity(ui) {
 
   let ray, view; // ray: the direction a point of the screen looks in; view: the same for the sky's shader
   function matrix() {
-    const f = 1 / Math.tan(0.44), n = craft?.kind === 'foot' ? 0.1 : 0.4, z = 1500, asp = w / h, { yaw, pitch } = cam, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const f = 1 / Math.tan(0.44), n = craft?.kind === 'foot' || riding?.v.size ? 0.1 : 0.4, z = 1500, asp = w / h, { yaw, pitch } = cam, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     const cr = Math.cos(cam.roll), sr = Math.sin(cam.roll), F = [sy * cp, sp, -cy * cp], R0 = [cy, 0, sy], U0 = [-sy * sp, cp, cy * sp], R = R0.map((v, i) => v * cr - U0[i] * sr), U = U0.map((v, i) => v * cr + R0[i] * sr), dot = (a) => -(a[0] * cam.x + a[1] * cam.y + a[2] * cam.z);
     for (let c = 0; c < 4; c++) { const rx = c < 3 ? R[c] : dot(R), u = c < 3 ? U[c] : dot(U), fw = c < 3 ? F[c] : dot(F); vp[c * 4] = (f / asp) * rx + cam.sx * fw; vp[c * 4 + 1] = f * u + cam.sy * fw; vp[c * 4 + 2] = ((z + n) / (z - n)) * fw - (c === 3 ? (2 * z * n) / (z - n) : 0); vp[c * 4 + 3] = fw; }
     ray = (px, py) => { const a = (((px / w) * 2 - 1 - cam.sx) * asp) / f, b = (1 - (py / h) * 2 - cam.sy) / f; return [0, 1, 2].map((k) => F[k] + R[k] * a + U[k] * b); };
@@ -108,14 +117,13 @@ export async function startCity(ui) {
     }
     return { i: -1, t, cx, cz };
   }
-  const where = (v) => along(v.loop, v.lane, v.start + v.speed * time, v.bend);
   function find() {
     const foot = craft?.kind === 'foot'; hand.block = -1; hand.ride = null; if (hand.px < 0 && !foot) { hand.want = 0; return; }
     const [px, py] = hand.at = hand.px < 0 ? [w / 2, h * 0.47] : [hand.px, hand.py], d = ray(px, py), // a walker points with the middle of the view
       far = foot ? 15 : 1e9, tIn = d[1] < 0 ? Math.max(0, (24 - cam.y) / d[1]) : 0, x = cam.x + d[0] * tIn, y = cam.y + d[1] * tIn, z = cam.z + d[2] * tIn;
     const { i, t, cx, cz } = meets(x, y, z, d, far); hand.block = i;
     const depth = tIn + t; let best = coarse ? 26 : 15;
-    for (const v of rides) { const p = where(v), [x, y, q] = onScreen(p.x, v.y, p.z), gap = Math.hypot(x - px, y - py) - (v.wide ?? 0); if (q > 1 && q < Math.min(depth + 3, 150, far) && gap < best) { best = gap; hand.ride = v; } }
+    for (const v of rides) { const [x, y, q] = onScreen(v.x, v.y, v.z), gap = Math.hypot(x - px, y - py) - (v.wide ?? 0); if (q > 1 && q < Math.min(depth + 3, 150, far) && gap < best) { best = gap; hand.ride = v; } }
     if (hand.ride) hand.block = -1;
     if (hand.block >= 0) { const k = hand.up < 0.05 ? 1 : 0.3; hand.x = mix(hand.x, cx + 0.5, k); hand.z = mix(hand.z, cz + 0.5, k); }
     hand.want = hand.block >= 0 && !still && !craft ? 1 : 0;
@@ -126,7 +134,7 @@ export async function startCity(ui) {
   function say(v) {
     if (v.kind === 'rabbit') return 'Follow the white rabbit'; if (v.kind === 'person') return 'Look again';
     if (v.kind === 'train') return `${field[v.line.a].name} to ${field[v.line.b].name}: ${v.line.refs.toLocaleString('en-US')} refs belong to both`;
-    const id = names?.[v.ref]; return id && `${plain(id)} ${v.kind === 'car' ? 'gained stars this week' : 'is one of the newest refs'}`;
+    const id = names?.[v.ref]; return id && `${plain(id)} ${v.kind === 'car' ? `gained ${v.stars.toLocaleString('en-US')} star${v.stars === 1 ? '' : 's'} this week` : 'is one of the newest refs'}`;
   }
   function label() {
     const { tip } = ui, id = names?.[hand.block], place = town[-2 - hand.block], text = hand.ride ? say(hand.ride) : place ? place.name : id && plain(id);
@@ -134,22 +142,31 @@ export async function startCity(ui) {
     if (tip.textContent !== text) tip.textContent = text;
     const b = tip.getBoundingClientRect(); tip.style.transform = `translate(${clamp(hand.at[0] + 14, 8, Math.max(8, w - b.width - 8))}px, ${Math.max(60, hand.at[1] - 44)}px)`;
   }
+  const heading = (v) => (v.sits ? 0 : Math.atan2(v.dx, -v.dz)); // the rabbit sits before a door that looks to the front
   function board(v) {
-    if (!flying) fly(true); leave(); trip = null; hand.px = -1; riding = { v, yaw: 0, pitch: -0.24 };
-    if (v.kind === 'person' && !still) riding.spin = performance.now(); // the city stops and the view goes round
-    if (v.kind === 'rabbit') { if (still) dispatchEvent(new Event('rabbit')); else chase(v); }
+    if (!flying) fly(true); leave(); hand.px = -1; const now = performance.now(), ms = clamp(400 + Math.hypot(v.x - cam.x, v.y - cam.y, v.z - cam.z) * 12, 500, 1600);
+    riding = { v, yaw: 0, pitch: -0.24, way: cam.yaw + short(heading(v) - cam.yaw), near: 1, clock: 0, hot: [], rows: NEURONS.map(() => '.'.repeat(18)) }; trip = still ? null : { from: { ...cam }, at: now, ms, lift: 0 };
+    if (v.kind === 'person' && !still) riding.spin = now + ms * 0.7; // the city stops and the view goes round
+    if (v.kind === 'rabbit') { waits = 0; if (still) dispatchEvent(new Event('rabbit')); else living.call(); }
   }
-  /* ---- the rabbit: once followed, it runs to the Forge, waits there, and the terminal tells what is hidden on this site ---- */
-  let burrow = null; // where on its way it stops, and until when it waits
-  const pace2 = (v, speed) => { v.start += (v.speed - speed) * time; v.speed = speed; }; // another speed from the same spot
-  function chase(v) {
-    const [x0, z0, x1, z1] = v.loop, w2 = x1 - x0 - 2 * v.lane, d2 = z1 - z0 - 2 * v.lane, round = 2 * (w2 + d2), s = v.start + v.speed * time;
-    const left = ((2 * w2 + d2 + z1 - v.lane - (z0 + 9.5) - s) % round + round) % round; burrow = { at: s + left }; pace2(v, clamp(left / 6, 3, 13));
+  /** Once followed, the rabbit runs to the Forge, and the terminal tells what is hidden on this site. It sits there as long as that is open, and the view stays with it. */
+  let waits = 0;
+  function hop(dt) {
+    const v = living.rabbit; if (!v.sits) { waits = 0; return; } v.look = cam;
+    if (!waits) { waits = 2.5; if (riding?.v === v) dispatchEvent(new Event('rabbit')); } else if (!document.querySelector('.term-win') && (waits -= dt) <= 0) v.sits = false;
   }
-  function hop() {
-    const v = walkers[0], s = v.start + v.speed * time; if (!burrow) return;
-    if (burrow.until ? time > burrow.until : false) { burrow = null; pace2(v, 2.4); }
-    else if (!burrow.until && s >= burrow.at) { pace2(v, 0); burrow.until = time + 14; if (riding?.v === v) { riding = null; dispatchEvent(new Event('rabbit')); } }
+  const dial = (text) => { if (ui.dial.textContent !== text) ui.dial.textContent = text; };
+  /** The place of the town or the tallest ref at a crossing. */
+  function corner([x, z]) {
+    const at = [2, 1, 3].map((r) => [[r, r], [-r - 1, r], [r, -r - 1], [-r - 1, -r - 1]].map(([a, b]) => cell(x + a, z + b)).filter((i) => i !== -1)).find((l) => l.length)?.reduce((a, b) => (top(b) > top(a) ? b : a));
+    return at < -1 ? town[-2 - at].name : (names?.[at] && plain(names[at])) ?? '...';
+  }
+  /** Riding along with a car one sees into its head: what it wants, and each neuron in a row, a stroke for each time it fired. */
+  function think(dt) {
+    const { v, hot, rows } = riding, k = living.cars.indexOf(v) * NEURONS.length; for (const j of NEURONS.keys()) if (living.spark[k + j] === 1) hot[j] = true;
+    if ((riding.clock += dt) < 0.125) return; riding.clock = 0;
+    for (const j of rows.keys()) { rows[j] = rows[j].slice(1) + (hot[j] ? '|' : '.'); hot[j] = false; }
+    dial([names?.[v.ref] ? plain(names[v.ref]) : '', v.stay ? 'HAS ARRIVED' : `WANTS ${corner(v.to)}`, ...rows.map((r, j) => `${NEURONS[j].padEnd(5)} ${r}`)].map((l) => l.slice(0, 24)).join('\n'));
   }
   function enter() { // a click or a tap on the city
     if (hand.ride) { board(hand.ride); return; }
@@ -180,7 +197,9 @@ export async function startCity(ui) {
 
   function frame(now) {
     raf = 0; if (coarse && (odd ^= 1) && !still) { raf = requestAnimationFrame(frame); return; } // phones: 30 frames a second
-    const dt = Math.min(0.05, (now - last) / 1000 || 0.016), live = alive(); last = now; if (live) time += riding?.spin ? dt * 0.03 : dt; pace(dt); hop();
+    const dt = Math.min(0.05, (now - last) / 1000 || 0.016), live = alive(), flow = live ? dt * (riding?.spin ? 0.03 : 1) : 0; last = now; pace(dt);
+    if (live) { time += flow; living.step(flow, craft && { ...craft, ...(craft.kind === 'car' && { l: 0.47, w: 0.21, dx: Math.sin(craft.yaw), dz: -Math.cos(craft.yaw) }) }, high); send(); hop(flow); if (riding?.v.kind === 'car') think(flow); }
+    if (craft ? craft.kind === 'foot' : riding?.v.kind !== 'car') dial(''); around = craft ? living.cars.filter((c) => Math.abs(c.x - craft.x) + Math.abs(c.z - craft.z) < 3) : [];
     let busy = steer(dt), grow = LOG + 1; if (!flying) rail();
     if (born) {
       const t = Math.min(1, (now - born) / RISE), k = smooth(t); grow = mix(3, LOG + 1, t); busy = true;
@@ -189,9 +208,9 @@ export async function startCity(ui) {
     } else if (trip) {
       const t = clamp((now - trip.at) / trip.ms, 0, 1), k = smooth(t); busy = true;
       for (const a in goal) cam[a] = mix(trip.from[a], goal[a], k); cam.y += Math.sin(t * Math.PI) * trip.lift; if (t === 1) trip = null;
-    } else if (craft) Object.assign(cam, goal); // it moves smoothly by itself
+    } else if (craft || riding) Object.assign(cam, goal); // it moves smoothly by itself
     else {
-      const k = still && !flying ? 1 : 1 - Math.exp(-dt * (riding ? 5 : flying ? 14 : 5));
+      const k = still && !flying ? 1 : 1 - Math.exp(-dt * (flying ? 14 : 5));
       for (const a in goal) { const d = goal[a] - cam[a]; if (Math.abs(d) > (a[0] === 's' ? 0.0005 : 0.002)) { cam[a] += d * k; busy = true; } else cam[a] = goal[a]; }
     }
     matrix(); find();
@@ -254,7 +273,7 @@ export async function startCity(ui) {
     const body = craft && bodies[craft.kind], hold = () => put(craft.x, craft.y, craft.z, Math.sin(craft.yaw), -Math.cos(craft.yaw), craft.roll, craft.nose);
     p = use(programs.parts); put(0, 0, 0); things.draw(); close.solid.draw(); trail.solid.draw();
     if (body) { hold(); body.solid.draw(); }
-    for (const v of walkers) { const s = v.start + v.speed * time, at = where(v); put(at.x, 0.3 + (v.kind === 'rabbit' && v.speed ? Math.abs(Math.sin(s * 5)) * 0.09 : 0), at.z, at.dx, at.dz, 0, 0, v.size); v.body.draw(); }
+    for (const v of walkers) { put(v.x, 0.3 + v.lift, v.z, v.dx, v.dz, 0, 0, v.size); v.body.draw(); }
     p = use(programs.movers); gl.uniform1f(p.u('beam'), 0); movers.draw();
     p = use(programs.ground); gl.uniform1f(p.u('spread'), born ? Math.sqrt(2 ** grow) * 1.9 : 1e6);
     for (const rim of [0, 1]) { gl.uniform1f(p.u('rim'), rim); ground.draw(30); }
@@ -287,9 +306,11 @@ export async function startCity(ui) {
     if (craft) { const on = step(craft, held, dt, world); sit(craft, dt); return on || keys.size > 0; }
     if (keys.size) { riding = trip = null; const s = (9 + goal.y * 0.95) * (held('run') ? 2 : 1) * dt; move((held('f') - held('b')) * s, clamp(held('r') + held('R') - held('l') - held('L'), -1, 1) * s, (held('u') - held('d')) * s); return true; }
     if (!riding) return false;
-    if (riding.spin) { const t = Math.min(1, (performance.now() - riding.spin) / 6000); riding.yaw = smooth(t) * Math.PI * 2; if (t === 1) riding.spin = 0; }
-    const { v } = riding, p = where(v), way = Math.atan2(p.dx, -p.dz) + riding.yaw, yaw = cam.yaw + ((way - cam.yaw + Math.PI * 5) % (Math.PI * 2)) - Math.PI; // the short way round
-    Object.assign(goal, { x: p.x - Math.sin(yaw) * v.back, y: v.y + v.up, z: p.z + Math.cos(yaw) * v.back, yaw, pitch: riding.pitch }); return true;
+    if (riding.spin) { const t = clamp((performance.now() - riding.spin) / 6000, 0, 1); riding.yaw = smooth(t) * Math.PI * 2; if (t === 1) riding.spin = riding.yaw = 0; }
+    const { v } = riding; riding.way += short(heading(v) - riding.way) * (1 - Math.exp(-dt * 3.5)); const yaw = riding.way + riding.yaw, sx = Math.sin(yaw) * v.back, sz = Math.cos(yaw) * v.back;
+    let k = 0.25; while (k < 1 && high(v.x - sx * (k + 0.1), v.z + sz * (k + 0.1)) < v.y + v.up * k - 0.2) k += 0.05; // as far behind as the houses leave room
+    riding.near += (k - riding.near) * (1 - Math.exp(-dt * (k < riding.near ? 22 : 3))); const n = riding.near;
+    Object.assign(goal, { x: v.x - sx * n, y: v.y + v.up * n, z: v.z + sz * n, yaw, pitch: riding.pitch }); return true;
   }
   /** The camera of a craft: in the head of a walker, or behind the machine and never inside a building. */
   function sit(s, dt) {
@@ -297,23 +318,23 @@ export async function startCity(ui) {
     if (!fingers.size && Math.abs(s.v) > 1) s.look -= Math.sin(s.look / 2) * 2 * (1 - Math.exp(-dt * 1.2)); // on the move the view comes back behind it
     const slip = s.kind === 'car' && s.side ? Math.atan2(s.side, Math.max(1, Math.abs(s.v))) : 0; s.way += (s.yaw + slip * 0.7 - s.way) * (1 - Math.exp(-dt * c.ease)); // in a drift it looks to where the car goes
     const yaw = s.way + s.look, eye = s.y + c.up, to = (p) => [Math.sin(yaw) * Math.cos(p), Math.sin(p), -Math.cos(yaw) * Math.cos(p)], tilt = (up) => clamp(c.tilt + s.tip - up, -1.5, 0.6);
-    const room = (p) => { const [x, y, z] = to(p); let d = 0; while (d < s.far && world.floor(s.x - x * (d + 0.6), s.z - z * (d + 0.6)) < eye - y * (d + 0.6) - 0.25) d += 0.2; return d; };
+    const room = (p) => { const [x, y, z] = to(p); let d = 0; while (d < s.far && high(s.x - x * (d + 0.6), s.z - z * (d + 0.6)) < eye - y * (d + 0.6) - 0.25) d += 0.2; return d; };
     let up = 0; while (up < 1.2 && room(tilt(up)) < Math.min(s.far, c.back) * 0.7) up += 0.2; // with a wall behind it the camera looks over the roof
     s.rise += (up - s.rise) * (1 - Math.exp(-dt * 3)); const pitch = tilt(s.rise), free = room(pitch), [x, y, z] = to(pitch);
     s.near += (Math.min(free, s.far) - s.near) * (1 - Math.exp(-dt * (free < s.near ? 22 : 3)));
     Object.assign(goal, { x: s.x - x * s.near, y: Math.max(0.5, eye - y * s.near), z: s.z - z * s.near, yaw, pitch, roll: s.roll * c.lean });
     const text = `${s.kind === 'car' ? '' : `ALT ${String(Math.round(s.y * 10)).padStart(4, '0')} `}SPD ${String(Math.round(Math.abs(s.v) * 10)).padStart(3, '0')} HDG ${String(((Math.round((s.yaw * 180) / Math.PI) % 360) + 360) % 360).padStart(3, '0')}${Math.abs(slip) > 0.15 ? ` DRIFT ${String(Math.round(Math.abs(slip) * 57.3)).padStart(2, '0')}` : ''}`;
-    if (ui.dial.textContent !== text && ++ticks % 5 === 0) ui.dial.textContent = text;
+    if (++ticks % 5 === 0) dial(text);
   }
   let ticks = 0;
   /** Gets into one of WAYS, from wherever the view or the last craft is. */
   function take(kind) {
     fly(true); if (kind === (craft?.kind ?? 'look') && !riding) return; load(); hand.px = -1; riding = null; const c = CRAFT[kind], was = craft, from = { ...cam }; ui.mode(kind); craft = null; goal.roll = 0;
     if (!c) { Object.assign(goal, cam, { roll: 0 }); move(-6, 0, 3); wake(); return; }
-    const tip = cam.pitch - (c.back > 6 ? 0 : 0.16), ahead = [Math.sin(cam.yaw) * Math.cos(tip), Math.sin(tip), -Math.cos(cam.yaw) * Math.cos(tip)], s = { kind, x: cam.x, y: cam.y, z: cam.z, yaw: cam.yaw, v: 0, side: 0, vy: 0, turn: 0, roll: 0, nose: 0, look: 0, tip: 0, rise: 0, far: c.back, near: c.back };
+    const tip = cam.pitch - (c.back > 6 ? 0 : 0.16), ahead = [Math.sin(cam.yaw) * Math.cos(tip), Math.sin(tip), -Math.cos(cam.yaw) * Math.cos(tip)], s = { kind, r: c.r, x: cam.x, y: cam.y, z: cam.z, yaw: cam.yaw, v: 0, side: 0, vy: 0, turn: 0, roll: 0, nose: 0, look: 0, tip: 0, rise: 0, far: c.back, near: c.back };
     if (was) Object.assign(s, { x: was.x, y: was.y, z: was.z, yaw: was.yaw }); else { const t = kind === 'foot' || kind === 'car' ? clamp(ahead[1] < -0.04 ? cam.y / -ahead[1] : 20, 0, 75) : 9; s.x += ahead[0] * t; s.y += ahead[1] * t; s.z += ahead[2] * t; } // on the ground one lands where one looks
-    if (kind === 'foot' || kind === 'car') { if (!was || world.floor(s.x, s.z) > 0.3 || was.y > 1.5) { const p = street(plan, s.x, s.z, s.yaw, kind === 'car' ? 0.42 : 0.72); Object.assign(s, p); } s.y = world.floor(s.x, s.z); }
-    else { s.y = Math.max(s.y, world.floor(s.x, s.z) + (kind === 'jet' ? 9 : 1.5)); if (kind === 'jet') s.v = 44; }
+    if (kind === 'foot' || kind === 'car') { if (!was || world.floor(s.x, s.z) > 0.3 || was.y > 1.5) { const land = (x, z, yaw) => street(plan, x, z, yaw, kind === 'car' ? 0.42 : 0.84), at = land(s.x, s.z, s.yaw), all = [0, 1.3, -1.3, 2.6, -2.6, 3.9, -3.9].map((k) => land(at.x + Math.sin(at.yaw) * k, at.z - Math.cos(at.yaw) * k, at.yaw)), mid = (v) => Math.abs(((v + 4.5) % 9) - 4.5); Object.assign(s, all.find((p) => Math.max(mid(p.x), mid(p.z)) > 2.4 && living.cars.every((c) => Math.hypot(c.x - p.x, c.z - p.z) > 1.4)) ?? all[0]); } s.y = high(s.x, s.z); } // not on a crossing, and not on another car
+    else { s.y = Math.max(s.y, high(s.x, s.z) + (kind === 'jet' ? 9 : 1.5)); if (kind === 'jet') s.v = 44; }
     s.way = s.yaw; craft = s; sit(s, 0); const far = Math.hypot(goal.x - from.x, goal.y - from.y, goal.z - from.z); trip = still ? null : { from, at: performance.now(), ms: clamp(500 + far * 22, 700, 2400), lift: 0 }; wake();
   }
   const leave = () => { if (craft) { craft = null; goal.roll = 0; ui.mode('look'); } };
@@ -325,7 +346,7 @@ export async function startCity(ui) {
   /** A longer flight to a new view, over the roofs. */
   function travel(view) {
     fly(true); leave(); riding = null; const from = { ...cam }; Object.assign(goal, orbit(view), { sx: 0, sy: 0 });
-    goal.yaw = from.yaw + ((goal.yaw - from.yaw + Math.PI * 5) % (Math.PI * 2)) - Math.PI;
+    goal.yaw = from.yaw + short(goal.yaw - from.yaw);
     const far = Math.hypot(goal.x - from.x, goal.z - from.z); if (still) Object.assign(cam, goal); else trip = { from, at: performance.now(), ms: 700 + far * 7, lift: far * 0.16 }; wake();
   }
 
