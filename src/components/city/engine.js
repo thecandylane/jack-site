@@ -2,7 +2,9 @@
 // free flight the visitor steers. This file holds the camera, the pointer and the frame; gl.js draws, town.js and
 // traffic.js say what stands and what moves, and scripts/city.mjs planned all of it from ref-radar's catalog.
 import { makeGl } from './gl';
-import { plots, rgb, standing, parts, WALKERS, CRAFTS, SPOT } from './town';
+import { makeLens } from './lens';
+import { closeBy } from './near';
+import { plots, rgb, standing, parts, WALKERS, CRAFTS } from './town';
 import { traffic } from './traffic';
 import { along } from './paths';
 import { heaven, weather } from './sky';
@@ -23,10 +25,10 @@ const nightAt = (date) => { const h = date.getHours() + date.getMinutes() / 60; 
 /** Starts the city on the elements City.js made, and returns what the page and the terminal can ask of it. */
 export async function startCity(ui) {
   const root = document.documentElement, cv = ui.canvas, off = new AbortController();
-  const gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches, coarse = matchMedia('(pointer: coarse)').matches; // coarse: a phone, which gets less of everything
+  const gl = cv.getContext('webgl2', { antialias: coarse, alpha: false, powerPreference: 'high-performance' });
   if (!gl) return null;
   const [plan, bytes] = await Promise.all([fetch('/city/plan.json').then((r) => r.json()), fetch('/city/buildings.bin').then((r) => r.arrayBuffer()), document.fonts.load('32px Temple8').catch(() => {})]);
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches, coarse = matchMedia('(pointer: coarse)').matches;
   const on = (el, type, fn, opts) => el.addEventListener(type, fn, { signal: off.signal, ...opts });
 
   /* ---- what stands where: `at` holds a building for each cell, or -2 and below for the town's plots ---- */
@@ -41,15 +43,18 @@ export async function startCity(ui) {
   const world = { w: plan.w, d: plan.d, floor: (x, z) => { const i = cell(x, z); return i >= 0 ? 0.3 + Math.max(tall(i) + 0.3, tall(i) * 1.12) : i < -1 ? top(i) : shore(x, z, 0.99) ? 0.28 : shore(x, z, 2.4) ? 0.14 : 0; } }; // one may walk on the water
   const spot = (i, up = 0) => [X(i) + 0.5, 0.3 + up, Z(i) + 0.5];
 
-  const { programs, ...make } = makeGl(gl, plan.sky), { rides, walkers, boxes } = traffic(plan), { slabs, falls: streams } = weather(plan), [solid, light] = standing(plan, { spot, tall });
-  const buildings = make.buildings(bytes), things = make.parts(solid), beams = make.parts(light), movers = make.movers(boxes), found = make.parts(new Float32Array(0));
+  const { programs, cast, sheet, ...make } = makeGl(gl, plan.sky, coarse ? 2048 : 4096), { rides, walkers, boxes, beams: headlights } = traffic(plan, coarse ? 500 : 1400), { slabs, falls: streams } = weather(plan), [solid, light] = standing(plan, { spot, tall });
+  const buildings = make.buildings(bytes), things = make.parts(solid), beams = make.parts(light), movers = make.movers(boxes), roads = make.movers(headlights), found = make.parts(new Float32Array(0));
+  const none = new Float32Array(0), close = { solid: make.parts(none), light: make.parts(none), letters: make.sign(none), x: 1e9, z: 0, ids: null };
   const ground = make.ground(new Float32Array(plan.blocks.flat())), falls = make.fall(new Float32Array(streams)), clouds = make.cloud(new Float32Array(slabs));
   for (const v of walkers) { const p = parts(); WALKERS[v.kind](p.on([0, 0, 0])); v.body = make.parts(p.data()); }
   const bodies = Object.fromEntries(Object.entries(CRAFTS).map(([kind, draw]) => { const p = parts(), l = parts(); draw(p.on([0, 0, 0]), (...at) => p.on(at), l.on([0, 0, 0])); return [kind, { solid: make.parts(p.data()), light: make.parts(l.data()) }]; }));
-  const under = (() => { const p = parts(); SPOT(p.on([0, 0, 0])); return make.parts(p.data()); })();
   const palette = new Float32Array(plan.fields.flatMap((f) => rgb(f.color)));
   let ink; const phosphor = () => { ink = rgb(getComputedStyle(root).getPropertyValue('--accent').trim()); }; phosphor(); // the switch in the bar turns the city too
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.CULL_FACE); gl.blendFunc(gl.ONE, gl.ONE);
+
+  const letters = () => 8 * Math.max(1, Math.round(ratio)) * +ascii; let lens, ascii = false; // the size of a letter, when the view is one of letters
+  const small = (i) => ({ wide: 0.8 + 0.16 * (((raw.getUint8(i * 8 + 7) / 255) * 7) % 1), eaves: raw.getUint8(i * 8 + 6) % 4 ? 9 : tall(i) * 0.6 }); // the same sums as in gl.js
 
   /* ---- the camera: where it is and where it wants to be ---- */
   let w = 1, h = 1, narrow = false, ratio = Math.min(devicePixelRatio, 2), stops = [], flying = false, riding = null, craft = null, trip = null, aim, time = 0;
@@ -191,27 +196,47 @@ export async function startCity(ui) {
   /** Fewer pixels when a second of frames came too slowly. */
   function pace(dt) { slow += dt; if (++seen < 60) return; if (slow / seen > (coarse ? 0.045 : 0.024) && ratio > 1) { ratio = Math.max(1, ratio - 0.5); measure(); } slow = seen = 0; }
 
+  /** Street lamps and names over the doors, near the ground only. */
+  function closer() {
+    if (cam.y > 34) { if (close.x < 1e9) { close.x = 1e9; for (const k of ['solid', 'light', 'letters']) close[k].set(none); } return; }
+    if (Math.hypot(cam.x - close.x, cam.z - close.z) < 5 && close.ids === names) return; Object.assign(close, { x: cam.x, z: cam.z, ids: names });
+    const got = closeBy(plan, cam, { cell, wide: (i) => small(i).wide, eaves: (i) => small(i).eaves, name: names && ((i) => names[i]?.replace(/^\w+:/, '').split('/').pop()) }); for (const k in got) close[k].set(got[k]);
+  }
+  /** The map of shadows, again when the sun or the moon has moved on. */
+  let castAt = '', shadow = new Float32Array(16);
+  function shade([x, y, z]) {
+    const key = [x, y, z].map((v) => v.toFixed(2)).join(); if (key === castAt) return; castAt = key;
+    const flat = Math.hypot(x, z), R = [z / flat, 0, -x / flat], U = [-x * y / flat, flat, -z * y / flat], L = [-x, -y, -z], ends = []; for (const a of [-4, plan.w + 4]) for (const b of [0, 27]) for (const c of [-4, plan.d + 4]) ends.push([a, b, c]);
+    for (const [row, A] of [R, U, L].entries()) { const s = ends.map((e) => e[0] * A[0] + e[1] * A[1] + e[2] * A[2]), lo = Math.min(...s), hi = Math.max(...s); for (let c = 0; c < 3; c++) shadow[c * 4 + row] = (2 * A[c]) / (hi - lo); shadow[12 + row] = -(hi + lo) / (hi - lo); } shadow[15] = 1;
+    cast(() => {
+      let p = programs.castBuildings; p.use(); gl.uniformMatrix4fv(p.u('vp'), false, shadow); gl.uniform1f(p.u('grow'), LOG + 1); gl.uniform3f(p.u('hand'), 0, 0, 0); buildings.draw(60);
+      p = programs.castParts; p.use(); gl.uniformMatrix4fv(p.u('vp'), false, shadow); gl.uniform1f(p.u('grow'), 1); gl.uniform1f(p.u('solid'), 1); gl.uniform3f(p.u('stand'), 0, 0, 0); gl.uniform2f(p.u('way'), 1, 0); gl.uniform3f(p.u('tilt'), 0, 0, 1); things.draw();
+    });
+  }
+
   function draw(grow) {
-    const over = heaven(new Date(), [10, 22][sky]), night = mix(0.45, 1, sky ?? nightAt(new Date())), haze = ink.map((v) => v * mix(0.42, 0.09, night)), up = born ? clamp((grow - LOG + 2) / 3, 0, 1) : 1;
-    const use = (p) => { p.use(); gl.uniformMatrix4fv(p.u('vp'), false, vp); gl.uniform3f(p.u('eye'), cam.x, cam.y, cam.z); gl.uniform3fv(p.u('haze'), haze); gl.uniform3fv(p.u('ink'), ink); gl.uniform1f(p.u('sharp'), view.sharp); gl.uniform1f(p.u('night'), night); gl.uniform1f(p.u('time'), time); gl.uniform1f(p.u('grow'), up); gl.uniform2f(p.u('mid'), plan.w / 2, plan.d / 2); return p; };
+    const over = heaven(new Date(), [10, 22][sky]); shade(over.light); closer(); const through = !coarse || ascii; if (through) (lens ??= makeLens(gl, { samples: coarse ? 0 : 4, sheet })).begin(); else gl.viewport(0, 0, cv.width, cv.height);
+    const lamp = craft ? [craft.x, craft.z, { foot: 0.13, car: 0.62, helicopter: 0.95, jet: 1.2 }[craft.kind], craft.y + 0.02] : [0, 0, 0, -9]; // what the visitor steers darkens the ground under it
+    const night = mix(0.45, 1, sky ?? nightAt(new Date())), haze = ink.map((v) => v * mix(0.42, 0.09, night)), up = born ? clamp((grow - LOG + 2) / 3, 0, 1) : 1;
+    const use = (p) => { p.use(); gl.uniformMatrix4fv(p.u('vp'), false, vp); gl.uniform3f(p.u('eye'), cam.x, cam.y, cam.z); gl.uniform3fv(p.u('haze'), haze); gl.uniform3fv(p.u('ink'), ink); gl.uniform1f(p.u('sharp'), view.sharp); gl.uniform1f(p.u('night'), night); gl.uniform1f(p.u('time'), time); gl.uniform1f(p.u('grow'), up); gl.uniform2f(p.u('mid'), plan.w / 2, plan.d / 2); gl.uniformMatrix4fv(p.u('fromSun'), false, shadow); gl.uniform3fv(p.u('orb'), over.light); gl.uniform4fv(p.u('under'), lamp); gl.uniform1f(p.u('full'), +(up === 1)); return p; };
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     let p = use(programs.buildings); gl.uniform1f(p.u('grow'), grow); gl.uniform3fv(p.u('pal'), palette); gl.uniform3f(p.u('hand'), hand.x, hand.z, hand.up); gl.uniform1f(p.u('pick'), craft?.kind === 'foot' ? -1 : hand.block); buildings.draw(60);
     const put = (x, y, z, dx = 1, dz = 0, roll = 0, nose = 0, size = 1) => { gl.uniform3f(p.u('stand'), x, y, z); gl.uniform2f(p.u('way'), dx, dz); gl.uniform3f(p.u('tilt'), roll, nose, size); };
     const body = craft && bodies[craft.kind], hold = () => put(craft.x, craft.y, craft.z, Math.sin(craft.yaw), -Math.cos(craft.yaw), craft.roll, craft.nose);
-    p = use(programs.parts); gl.uniform1f(p.u('beam'), 0); put(0, 0, 0); things.draw();
-    if (body) { hold(); body.solid.draw(); put(craft.x, world.floor(craft.x, craft.z) + 0.03, craft.z, Math.sin(craft.yaw), -Math.cos(craft.yaw)); under.draw(); }
+    p = use(programs.parts); gl.uniform1f(p.u('beam'), 0); put(0, 0, 0); things.draw(); close.solid.draw();
+    if (body) { hold(); body.solid.draw(); }
     for (const v of walkers) { const s = v.start + v.speed * time, at = where(v), size = craft?.kind === 'foot' ? mix(0.42, 1, ramp(4, 40, Math.hypot(at.x - cam.x, at.z - cam.z))) : 1; put(at.x, 0.31 + (v.kind === 'rabbit' && v.speed ? Math.abs(Math.sin(s * 1.5)) * 0.55 : 0) * size, at.z, at.dx, at.dz, 0, 0, size); v.body.draw(); } // large enough to find from the air, as large as the others for a walker
-    use(programs.movers); movers.draw();
-    p = use(programs.ground); gl.uniform1f(p.u('grow'), born ? Math.sqrt(2 ** grow) * 1.9 : 1e6);
+    p = use(programs.movers); gl.uniform1f(p.u('beam'), 0); movers.draw();
+    p = use(programs.ground); gl.uniform1f(p.u('spread'), born ? Math.sqrt(2 ** grow) * 1.9 : 1e6);
     for (const rim of [0, 1]) { gl.uniform1f(p.u('rim'), rim); ground.draw(); }
-    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.CULL_FACE); use(programs.sign); close.letters.draw(6);
     const orbs = () => { gl.uniform3fv(p.u('sun'), over.sun); gl.uniform3fv(p.u('moon'), over.moon); gl.uniform1f(p.u('phase'), over.phase); };
     use(programs.cloud); clouds.draw();
     p = use(programs.sea); orbs(); make.plain();
     p = use(programs.sky); orbs(); for (const k of ['ahead', 'across', 'above']) gl.uniform3fv(p.u(k), view[k]); make.plain();
-    gl.enable(gl.BLEND); gl.depthMask(false); use(programs.fall); falls.draw(6); gl.enable(gl.CULL_FACE);
-    p = use(programs.parts); gl.uniform1f(p.u('beam'), 1); if (body) { hold(); body.light.draw(); } put(0, 0, 0); beams.draw(); gl.uniform1f(p.u('night'), 1); found.draw();
-    gl.disable(gl.BLEND); gl.depthMask(true);
+    gl.enable(gl.BLEND); gl.depthMask(false); use(programs.fall); falls.draw(6); gl.enable(gl.CULL_FACE); p = use(programs.movers); gl.uniform1f(p.u('beam'), 1); roads.draw();
+    p = use(programs.parts); gl.uniform1f(p.u('beam'), 1); if (body) { hold(); body.light.draw(); } put(0, 0, 0); beams.draw(); if (night > 0.8) close.light.draw(); gl.uniform1f(p.u('night'), 1); found.draw();
+    gl.disable(gl.BLEND); gl.depthMask(true); if (through) lens.end(letters());
   }
   function wake() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
   function settle() { if (born) { born = 0; ui.count.textContent = count; root.classList.remove('start'); wake(); } }
@@ -338,9 +363,10 @@ export async function startCity(ui) {
     } else wake();
     return hits.length;
   }
+  const inLetters = (on = !ascii) => { ascii = on; ui.ascii(on); wake(); return on; };
   const setSky = (mode) => { sky = { day: 0, night: 1 }[mode] ?? null; wake(); };
 
   measure(); rail(); Object.assign(cam, goal); root.classList.add('map'); document.fonts.ready.then(() => { measure(); wake(); }); wake();
   const asked1 = location.hash.match(/^#go\/([\w-]+)$/); if (asked1) { settle(); go(asked1[1]); }
-  return { go, light: shine, sky: setSky, stop, names: views.map((v) => v.key), look: () => ({ ...cam, time, ratio, flying, riding: riding?.v.kind, craft: craft && { ...craft } }) };
+  return { go, light: shine, sky: setSky, ascii: inLetters, stop, names: views.map((v) => v.key), look: () => ({ ...cam, time, ratio, flying, riding: riding?.v.kind, craft: craft && { ...craft } }) };
 }

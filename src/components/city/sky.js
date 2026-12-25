@@ -13,10 +13,12 @@ function low(p) {
   return [Math.sin(yaw) * Math.cos(up), Math.sin(up), -Math.cos(yaw) * Math.cos(up)];
 }
 
-/** Where the sun and the moon are at an hour of the visitor's day. A full moon rises when the sun sets, a new one goes with the sun. */
+/** Where the sun and the moon are at an hour of the visitor's day. A full moon rises when the sun sets, a new one goes with the sun. The
+    `light` comes from the one that is up, but from higher, or the shadows would never end. */
 export function heaven(date, hour = date.getHours() + date.getMinutes() / 60) {
   const phase = phaseOf(date), since = (h) => (((h % 24) + 24) % 24) / 12.2;
-  return { sun: low(since(hour - 6.2)), moon: low(since(hour - 6.2 - phase * 24)), phase };
+  const sun = low(since(hour - 6.2)), moon = low(since(hour - 6.2 - phase * 24)), [x, , z] = sun[1] > -0.1 ? sun : moon[1] > -0.1 ? moon : [-0.6, 0, -0.8], long = Math.hypot(x, 0.85, z);
+  return { sun, moon, phase, light: [x / long, 0.85 / long, z / long] };
 }
 
 /**

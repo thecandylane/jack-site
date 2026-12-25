@@ -137,9 +137,6 @@ export const CRAFTS = {
     for (const z of [-0.14, 0.14]) { b(0.46, 0.13, z, 0.04, 0.05, 0.09, '#fff3c4', { glow: 1 }); b(-0.47, 0.13, z, 0.02, 0.05, 0.1, '#ff2a4a', { glow: 1 }); light(1.7, 0.03, z * 1.6, 2.4, 0.02, 0.5, '#fff3c4', { glow: 0.22 }); }
   },
 };
-/** The dark spot on the ground under a craft. */
-export const SPOT = (b) => { b(0, 0, 0, 1.5, 0.01, 0.8, '#000000'); b(0, 0, 0, 0.9, 0.011, 1.3, '#000000'); };
-
 /** The middle of each plot, in the order of PLACES. */
 export const plots = (plan) => PLACES.map((p, i) => ({ ...p, x: plan.town.x + (i % plan.town.w) * plan.pitch + 4.5, z: plan.town.z + Math.floor(i / plan.town.w) * plan.pitch + 4.5 }));
 
@@ -148,7 +145,7 @@ export function standing(plan, { spot, tall }) {
   const solid = parts(), light = parts();
   for (let i = 0; i < 14; i++) plan.trees.push([plan.town.x + (plan.town.w - 1) * plan.pitch + 1 + (i * 5) % 7, plan.town.z + (plan.town.d - 1) * plan.pitch + 1 + (i * 3) % 7]); // the last block is a park
   for (const p of plots(plan)) { const b = solid.on([p.x, 0.3, p.z]); DRAW[p.key]((x, y, z, w, h, d, color, more) => b(x, y, z, w, h, d, color, { glow: 0.62, ...more }), light.on([p.x, 0.3, p.z])); } // the only things here in colours of their own
-  for (const [x, z] of plan.trees) { const s = 0.8 + ((x * 7 + z * 13) % 5) / 10; solid.on([x + 0.5, 0.3, z + 0.5])(0, 0, 0, 0.75 * s, 1.25 * s, 0.75 * s, (x + z) % 3 ? '#2fae66' : '#5cc95a', { tx: 0.15, tz: 0.15, yaw: x + z }); }
+  for (const [x, z] of plan.trees) { const s = 0.8 + ((x * 7 + z * 13) % 5) / 10, b = solid.on([x + 0.5, 0.3, z + 0.5]), color = (x + z) % 3 ? '#3cc474' : '#6ad568'; b(0, 0, 0, 0.09, 0.3 * s, 0.09, '#8d6a42'); for (const [y, wide, high] of [[0.24, 0.72, 0.62], [0.6, 0.54, 0.52], [0.92, 0.34, 0.42]]) b(0, y * s, 0, wide * s, high * s, wide * s, color, { tx: 0.12, tz: 0.12, yaw: x + z + y * 2 }); }
 
   for (const i of plan.cranes) {
     const b = solid.on([...spot(i, tall(i))]), k = (i % 63) / 10, swing = { act: ACT.swing, k };

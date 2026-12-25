@@ -3,6 +3,7 @@ import test from 'node:test';
 import { LOTS, PITCH, pack, planCity } from './city-plan.mjs';
 import { along } from '../components/city/paths.js';
 import { heaven, phaseOf, weather } from '../components/city/sky.js';
+import { shapes } from '../components/city/lens.js';
 
 const now = Date.parse('2026-12-24T00:00:00Z');
 const topics = [['agents', 'ai'], ['robots', 'ai'], ['recon', 'cybersecurity'], ['soil', 'earth'], ['paint', 'creative']];
@@ -85,4 +86,22 @@ test('the moon has its real phase, and a full one is up at night', () => {
   assert.ok(near(phaseOf(new Date('2025-03-14T06:55:00Z')), 0.5));
   const full = new Date('2025-03-14T06:55:00Z'), up = (v) => v[1] > 0;
   assert.ok(up(heaven(full, 23).moon) && !up(heaven(full, 23).sun) && up(heaven(full, 12).sun) && !up(heaven(full, 12).moon));
+});
+
+test('the light comes from above at every hour', () => {
+  for (let hour = 0; hour < 24; hour++) {
+    const { light } = heaven(new Date(now), hour);
+    assert.ok(Math.abs(Math.hypot(...light) - 1) < 1e-9 && light[1] > 0.5 && Math.hypot(light[0], light[2]) > 0.05, `${hour}: ${light}`);
+  }
+});
+
+test('the view in letters takes the letter that fills the same parts of its cell', () => {
+  // 64 made-up letters of 12 x 12 pixels, one for each way to fill 2 x 3 parts: bit 0 is at the lower left, as on the screen
+  const width = 8 * 12, data = new Uint8ClampedArray(width * 8 * 12 * 4);
+  for (let y = 0; y < 96; y++) for (let x = 0; x < 96; x++) {
+    const letter = Math.floor(y / 12) * 8 + Math.floor(x / 12), part = (2 - Math.floor((y % 12) / 4)) * 2 + Math.floor((x % 12) / 6);
+    if ((letter >> part) & 1) data[(y * width + x) * 4] = 255;
+  }
+  const table = shapes({ data, width }, 8, 8);
+  for (let letter = 0; letter < 64; letter++) assert.equal(table[[0, 1, 2, 3, 4, 5].reduce((n, i) => n | (((letter >> i) & 1) * 3) << (2 * i), 0)], letter);
 });
