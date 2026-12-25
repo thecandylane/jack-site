@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { SCALE, STEPS, noteAt } from '@/lib/air/hands';
+import { CHORDS, SCALE, STEPS, noteAt } from '@/lib/air/hands';
 import { nameOf } from '@/lib/air/guitar';
 
 const TYPED = ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote'];
@@ -13,7 +13,7 @@ export default function Neck({ now, lefty, act }) {
   useEffect(() => {
     const press = (e) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
-      const i = TYPED.indexOf(e.code), chord = /^Digit[0-5]$/.test(e.code) ? +e.code.at(-1) : -1;
+      const i = TYPED.indexOf(e.code), chord = /^Digit\d$/.test(e.code) && +e.code.at(-1) <= CHORDS.length ? +e.code.at(-1) : -1;
       if (e.key === 'Shift') { if (!e.target.closest?.('[role="slider"]')) act.bend(2, 200); } // on a knob, Shift turns it finer
       else if (e.code === 'KeyZ' || e.code === 'KeyX') setOctave(e.code === 'KeyX' ? 1 : 0);
       else if (chord >= 0) act.chord(chord ? chord - 1 : null);

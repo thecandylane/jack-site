@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CHORDS, TUNING, createPlayer, noteAt, notesOf, rake } from '@/lib/air/hands';
+import { CHORDS, NEAR, createPlayer, noteAt, notesOf, rake } from '@/lib/air/hands';
 import { DEFAULT, advice, cameraError, guitarBoard, nameOf } from '@/lib/air/guitar';
 import { chainOf, dropModule, editModule, fitCode, packPatch, setChain, unpackPatch } from '@/lib/music/patch';
 import { programOf } from '@/lib/music/faust';
@@ -87,7 +87,7 @@ export default function Air() {
   }, []);
   const loud = (v) => { setVolume(v); audio.current?.engine?.volume(v); };
   const strum = (engine, chord, dir, speed, strings) => {
-    const hit = Math.min(1, 0.25 + speed / 16) * (dir === 'up' ? 0.8 : 1); // a hand on its way back up is heard as a soft stroke
+    const hit = Math.min(1, 0.35 + speed / 10) * (dir === 'up' ? 0.8 : 1); // a hand on its way back up is heard as a soft stroke
     for (const s of rake(notesOf(chord), { dir, speed, strings })) engine.noteOn(s.note, hit, s.after);
   };
 
@@ -164,7 +164,7 @@ export default function Air() {
       if (data.error) return stop(`The hand tracker stopped: ${data.error}. Press start to try again.`);
       const { hands, t } = data, f = player.frame(hands, t), p = f.played;
       if (p?.kind === 'strum') strum(engine, p.chord, p.dir, p.speed, p.strings);
-      if (p?.kind === 'pick') engine.noteOn(p.note, Math.min(1, 0.4 + p.speed / 12));
+      if (p?.kind === 'pick') engine.noteOn(p.note, Math.min(1, 0.55 + p.speed / 10));
       if (p?.kind === 'slur') engine.slur(p.note);
       if (f.bend !== bend || p?.kind === 'pick') engine.bend(bend = f.bend);
       if (f.away && !away) engine.mute();
@@ -178,7 +178,7 @@ export default function Air() {
       r.last = done; r.hands = hands;
       if (f.sees.fret) push(r.lost, f.sees.strum ? 0 : 1);
       setNow((n) => {
-        const step = f.single ? f.step : null, chord = f.single || !f.neck ? null : f.zone, up = Math.round(f.bend * 10) / 10;
+        const step = f.single ? f.place : null, chord = f.single || !f.neck ? null : f.chord, up = Math.round(f.bend * 10) / 10;
         return n.step === step && n.chord === chord && n.bend === up ? n : { step, chord, bend: up };
       });
       setLefty(f.lefty);
@@ -288,7 +288,7 @@ export default function Air() {
                 <li>Finding your hands: {ms(lag.find)}, measured.</li>
                 <li>Page to speaker: {ms(lag.out)}, {lag.whole ? 'as the browser reports it.' : 'and this browser leaves part of it out.'}</li>
                 <li>Not known: the time inside the camera, and in wireless headphones.</li>
-                <li>Pictures read: {Math.round(1000 / lag.every)} a second. A strum can wait {ms(lag.every)} for the next one. The page looks up to {TUNING.lead} ms ahead to win some of this back.</li>
+                <li>Pictures read: {Math.round(1000 / lag.every)} a second. A strum can wait {ms(lag.every)} for the next one. A down stroke plays as soon as your hand sets off, which wins some of this back.</li>
               </ul>
             </div>
           )}
@@ -303,12 +303,12 @@ export default function Air() {
           <li><b>Stand back</b> so that both arms fit in the picture, with a lot of light in front of you. In little light a fast hand blurs, and the page loses it.</li>
           <li><b>Nothing to set:</b> play chords or single notes, right-handed or left-handed, and the page follows. All its chords and notes belong together.</li>
           <li><b>The neck</b> is drawn between your hands. It is as long as your longest reach so far. Drop both hands for a second to stop the sound and measure it again.</li>
-          <li><b>Chords:</b> strum wide. The place of the other hand on the neck picks the chord, not the shape of your fingers. A lighter strum rings fewer strings.</li>
-          <li><b>Single notes:</b> pick with small moves and let the other hand travel: low notes are far from you, high ones close.</li>
-          <li><b>More notes:</b> a second, third or fourth stretched finger goes one note up the scale each. Change fingers without picking to slur.</li>
+          <li><b>Chords:</b> hold the shape of {CHORDS.map((c) => c.name).join(', ').replace(/, (\w+)$/, ' or $1')} and strum fast. The page learnt these shapes from one player’s hand, so it still mixes up similar ones. Close to your body the place of the hand picks {NEAR.map((i) => CHORDS[i].name).join(' or ')}, whatever its shape. A lighter strum rings fewer strings.</li>
+          <li><b>Single notes:</b> pick downwards with your thumb, slower than a strum, and let the other hand travel: low notes are far from you, high ones close.</li>
+          <li><b>Slide:</b> move the neck hand on while a note rings.</li>
           <li><b>Bend:</b> pick a note, then push the neck hand across the neck.</li>
           <li><b>Vibrato:</b> shake the neck hand while the note rings.</li>
-          <li><b>No camera:</b> press the neck, slide sideways to slur and up or down to bend. On a keyboard, A to &apos; are the notes, Z and X change the octave, Shift bends, 1 to 5 are the chords, and 0 mutes.</li>
+          <li><b>No camera:</b> press the neck, slide sideways to slur and up or down to bend. On a keyboard, A to &apos; are the notes, Z and X change the octave, Shift bends, 1 to {CHORDS.length} are the chords, and 0 mutes.</li>
         </ul>
       </section>
 
@@ -346,7 +346,8 @@ function draw(c, v, hands, f, struck) {
   g.save(); g.translate(notes[0].x * w, notes[0].y * h); g.rotate(tilt); g.translate(-fret / 2, 0);
   g.globalAlpha = 0.6; g.fillStyle = bg; g.fillRect(0, -half, long, 2 * half); g.globalAlpha = 1;
   g.fillStyle = neck; g.globalAlpha = 0.45;
-  if (f.single) g.fillRect(f.place * fret, -half, fret, 2 * half); else g.fillRect(f.zone * 2 * fret, -half, 2 * fret, 2 * half);
+  const shaped = chords.length - NEAR.length; // the far part of the neck is one place: there the shape of the hand picks the chord
+  if (f.single) g.fillRect(f.place * fret, -half, fret, 2 * half); else if (f.zone < shaped) g.fillRect(0, -half, shaped * 2 * fret, 2 * half); else g.fillRect(f.zone * 2 * fret, -half, 2 * fret, 2 * half);
   g.globalAlpha = 1; g.strokeStyle = ink; g.lineWidth = w / 900; g.beginPath();
   for (let i = 0; i < 6; i++) { const y = half * (i / 3 - 5 / 6); g.moveTo(0, y); g.lineTo(long, y); }
   g.stroke(); g.lineWidth = w / 500; g.beginPath();
@@ -356,7 +357,9 @@ function draw(c, v, hands, f, struck) {
   const size = Math.min(w / 28, fret * 0.95), over = half + size * 0.75, side = Math.cos(tilt) < 0 ? -1 : 1;
   g.font = `${size}px ${look.getPropertyValue('--t')}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = size / 5; g.strokeStyle = bg;
   chords.forEach((p, i) => {
+    if (i < shaped && i !== shaped >> 1) return;
+    const name = i >= shaped ? CHORDS[NEAR[i - shaped]].name : f.zone < shaped ? CHORDS[f.chord].name : '…', here = i >= shaped ? i === f.zone : f.zone < shaped;
     g.save(); g.translate(p.x * w + side * Math.sin(tilt) * over, p.y * h - side * Math.cos(tilt) * over); g.scale(-1, 1);
-    g.fillStyle = !f.single && i === f.zone ? neck : ink; g.strokeText(CHORDS[i].name, 0, 0); g.fillText(CHORDS[i].name, 0, 0); g.restore();
+    g.fillStyle = !f.single && here ? neck : ink; g.strokeText(name, 0, 0); g.fillText(name, 0, 0); g.restore();
   });
 }
