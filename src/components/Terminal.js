@@ -156,7 +156,7 @@ export default function Terminal({ posts }) {
       case 'theme': if (['p7', 'p12'].includes(arg)) { setPhosphor(arg); print({ t: `Phosphor ${arg}.` }); } else print({ t: 'usage: theme p7|p12', c: 'err' }); break;
       case 'ls':
         if (arg === 'posts') print(...posts.map((p) => ({ t: `${p.date}  ${p.slug}`, href: `/blog/${p.slug}` })));
-        else if (arg === 'projects') print(...PROJECTS.map((p) => ({ t: `${p.name.padEnd(14)}${p.kind}`, href: p.href })));
+        else if (arg === 'projects') print(...PROJECTS.map((p) => ({ t: `${p.name.padEnd(18)}${p.kind}`, href: p.href })));
         else print({ t: SECTIONS.join('  ') }, { t: 'ls posts · ls projects', c: 'muted' });
         break;
       case 'cat': {

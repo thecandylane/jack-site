@@ -26,9 +26,9 @@ export const PROJECTS = [
     more: "Every account's notes stay isolated, and the server uses only Node's standard library.",
   },
   {
-    name: 'brick', later: true, kind: 'CTF cockpit', stack: 'Bun · SQLite',
-    what: "brick is the cockpit my team used for TryHackMe's Cyber Trials 2026. It is one process and one SQLite file, with eight seats and a live board for a jeopardy CTF.",
-    more: "It runs on the local network only.",
+    name: 'Pentesting range', later: true, kind: 'Security lab', stack: 'Bun · SQLite',
+    what: "My private range for testing agents and tools against lab targets. My team played TryHackMe's Cyber Trials 2026 from its board: one process, one SQLite file and eight seats.",
+    more: "It runs on my own machines only, and it is becoming a part of The Bakery.",
   },
   {
     name: 'The Bakery', kind: 'Agent harness', stack: 'Rust · Tauri · Electron · SQLite', href: 'https://github.com/thecandylane/thebakery', go: 'Read the code',

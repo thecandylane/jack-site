@@ -43,14 +43,14 @@ export const WORK = [
   },
   {
     role: 'Founder and infrastructure engineer', org: 'Schliewe Systems', when: '2025 to present',
-    what: 'A self-designed, self-run multi-node environment: a cloud VPS at the edge, a Proxmox VE node for compute and an Apple Silicon cluster for inference, joined over WireGuard through Pangolin and Cloudflare.',
+    what: 'A self-designed, self-run multi-node environment: two cloud servers, a Proxmox VE node for compute, an Apple Silicon cluster for inference and two laptops on Windows and Linux, joined over Tailscale and NetBird, with Pangolin and Cloudflare in front.',
     points: [
       'Host and service logs shipped with Grafana Alloy into Loki, alert rules based on MITRE ATT&CK, metrics in Prometheus and Grafana.',
       'Every host hardened: SSH hardening, LUKS full-disk encryption, nftables and UFW, Fail2ban.',
-      'brick, a pentest range and team cockpit: agent-driven Strix runs against lab targets inside a container network, each logged with its target, model, cost and findings, with nuclei templates and Atomic Red Team in the arsenal. Eight seats played TryHackMe\'s Cyber Trials 2026 from it.',
+      'A private pentesting range: agent-driven Strix runs against lab targets inside a container network, each logged with its target, model, cost and findings, with nuclei templates and Atomic Red Team in the arsenal. Eight seats played TryHackMe\'s Cyber Trials 2026 from it.',
       'Security overhaul, November 2026: key-only SSH, two-factor on the edge dashboard, tunnel credentials rotated, device approval on the mesh, and DNS and this site moved to Cloudflare.',
       'Sites built and hosted for local clients, such as L. Ellis Designs, a store for custom buttons on Next.js, Stripe and Payload CMS.',
-      "A k3s Kubernetes cluster on a rented server that Flux applies from Git, with SOPS-encrypted secrets, a gVisor runtime and Falco alerts. ref-radar's jobs have run on that server since December 2026.",
+      "A k3s Kubernetes cluster on one of the two servers that Flux applies from Git, with SOPS-encrypted secrets, a gVisor runtime and Falco alerts. ref-radar has run on it since December 2026.",
       'In progress: an isolated malware-analysis lab with no credentials and no route to the rest of the network.',
     ],
   },
