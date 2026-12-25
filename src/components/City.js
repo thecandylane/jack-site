@@ -50,7 +50,7 @@ export default function City({ refs, fields }) {
           <summary>How to read the city</summary>
           <ul>
             <li>A building with lit windows is a ref that still gets commits. A dark one has had none for half a year.</li>
-            <li>Cars are refs that gained stars this week. Trains run between islands that share refs, and boats bring in the newest ones.</li>
+            <li>Cars are refs that gained stars this week, and names run down the walls of their buildings. Trains run between islands that share refs, and boats bring in the newest ones.</li>
             <li>Nobody steers the cars. Each has five spiking neurons of its own: it picks a place to go, finds its way there, and learns from every street. The lights on its roof are the neurons firing. Ride along to watch them.</li>
             <li>Cranes stand on refs that were added in the last two weeks. Red lights mark the ones that gained the most stars this week, and flash when the radar passes them.</li>
             <li>The names falling from the clouds are the refs added last.</li>

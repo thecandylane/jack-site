@@ -109,7 +109,7 @@ export function life(plan, { people = 1400, random = Math.random } = {}) {
   function may(c, b, out) {
     const last = lanes[b * 4 + out].at(-1), zebras = [b * 4 + ((c.d + 2) % 4), b * 4 + out], clash = (o) => CLASH[c.turn][(o.d - c.d + 4) % 4][o.turn];
     c.full = last && last.s < CLEAR + ROOM + 0.13;
-    return !c.full && !inside[b].some(clash) && zebras.every((z) => !feet[z] && asks[z] < 2.5) && !(claims[b] && claims[b] !== c && clash(claims[b]));
+    return !c.full && !inside[b].some(clash) && zebras.every((z) => !feet[z] && (asks[z] < 2.5 || claims[b] === c)) && !(claims[b] && claims[b] !== c && clash(claims[b]));
   }
   /** How far a car can go on its way, round the bend too, before it meets the visitor or somebody off the pavement. */
   function sees(c, v) {
@@ -143,7 +143,7 @@ export function life(plan, { people = 1400, random = Math.random } = {}) {
       if (may(c, b, (d + c.turn) % 4)) { c.pass = true; c.wait = 0; inside[b].push(c); if (claims[b] === c) claims[b] = null; }
       else if ((c.wait += dt) > 3) {
         if (c.full) { c.past.push(name(b, (d + c.turn) % 4)); c.turn = -1; c.tally.fill(0); c.wait = 0; if (claims[b] === c) claims[b] = null; } // no room there: it thinks again
-        else if (c.wait > 6) claims[b] ??= c;
+        else if (c.wait > 4) claims[b] ??= c;
       }
     }
 
@@ -176,7 +176,7 @@ export function life(plan, { people = 1400, random = Math.random } = {}) {
   const walks = new Map(), arms = []; for (let i = 0; i < sides; i++) if (street[i] >= 0) arms.push(i); // who walks on each side of a street, and all the ways there are
   const streets = arms.filter((i) => town.has(i >> 2) && town.has(street[i]));
   const start = (kind, more) => {
-    const i = any(more.town ? streets : arms), way = ways(i >> 2, i & 3, random() < 0.5 ? 1 : -1)[0], p = { kind, way, leg: 0, u: between(0, long(i >> 2, i & 3) - 2.6), yaw: 0, look: null, v: 0, step: random() * 9, tired: random(), wait: 0, shy: random(), met: 0, stride: between(0.24, 0.44), hop: 0, lift: 0, x: 0, y: 0.3, z: 0, r: 0.07, dx: 1, dz: 0, ...more };
+    const i = any(more.town ? streets : arms), way = ways(i >> 2, i & 3, random() < 0.5 ? 1 : -1)[0], p = { kind, way, leg: 0, u: between(0, long(i >> 2, i & 3) - 2.6), yaw: 0, look: null, v: 0, pace: 1, rests: false, step: random() * 9, tired: random(), wait: 0, shy: random(), met: 0, stride: between(0.24, 0.44), hop: 0, lift: 0, x: 0, y: 0.3, z: 0, r: 0.07, dx: 1, dz: 0, ...more };
     const [a, b] = way.points, l = Math.hypot(b[0] - a[0], b[1] - a[1]); p.x = a[0] + ((b[0] - a[0]) / l) * p.u; p.z = a[1] + ((b[1] - a[1]) / l) * p.u; p.yaw = Math.atan2(b[1] - a[1], b[0] - a[0]); p.dx = Math.cos(p.yaw); p.dz = Math.sin(p.yaw); on(p); return p;
   };
   const on = (p) => { if (p.way.key !== undefined) { if (!walks.has(p.way.key)) walks.set(p.way.key, []); walks.get(p.way.key).push(p); } };
@@ -199,11 +199,11 @@ export function life(plan, { people = 1400, random = Math.random } = {}) {
     if (way.key !== undefined && p.met <= 0 && p.shy < 0.4 && !p.goal) for (const o of walks.get(way.key)) if (o !== p && o.way.n !== way.n && o.met <= 0 && Math.abs(o.x - p.x) + Math.abs(o.z - p.z) < 0.42) { for (const [q, w] of [[p, o], [o, p]]) { q.look = w; q.met = 30; q.tired = 1.4; } break; } // two who meet, and stop to talk
     if (p.met > 0) p.met -= dt; const busy = p.goal || way.zebra !== undefined && p.u > 0;
     will.fire(k + 1, busy ? 0 : 0.5 + p.tired * 0.7 + heat[k + 1] + (stares ? 0.9 : 0)); will.fire(k, p.sits ? 0 : 1.9 - 3.2 * heat[k + 1]);
-    const awake = Math.min(1, heat[k] * 1.3); p.tired = clamp(p.tired + (awake > 0.5 ? 0.015 : -0.1) * dt, 0, 1.4); if (awake > 0.6) p.look = null;
-    let v = p.sits ? 0 : p.stride * awake * (p.goal ? clamp((p.goal.left(way) + l - p.u) / 6, 2.4, 8) / p.stride : way.zebra !== undefined ? 1.7 : 1);
+    const awake = Math.min(1, heat[k] * 1.3); p.rests = awake < (p.rests ? 0.8 : 0.35); p.pace += (!p.rests - p.pace) * (1 - Math.exp(-dt * 5)); p.tired = clamp(p.tired + (awake > 0.5 ? 0.015 : -0.1) * dt, 0, 1.4); if (awake > 0.6) p.look = null;
+    let v = p.sits ? 0 : p.stride * p.pace * (p.goal ? clamp((p.goal.left(way) + l - p.u) / 6, 2.4, 8) / p.stride : way.zebra !== undefined ? 1.7 : 1);
     if (p.flees) v = 0;
     if (way.zebra !== undefined && p.u === 0) { // at the kerb: only when no car is on its way over it
-      const n = way.zebra >> 2, d = way.zebra & 3; if (inside[n].some((c) => (c.d + c.turn) % 4 === d || (c.d + 2) % 4 === d && c.u < 1.6)) { asks[way.zebra] = Math.max(asks[way.zebra], p.wait += dt * (p.goal ? 9 : 1)); v = 0; }
+      const n = way.zebra >> 2, d = way.zebra & 3, o = claims[n]; if (o && ((o.d + 2) % 4 === d || (o.d + o.turn) % 4 === d) || inside[n].some((c) => (c.d + c.turn) % 4 === d || (c.d + 2) % 4 === d && c.u < 1.6)) { asks[way.zebra] = Math.max(asks[way.zebra], p.wait += dt * (p.goal ? 9 : 1)); v = 0; }
       else if (v > 0.1) { feet[way.zebra]++; p.wait = 0; } else v = 0;
     }
     p.u += v * dt; p.v = v; p.step += v * dt * (p.kind === 'rabbit' ? 0 : 21);

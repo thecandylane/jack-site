@@ -8,8 +8,8 @@ in vec2 uv; uniform sampler2D from, glow, glyphs, table; uniform float first, ce
 `;
 // each step halves the picture, then each step doubles it again and lies on the one before: a wide blur for few reads
 const DOWN = `${HEAD}void main() {
-  vec2 d = 0.5 / vec2(textureSize(from, 0)) * 2.0; vec3 c = texture(from, uv).rgb * 4.0;
-  c += texture(from, uv + d).rgb + texture(from, uv - d).rgb + texture(from, uv + vec2(d.x, -d.y)).rgb + texture(from, uv - vec2(d.x, -d.y)).rgb; c /= 8.0;
+  vec2 d = 1.0 / vec2(textureSize(from, 0)); vec3 c = textureLod(from, uv, 0.0).rgb * 4.0; // level 0: only the view in letters fills the smaller ones, and its last picture would stay in the glow
+  c += textureLod(from, uv + d, 0.0).rgb + textureLod(from, uv - d, 0.0).rgb + textureLod(from, uv + vec2(d.x, -d.y), 0.0).rgb + textureLod(from, uv - vec2(d.x, -d.y), 0.0).rgb; c /= 8.0;
   o = vec4(first > 0.5 ? c * smoothstep(0.25, 0.9, max(c.r, max(c.g, c.b))) : c, 1.0);
 }`;
 const UP = `${HEAD}void main() {
@@ -17,7 +17,7 @@ const UP = `${HEAD}void main() {
   for (int i = -1; i < 2; i += 2) { float s = float(i); c += texture(from, uv + vec2(d.x * 2.0 * s, 0.0)).rgb + texture(from, uv + vec2(0.0, d.y * 2.0 * s)).rgb + 2.0 * (texture(from, uv + d * s).rgb + texture(from, uv + vec2(d.x, -d.y) * s).rgb); }
   o = vec4(c / 12.0, 1.0);
 }`;
-const SHOW = `${HEAD}void main() { vec2 q = uv - 0.5; o = vec4((texture(from, uv).rgb + texture(glow, uv).rgb * 0.42) * (1.0 - 0.45 * dot(q, q)), 1.0); }`;
+const SHOW = `${HEAD}void main() { vec2 q = uv - 0.5; o = vec4((texture(from, uv).rgb + texture(glow, uv).rgb * 0.15) * (1.0 - 0.45 * dot(q, q)), 1.0); }`;
 const LETTERS = `${HEAD}void main() {
   vec2 size = vec2(textureSize(from, 0)), id = floor(uv * size / cell), at = fract(uv * size / cell); float s[6], top = 0.0, lod = log2(cell / 2.5);
   for (int i = 0; i < 6; i++) { vec3 c = textureLod(from, (id + vec2(0.25 + 0.5 * float(i % 2), (float(i / 2) + 0.5) / 3.0)) * cell / size, lod).rgb; s[i] = max(c.r, max(c.g, c.b)); top = max(top, s[i]); }

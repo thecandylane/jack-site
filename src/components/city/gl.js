@@ -2,7 +2,7 @@
 // how much its top narrows, and how it moves. What turns, blinks or falls is worked out here from the time; where the cars,
 // people, trains, boats and birds are comes as a small texture (`poses`) from lib/city-life.mjs.
 // The city is one phosphor, the page's accent colour (`ink`); only the town keeps colours of its own. The letters in the
-// sky, on the sea and in the windows are the names of the refs added last (plan.sky), in the site's 8x8 font.
+// sky, on the sea and on some walls are the names of the refs added last (plan.sky), in the site's 8x8 font.
 // The sun or the moon lights it and casts one map of shadows for the whole city, drawn again only when the light has moved.
 export const SKY_ROW = 32, SKY_ROWS = 128; // letters in a row of names, and rows
 const CELL = 32; // pixels of a letter in the atlas, 16 letters by 6
@@ -65,7 +65,13 @@ vec3 shop(vec3 wall, vec2 at, float seed, float lit, float high) {
   vec3 c = mix(mix(mix(wall * 0.8, ink * (0.1 + 0.5 * lit), pane), wall * 0.25, door), ink * (0.25 + 0.5 * lit), frame);
   return mix(wall + ink * lit * 0.12, c, clamp(1.6 - soft * 24.0, 0.0, 1.0));
 }
-// a wall whose windows are letters: u across it, y up. In a lit wall a light runs down them.
+// a wall with windows: u across it, y up. In a lit wall about half of them are lit.
+vec3 panes(vec3 wall, vec2 at, float seed, float lit) {
+  vec2 g = (at - vec2(0.5, 0.56)) * 3.6 + vec2(1.5, 0.0), id = floor(g), wide = fwidth(g), q = abs(fract(g) - 0.5); float size = max(wide.x, wide.y), r = hash(id + seed);
+  float near = clamp(1.35 - size * 1.5, 0.0, 1.0), pane = smoothstep(0.29 + wide.x, 0.29, q.x) * smoothstep(0.34 + wide.y, 0.34, q.y), on = lit * step(0.5, r) * (r * 1.3 - 0.35);
+  return mix(wall + ink * lit * (0.04 + 0.16 * hash(vec2(floor(id.y / 3.0), seed))), mix(wall, mix(wall * 0.3, mix(ink, vec3(1.0), 0.25), on), pane), near); // too far to see them: only the light
+}
+// a wall whose windows are letters, with a light that runs down them
 vec3 windows(vec3 wall, vec2 at, float seed, float lit, float high) {
   if (high > 0.0 && at.y < 0.56) return shop(wall, at, seed, lit, high);
   vec2 g = (at - vec2(0.0, high > 0.0 ? 0.56 : -0.139)) * 3.6 + vec2(0.5, 0.0), id = floor(g), wide = fwidth(g); float size = max(wide.x, wide.y), r = hash(vec2(id.x, seed));
@@ -79,13 +85,12 @@ out vec4 o;
 
 const BUILDINGS = [`
 layout(location=0) in vec3 p; layout(location=1) in float face; layout(location=2) in float tier;
-layout(location=3) in vec2 at; layout(location=4) in vec4 b; // height x 12, field, shape + 4 when lit, seed
-uniform vec3 pal[12]; uniform float grow, pick; uniform vec3 hand;
+layout(location=3) in vec2 at; layout(location=4) in vec4 b; // height x 12, field, shape + 4 when lit + 8 when names run down it, seed
+uniform vec3 pal[12]; uniform float grow, pick;
 flat out vec3 c; flat out vec4 w; out vec2 wall; out vec3 world;
 void main() {
   float up = clamp((grow - log2(float(gl_InstanceID) + 1.0)) * 1.4, 0.0, 1.0);
-  float near = max(0.0, 1.0 - distance(at + 0.5, hand.xy) / 7.0);
-  float h = up * (b.x / 12.0 + hand.z * near * near * 2.0), shape = mod(b.z, 4.0), lit = floor(b.z / 4.0), seed = b.w / 255.0;
+  float h = up * b.x / 12.0, shape = mod(b.z, 4.0), lit = mod(floor(b.z / 4.0), 2.0), seed = b.w / 255.0;
   float wide = 0.8 + 0.16 * fract(seed * 7.0), low = h; vec2 top = vec2(1.0); vec3 q = vec3(p.x - 0.5, p.y, p.z - 0.5);
   if (shape < 0.5) low = h * 0.6; else if (shape > 2.5) low = h * 0.55; else if (shape > 1.5) low = h * (0.45 + 0.25 * fract(seed * 3.0));
   float y0 = 0.0, y1 = low, size = wide;
@@ -101,14 +106,14 @@ void main() {
   vec3 col = pal[int(b.y)] * (0.86 + 0.14 * fract(seed * 11.0));
   col = lit > 0.5 ? col : mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))) * vec3(0.8, 0.85, 1.0), 0.55) * 0.8; // quiet for half a year: faded
   if (tier > 0.5 && shape < 0.5) col *= 0.72;
-  if (float(gl_InstanceID) == pick) col = vec3(1.0);
   c = col; wall = vec2((face < 2.5 ? q.x : q.z) * (face == 1.0 || face == 4.0 ? 1.0 : -1.0) + 0.5, q.y); // to the right, for who reads it
-  w = vec4(b.w, lit, face < 0.5 || (tier > 0.5 && shape < 1.5) ? 0.0 : 1.0, low);
+  w = vec4(b.w, lit + 2.0 * floor(b.z / 8.0) + 4.0 * float(float(gl_InstanceID) == pick), face < 0.5 || (tier > 0.5 && shape < 1.5) ? 0.0 : 1.0, low);
   gl_Position = up > 0.0 ? vp * vec4(world, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
 }`, `flat in vec3 c; flat in vec4 w; in vec2 wall; in vec3 world; ${PIXEL}
 void main() {
   float street = exp(-wall.y * 1.3); vec3 k = dusk(c * lit(world) * (1.0 - 0.4 * street)); // darker down between the houses
-  if (w.z > 0.5) k = windows(k, wall, w.x, w.y, w.w) + ink * street * 0.05 * night; o = vec4(far(k, world), 1.0);
+  if (w.z > 0.5) { float on = mod(w.y, 2.0); k = (mod(w.y, 4.0) > 1.5 || wall.y < 0.56 ? windows(k, wall, w.x, on, w.w) : panes(k, wall, w.x, on)) + ink * street * 0.05 * night; }
+  k = far(k, world); if (w.y > 3.5) k = mix(k, mix(ink, vec3(1.0), 0.5), 0.6); o = vec4(k, 1.0); // the one under the pointer shines
 }`];
 
 // Where a craft or a walker is, where it heads, and its roll, nose and size. engine.js does the same sum for the lamps.

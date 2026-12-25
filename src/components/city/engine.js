@@ -37,6 +37,7 @@ export async function startCity(ui) {
   const X = (i) => raw.getUint16(i * 8, true), Z = (i) => raw.getUint16(i * 8 + 2, true), tall = (i) => raw.getUint8(i * 8 + 4) / 12;
   const cell = (x, z) => (x >= 0 && z >= 0 && x < plan.w && z < plan.d ? at[Math.floor(z) * plan.w + Math.floor(x)] : -1);
   for (let i = 0; i < N; i++) at[Z(i) * plan.w + X(i)] = i;
+  for (const [i] of plan.cars) raw.setUint8(i * 8 + 6, raw.getUint8(i * 8 + 6) | 8); // names run down the walls of the refs that gained stars this week, and only there
   for (const [p, { x, z }] of town.entries()) for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) at[Math.floor(z + b) * plan.w + Math.floor(x + a)] = -2 - p;
   const top = (i) => (i >= 0 ? 0.3 + tall(i) : i < -1 ? (HIGH[town[-2 - i].key] ?? 3.6) - 0.8 : 0);
   const across = plan.w / plan.pitch, dry = new Set(plan.blocks.map(([x, z]) => z * across + x)), land = (x, z) => x >= 0 && x < plan.w && dry.has(Math.floor(z / plan.pitch) * across + Math.floor(x / plan.pitch));
@@ -104,7 +105,7 @@ export async function startCity(ui) {
   const onScreen = (x, y, z) => { const q = vp[3] * x + vp[7] * y + vp[11] * z + vp[15]; return [((vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / q + 1) * w / 2, (1 - (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / q) * h / 2, q]; };
 
   /* ---- what the pointer is on: a vehicle near it, or the first building its ray meets, walked cell by cell ---- */
-  const hand = { x: 0, z: 0, up: 0, want: 0, px: -1, py: -1, at: [0, 0], block: -1, ride: null };
+  const hand = { px: -1, py: -1, at: [0, 0], block: -1, ride: null };
   /** The first building that a ray from x, y, z along d meets before `far` times d: { i, t, cx, cz }, with i -1 for none. `own` does not count. */
   function meets(x, y, z, d, far, own) {
     let cx = Math.floor(x), cz = Math.floor(z), t = 0; const sx = Math.sign(d[0]), sz = Math.sign(d[2]), dx = Math.abs(1 / d[0]), dz = Math.abs(1 / d[2]);
@@ -118,15 +119,13 @@ export async function startCity(ui) {
     return { i: -1, t, cx, cz };
   }
   function find() {
-    const foot = craft?.kind === 'foot'; hand.block = -1; hand.ride = null; if (hand.px < 0 && !foot) { hand.want = 0; return; }
+    const foot = craft?.kind === 'foot'; hand.block = -1; hand.ride = null; if (hand.px < 0 && !foot) return;
     const [px, py] = hand.at = hand.px < 0 ? [w / 2, h * 0.47] : [hand.px, hand.py], d = ray(px, py), // a walker points with the middle of the view
       far = foot ? 15 : 1e9, tIn = d[1] < 0 ? Math.max(0, (24 - cam.y) / d[1]) : 0, x = cam.x + d[0] * tIn, y = cam.y + d[1] * tIn, z = cam.z + d[2] * tIn;
-    const { i, t, cx, cz } = meets(x, y, z, d, far); hand.block = i;
+    const { i, t } = meets(x, y, z, d, far); hand.block = i;
     const depth = tIn + t; let best = coarse ? 26 : 15;
     for (const v of rides) { const [x, y, q] = onScreen(v.x, v.y, v.z), gap = Math.hypot(x - px, y - py) - (v.wide ?? 0); if (q > 1 && q < Math.min(depth + 3, 150, far) && gap < best) { best = gap; hand.ride = v; } }
     if (hand.ride) hand.block = -1;
-    if (hand.block >= 0) { const k = hand.up < 0.05 ? 1 : 0.3; hand.x = mix(hand.x, cx + 0.5, k); hand.z = mix(hand.z, cz + 0.5, k); }
-    hand.want = hand.block >= 0 && !still && !craft ? 1 : 0;
   }
   let names, asked; // the refs' names are 700 KB, so they come with the first look around
   const load = () => (asked ??= fetch('/city/names.json').then((r) => r.json()).then((n) => { names = n.ids; wake(); return names; }).catch(() => { asked = null; }));
@@ -213,9 +212,7 @@ export async function startCity(ui) {
       const k = still && !flying ? 1 : 1 - Math.exp(-dt * (flying ? 14 : 5));
       for (const a in goal) { const d = goal[a] - cam[a]; if (Math.abs(d) > (a[0] === 's' ? 0.0005 : 0.002)) { cam[a] += d * k; busy = true; } else cam[a] = goal[a]; }
     }
-    matrix(); find();
-    const lift = hand.want - hand.up; if (Math.abs(lift) > 0.01) { hand.up += lift * (1 - Math.exp(-dt * 10)); busy = true; } else hand.up = hand.want;
-    draw(grow); sign(!born); label();
+    matrix(); find(); draw(grow); sign(!born); label();
     if ((busy || live) && !raf) raf = requestAnimationFrame(frame);
   }
   /** Fewer pixels when a second of frames came too slowly. */
@@ -234,7 +231,7 @@ export async function startCity(ui) {
     const flat = Math.hypot(x, z), R = [z / flat, 0, -x / flat], U = [-x * y / flat, flat, -z * y / flat], L = [-x, -y, -z], ends = []; for (const a of [-4, plan.w + 4]) for (const b of [0, 27]) for (const c of [-4, plan.d + 4]) ends.push([a, b, c]);
     for (const [row, A] of [R, U, L].entries()) { const s = ends.map((e) => e[0] * A[0] + e[1] * A[1] + e[2] * A[2]), lo = Math.min(...s), hi = Math.max(...s); for (let c = 0; c < 3; c++) shadow[c * 4 + row] = (2 * A[c]) / (hi - lo); shadow[12 + row] = -(hi + lo) / (hi - lo); } shadow[15] = 1;
     cast(() => {
-      let p = programs.castBuildings; p.use(); gl.uniformMatrix4fv(p.u('vp'), false, shadow); gl.uniform1f(p.u('grow'), LOG + 1); gl.uniform3f(p.u('hand'), 0, 0, 0); buildings.draw(66);
+      let p = programs.castBuildings; p.use(); gl.uniformMatrix4fv(p.u('vp'), false, shadow); gl.uniform1f(p.u('grow'), LOG + 1); buildings.draw(66);
       p = programs.castParts; p.use(); gl.uniformMatrix4fv(p.u('vp'), false, shadow); gl.uniform1f(p.u('grow'), 1); gl.uniform1f(p.u('solid'), 1); gl.uniform3f(p.u('stand'), 0, 0, 0); gl.uniform2f(p.u('way'), 1, 0); gl.uniform3f(p.u('tilt'), 0, 0, 1); things.draw();
     });
   }
@@ -268,7 +265,7 @@ export async function startCity(ui) {
     const night = mix(0.45, 1, sky ?? nightAt(new Date())), haze = ink.map((v) => v * mix(0.42, 0.09, night)), up = born ? clamp((grow - LOG + 2) / 3, 0, 1) : 1, torch = torches(night);
     const use = (p) => { p.use(); gl.uniformMatrix4fv(p.u('vp'), false, vp); gl.uniform3f(p.u('eye'), cam.x, cam.y, cam.z); gl.uniform3fv(p.u('haze'), haze); gl.uniform3fv(p.u('ink'), ink); gl.uniform1f(p.u('sharp'), view.sharp); gl.uniform1f(p.u('night'), night); gl.uniform1f(p.u('time'), time); gl.uniform1f(p.u('grow'), up); gl.uniform2f(p.u('mid'), plan.w / 2, plan.d / 2); gl.uniformMatrix4fv(p.u('fromSun'), false, shadow); gl.uniform3fv(p.u('orb'), over.light); gl.uniform4fv(p.u('under'), lamp); gl.uniform3fv(p.u('lampAt'), torch.at); gl.uniform3fv(p.u('lampTo'), torch.to); gl.uniform4fv(p.u('lamps'), torch.how); gl.uniform1f(p.u('full'), +(up === 1)); return p; };
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    let p = use(programs.buildings); gl.uniform1f(p.u('grow'), grow); gl.uniform3fv(p.u('pal'), palette); gl.uniform3f(p.u('hand'), hand.x, hand.z, hand.up); gl.uniform1f(p.u('pick'), craft?.kind === 'foot' ? -1 : hand.block); buildings.draw(66);
+    let p = use(programs.buildings); gl.uniform1f(p.u('grow'), grow); gl.uniform3fv(p.u('pal'), palette); gl.uniform1f(p.u('pick'), craft?.kind === 'foot' ? -1 : hand.block); buildings.draw(66);
     const put = (x, y, z, dx = 1, dz = 0, roll = 0, nose = 0, size = 1) => { gl.uniform3f(p.u('stand'), x, y, z); gl.uniform2f(p.u('way'), dx, dz); gl.uniform3f(p.u('tilt'), roll, nose, size); };
     const body = craft && bodies[craft.kind], hold = () => put(craft.x, craft.y, craft.z, Math.sin(craft.yaw), -Math.cos(craft.yaw), craft.roll, craft.nose);
     p = use(programs.parts); put(0, 0, 0); things.draw(); close.solid.draw(); trail.solid.draw();
