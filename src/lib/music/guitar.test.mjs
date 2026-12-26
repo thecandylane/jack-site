@@ -48,6 +48,12 @@ test('a string waits its turn in a strum, and a hand on the strings stops them',
   assert.ok(loud(g.play(0.1)) < 0.001);
 });
 
+test('a note can lie between two frets', () => {
+  const g = guitar();
+  g.tell({ pluck: 55.5, hit: 1 });
+  g.play(0.2); close(pitch(g.play(0.2), 55.5), 55.5);
+});
+
 test('a slide starts beside the note and glides into it', () => {
   const g = guitar(), s = new kinds.guitar({ processorOptions: { first: { riff: 'slide' } } }), out = new Float32Array(48000 * 2 - (48000 * 2) % 128);
   for (let i = 0; i < out.length; i += 128) s.process([[], []], [[out.subarray(i, i + 128)]], { ...knobs, bpm: [60] }); // the third note, from 69 to 71, begins at 1.5 s

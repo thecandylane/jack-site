@@ -314,7 +314,7 @@ export default function Music() {
           <span className="mu-meter" ref={inMeter} role="img" aria-label="Level of your guitar"><i /></span>
           <button type="button" className="mu-btn" onClick={() => unplug()}>unplug</button>
           {quiet === 'none' && <p role="status"><b>No sound coming in.</b> Is it turned on, with the volume up?</p>}
-          {quiet === 'stuck' && <p role="status"><b>The sound is stuck.</b> Turn your guitar input on, plug it in again and reload.</p>}
+          {quiet === 'stuck' && <p role="status"><b>Your guitar input looks off or asleep.</b> Turn it on, plug it in again and reload.</p>}
           {quiet === 'low' && <p role="status"><b>Your guitar is quiet.</b> Turn it up, or raise Gain under Pedals.</p>}
           {lag && <p>{lag.in === undefined ? `Delay: ${ms(lag.out)} out, input not counted.` : `Delay: ${ms(lag.in + lag.out)}.`} Lower is better. Wear headphones to avoid feedback.</p>}
         </div>

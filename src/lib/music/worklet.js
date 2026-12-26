@@ -132,6 +132,10 @@ const RIFFS = {
   // Played with a slide: the last number is where each note comes from, in semitones above or below it.
   slide: { bars: 4, hits: [[0, 64, 3, -2], [3, 68, 3, -1], [6, 71, 6, -2], [12, 73, 2, -2], [14, 71, 2, 2], [16, 74, 5, -3], [21, 71, 3, 3], [24, 68, 7, -1], [32, 69, 3, -2], [35, 73, 3, -1], [38, 76, 9, -3],
     [48, 71, 3, -2], [51, 69, 3, 2], [54, 67, 3, 2], [57, 64, 7, -2]].map(([at, note, len, from]) => [at, [note], len, 0, from]) },
+  // Notes that end in .5 lie between two frets. The scale is Hüseyni on F sharp, over two droning strings.
+  microtonal: { bars: 4, hits: [...[[0, 61, 3], [3, 62.5, 1], [4, 61, 2], [6, 59, 2], [8, 57, 2], [10, 59, 2], [12, 55.5, 4], [16, 54, 2], [18, 55.5, 2], [20, 57, 2], [22, 59, 2], [24, 57, 3], [27, 55.5, 1], [28, 54, 4],
+    [32, 64, 3], [35, 62.5, 1], [36, 61, 2], [38, 62.5, 2], [40, 64, 2], [42, 66, 2], [44, 62.5, 4], [48, 61, 2], [50, 59, 2], [52, 57, 2], [54, 55.5, 2], [56, 57, 2], [58, 55.5, 2], [60, 54, 4]].map(([at, note, len]) => [at, [note], len, 0]),
+  ...Array.from({ length: 32 }, (_, i) => [i * 2, [i % 2 ? 49 : 42], 1.5, 0])].sort((a, b) => a[0] - b[0]) },
   heavy: { bars: 2, hits: [...heavy(0, [40, 43, 45]), ...heavy(1, [40, 46, 45])] },
 };
 

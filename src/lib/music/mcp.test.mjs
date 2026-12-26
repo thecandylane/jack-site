@@ -22,7 +22,7 @@ test('a board comes back as a link that opens as the same board', async () => {
 });
 test('the examples in the list can be sent back as they are', async () => {
   const list = JSON.parse((await use('list_pedals')).content[0].text);
-  assert.equal(list.examples.length, 7);
+  assert.equal(list.examples.length, 8);
   for (const { about, ...board } of list.examples) assert.equal((await use('make_pedalboard', board)).isError, false, about);
   assert.ok(!list.pedals.some((p) => p.type === 'faust'));
   assert.equal(list.pedals.length, Object.values(MODULES).filter((m) => m.pedal).length - 1);

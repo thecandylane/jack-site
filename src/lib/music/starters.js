@@ -83,6 +83,10 @@ const LIST = [
   ['Allman Brothers', 'No pedals, just a loud amp and a slide.', () => board('Allman Brothers', {
     guitar1: { riff: 'slide', bpm: 104, tone: 0.5 }, drive1: { kind: 'soft', gain: 13, tone: 4000, level: 0.4 }, cab1: { bass: 2, mid: 4, treble: 1 }, reverb1: { size: 0.6, mix: 0.15 }, out1: {},
   }, 'guitar1.out>drive1.in drive1.out>cab1.in cab1.out>reverb1.in reverb1.out>out1.in')],
+  ['King Gizzard', 'Notes between the notes, through a wah. Stomp Drive for fuzz.', () => board('King Gizzard', {
+    guitar1: { riff: 'microtonal', bpm: 138, tone: 0.7 }, delay1: { on: false, time: 0.326, repeat: 0.3, mix: 0.25 }, drive1: { on: false, kind: 'fuzz', gain: 40, tone: 5500, level: 0.14 }, foot1: { pedal: 1100, peak: 3, level: 2 },
+    drive2: { kind: 'soft', gain: 6, tone: 5000, level: 0.5 }, cab1: { bass: 2, mid: 3, treble: 2 }, out1: {},
+  }, 'guitar1.out>delay1.in delay1.out>drive1.in drive1.out>foot1.in foot1.out>drive2.in drive2.out>cab1.in cab1.out>out1.in')],
 ];
 export const STARTERS = LIST.map(([name, about, make]) => ({ name, about, make }));
 

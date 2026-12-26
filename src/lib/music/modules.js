@@ -19,7 +19,7 @@ export const MODULES = {
   drum: { name: 'Drum', group: 'Sound', does: 'One drum hit for every gate.', ins: ['gate'], outs: audio,
     choices: { sound: ['kick', 'snare', 'hat', 'clap'] }, knobs: { tune: k('Tune', -12, 12, 0, { unit: 'st', step: 1, cv: 12 }), decay: k('Decay', 0.03, 1.2, 0.3, { ...SEC, cv: 0.5 }), level: level() } },
   guitar: { name: 'Guitar', group: 'Sound', does: 'Plays a riff, or your notes with the riff off.', ins: ['pitch', 'gate'], outs: audio,
-    choices: { riff: ['picking', 'chords', 'blues', 'lead', 'slide', 'heavy', 'off'] }, knobs: { bpm: k('Tempo', 50, 200, 100, { unit: 'bpm', step: 1, cv: 60 }), tone: k('Tone', 0, 1, 0.55, PCT), level: level() } },
+    choices: { riff: ['picking', 'chords', 'blues', 'lead', 'slide', 'microtonal', 'heavy', 'off'] }, knobs: { bpm: k('Tempo', 50, 200, 100, { unit: 'bpm', step: 1, cv: 60 }), tone: k('Tone', 0, 1, 0.55, PCT), level: level() } },
   input: { name: 'Sound card', group: 'Sound', does: 'Your own guitar or microphone.', ins: [], outs: audio, extra: 40,
     knobs: { level: k('Gain', 0, 6, 1, { unit: 'x' }) } },
   // play
