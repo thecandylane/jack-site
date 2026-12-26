@@ -1,10 +1,24 @@
 'use client';
 import { useRef, useState } from 'react';
-import { MODULES, fromTurn, toTurn } from '@/lib/music/modules';
+import { MODULES, clamp, fromTurn, toTurn } from '@/lib/music/modules';
 import { LIMITS, addLast, chainOf, dropModule, setChain, sourceOf } from '@/lib/music/patch';
 import { programOf, specOf } from '@/lib/music/faust';
+import { beatOf, tap } from '@/lib/music/play';
 import { Choice, Extra, LOOP, titleOf } from './Board';
 import Knob from './Knob';
+
+/** Press it in time, and the echoes or the drums take that speed. */
+function Tap({ m, owner, act }) {
+  const taps = useRef([]), port = m.type === 'delay' ? 'time' : 'bpm', { min, max } = MODULES[m.type].knobs[port];
+  const press = (e) => {
+    taps.current = tap(taps.current, e.timeStamp);
+    let s = beatOf(taps.current);
+    if (!s) return;
+    if (port === 'time') while (s > max) s /= 2; // too slow for the delay: every half beat then
+    act.turn(m.id, port, clamp(port === 'time' ? s : Math.round(60 / s), min, max), 'tap');
+  };
+  return <button type="button" className="mu-btn" aria-label={`${owner}: tap the tempo`} onClick={press}>tap tempo</button>;
+}
 
 /** `air` is the air guitar's page: the hands play there, so there is no guitar to plug in and no riff or tempo to pick. */
 export default function Pedals({ patch, act, say, plugged, version, loops, air }) {
@@ -53,7 +67,8 @@ export default function Pedals({ patch, act, say, plugged, version, loops, air }
               <div className="knobs">{knobs(m)}</div>
               {m.type === 'foot' && <input type="range" className="mu-treadle" aria-label={`${owner}: rock the pedal`} min="0" max="1" step="0.01" value={toTurn(rock, m.knobs.pedal)} onChange={(e) => act.turn(id, 'pedal', fromTurn(rock, +e.target.value), 'rock')} />}
               {spec.choices && <Choice m={m} spec={spec} owner={owner} act={act} />}
-              {(spec.code || loop) && <Extra m={m} act={act} loop={loop} compiled={version >= 0 && Boolean(programOf(m.code))} />}
+              {(m.type === 'delay' || m.type === 'beat') && <Tap m={m} owner={owner} act={act} />}
+              {(spec.code || loop || m.type === 'tuner') && <Extra m={m} act={act} loop={loop} compiled={version >= 0 && Boolean(programOf(m.code))} />}
               <i className="lamp" aria-hidden="true" />
               <button type="button" className="stomp" {...(loop ? { 'aria-label': `${owner}. ${loop === 'empty' ? 'Press to record.' : LOOP[loop]}` } : { 'aria-pressed': m.on, 'aria-label': `${owner} is ${m.on ? 'on' : 'off'}. Press to switch it.` })} onClick={() => act.stomp(id)} />
               <button type="button" className="gone" onClick={() => act.change((p) => dropModule(setChain(p, ids.filter((x) => x !== id)), id))}>take it off<span className="sr"> the floor: {owner}</span></button>
@@ -62,7 +77,7 @@ export default function Pedals({ patch, act, say, plugged, version, loops, air }
         })}
         <section className="mu-src" aria-label="What you hear"><h3>{titleOf(by[out])}</h3><div className="knobs">{knobs(by[out])}</div></section>
       </div>
-      <div className="mu-bar" role="group" aria-label="Add a pedal"><span>add a pedal:</span>{Object.entries(MODULES).filter(([type, s]) => s.pedal && type !== 'faust').map(([type, s]) => <button key={type} type="button" className="mu-btn chip" style={{ '--pc': s.pedal }} onClick={() => add(type)}>{s.name}</button>)}</div>
+      <div className="mu-bar" role="group" aria-label="Add a pedal"><span>add a pedal:</span>{Object.entries(MODULES).filter(([type, s]) => s.pedal && type !== 'faust' && !(air && type === 'tuner')).map(([type, s]) => <button key={type} type="button" className="mu-btn chip" style={{ '--pc': s.pedal }} onClick={() => add(type)}>{s.name}</button>)}</div>
     </div>
   );
 }

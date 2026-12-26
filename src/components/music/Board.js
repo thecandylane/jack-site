@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 
 import { BOX, GROUPS, MODULES, clamp, layout } from '@/lib/music/modules';
 import { LIMITS, addCable, addModule, cableError, cutCable, dropModule, editModule, makeModule, tidy } from '@/lib/music/patch';
 import { programOf, specOf } from '@/lib/music/faust';
+import { noteOf, pitchOf } from '@/lib/music/play';
 import Knob from './Knob';
 
 const PORT = { pitch: 'pitch', gate: 'gate', in: 'in', in1: 'one', in2: 'two', in3: 'three', in4: 'four', clock: 'clock', s16: '1/16', s8: '1/8', s4: '1/4', bar: 'bar', out: 'out' };
@@ -56,6 +57,31 @@ function Scope({ id, act }) {
   return <canvas ref={ref} className="mu-scope" width="384" height="176" role="img" aria-label="The wave of the sound that passes through" />;
 }
 
+/** The note that sounds, and a needle that stands in the middle when it is in tune. */
+function Tuner({ id, act }) {
+  const [note, setNote] = useState(null);
+  useEffect(() => {
+    const data = new Float32Array(4096);
+    let last = [], none = 0;
+    const timer = setInterval(() => {
+      const a = act.analyser(id);
+      a?.getFloatTimeDomainData(data);
+      const hz = a && pitchOf(data, a.context.sampleRate);
+      if (hz) { none = 0; last = [...last, hz].slice(-3); setNote(noteOf(last.toSorted((x, y) => x - y)[last.length >> 1])); } // the middle of three: one wrong look does not show
+      else if (++none > 15) { last = []; setNote(null); }
+    }, 100);
+    return () => clearInterval(timer);
+  }, [id, act]);
+  const off = note?.cents ?? 0, good = note && Math.abs(off) <= 3;
+  return (
+    <div className={`mu-tuner${good ? ' good' : ''}`}>
+      <b>{note ? `${note.name}${note.octave}` : '–'}</b>
+      <span aria-hidden="true">{note && <i style={{ left: `${off + 50}%` }} />}</span>
+      <small>{!note ? 'play one string' : good ? 'in tune' : `${Math.abs(off)} cents ${off < 0 ? 'flat' : 'sharp'}`}</small>
+    </div>
+  );
+}
+
 /** The parts of a module that the board and the pedals share: its choice, its own button, its knobs. */
 export const Module = memo(function Module({ m, compiled, loop, armed, act, lit }) {
   const spec = specOf(m), box = layout(spec), owner = titleOf(m), start = useRef(null);
@@ -107,6 +133,7 @@ export function Extra({ m, act, compiled, loop = 'empty' }) {
   if (m.type === 'loop') return <div className="mu-loop"><button type="button" className="mu-btn" onClick={() => act.stomp(m.id)}>{NEXT[loop]}</button>{loop !== 'empty' && <button type="button" className="mu-btn" onClick={() => act.clear(m.id)}>clear</button>}</div>;
   if (m.type === 'seq') return <Steps id={m.id} steps={m.steps} length={m.knobs.length} act={act} />;
   if (m.type === 'scope') return <Scope id={m.id} act={act} />;
+  if (m.type === 'tuner') return <Tuner id={m.id} act={act} />;
   if (m.type === 'input') return <button type="button" className="mu-btn" onClick={act.plugIn}>plug in my guitar</button>;
   return <button type="button" className="mu-btn" onClick={() => act.code(m.id)}>{compiled ? 'open its code' : 'read and compile'}</button>;
 }

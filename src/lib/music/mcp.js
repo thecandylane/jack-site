@@ -16,7 +16,7 @@ const INSTRUCTIONS = 'Builds guitar pedalboards that play in the browser at schl
 const MAX_PEDALS = 16, DAY = 86_400_000;
 
 const RIFFS = MODULES.guitar.choices.riff;
-const PEDALS = Object.entries(MODULES).filter(([, m]) => m.pedal && !m.code); // code is left out: a link must not bring a program along
+const PEDALS = Object.entries(MODULES).filter(([type, m]) => m.pedal && !m.code && type !== 'tuner'); // code is left out: a link must not bring a program along
 const settingsOf = (spec) => ({
   ...Object.fromEntries(Object.entries(spec.choices ?? {}).map(([k, list]) => [k, { one_of: list, default: list[0] }])),
   ...Object.fromEntries(Object.entries(spec.knobs).map(([k, s]) => [k, { label: s.label, min: s.min, max: s.max, default: s.def, ...(s.unit && (s.unit === '%' ? { note: '1 is 100%' } : { unit: s.unit })) }])),

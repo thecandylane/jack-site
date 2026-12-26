@@ -132,6 +132,16 @@
 .mu-pedal input[type="range"].mu-treadle { width: 56px; height: 132px; min-height: 0; margin: 0; writing-mode: vertical-lr; direction: rtl; accent-color: #15120c; cursor: ns-resize; touch-action: none; } /* the toe is up */
 .mu-loop { display: flex; justify-content: center; gap: 6px; }
 .mu-loop .mu-btn { padding: 0 .8ch; white-space: nowrap; }
+.mu-pedal > .mu-btn { min-height: 32px; }
+.mu-tuner { display: grid; justify-items: center; gap: 5px; width: 100%; padding: 6px 8px; border: 1px solid var(--frame); background: var(--panel); color: var(--accent); }
+.mu-tuner b { font: 32px/1 var(--t); -webkit-font-smoothing: none; }
+.mu-tuner span { position: relative; width: 100%; height: 12px; border-bottom: 1px solid var(--frame); background: linear-gradient(var(--muted), var(--muted)) center / 1px 100% no-repeat; }
+.mu-tuner i { position: absolute; bottom: 0; width: 5px; height: 100%; margin-left: -2.5px; background: var(--accent); }
+.mu-tuner small { font: 12px/1 var(--mono); color: var(--fg); }
+.mu-tuner.good { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--panel)); }
+.mu-mine { display: inline-flex; }
+.mu-mine .mu-btn + .mu-btn { border-left: 0; padding: .3em .9ch; }
+.mu-name { min-height: 32px; width: 22ch; max-width: 100%; padding: .3em 1ch; border: 1px solid var(--frame); background: var(--bg); color: var(--fg); font: 13px/1.4 var(--mono); }
 .mu-btn.chip { border-left: 10px solid var(--pc); }
 .mu-note { padding: 2rem 1rem; border: 1px solid var(--frame); }
 .mu-card { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: .75rem; padding: .75rem; border: 1px solid var(--frame); background: var(--bg); }
@@ -162,8 +172,8 @@
 .mu-code .bad { color: var(--study); }
 
 @media (max-width: 959px) {
-  .mu .mu-btn, .mu select { min-height: 40px; }
-  .mu select, .mu-code textarea { font-size: 16px; }
+  .mu .mu-btn, .mu select, .mu-name { min-height: 40px; }
+  .mu select, .mu-code textarea, .mu-name { font-size: 16px; }
   .mu-mod select { font-size: 16px; }
   .mu-key { flex-basis: 100%; }
 }

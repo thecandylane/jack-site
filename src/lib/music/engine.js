@@ -54,6 +54,9 @@ export async function createEngine(ctx, worklet = new URL('./worklet.js', import
     return { ins: { in: input }, outs: { out }, power: (yes, now) => { slide(send.gain, yes ? 1 : 0, now); slide(past.gain, yes ? 0 : 1, now); }, ...o };
   };
 
+  /** Does a looper hold something? Then the drums have to keep their place in the bar. */
+  const looping = () => [...live.values()].some((n) => n.type === 'loop' && n.state !== 'empty');
+
   const BUILD = {
     osc(m) {
       const o = new OscillatorNode(ctx, { type: m.choices.wave, frequency: MIDDLE_C }), pitch = gain(1200), tune = steady(), fine = steady(), out = gain();
@@ -115,6 +118,16 @@ export async function createEngine(ctx, worklet = new URL('./worklet.js', import
       tight.connect(push).connect(fit).connect(root).connect(bend).connect(level).connect(tone).connect(out);
       return effect(tight, out, { dials: { gain: dial(push.gain), tone: dial(tone.frequency, { jack: [tone.detune] }), level: dial(out.gain) }, choose: (v) => { bend.curve = bendCurve(v); } });
     },
+    tuner() { // it hears what comes in, on or off; on, it lets nothing out
+      const a = new AnalyserNode(ctx, { fftSize: 4096 }), input = gain(), out = gain();
+      input.connect(a); input.connect(out);
+      return { ins: { in: input }, outs: { out }, analyser: a, power: (yes, now) => slide(out.gain, yes ? 0 : 1, now) };
+    },
+    preamp() {
+      const push = gain(), bass = filter('lowshelf', 180), mid = filter('peaking', 480, { Q: 0.7 }), treble = filter('highshelf', 1600), bright = filter('peaking', 3200, { Q: 0.9 });
+      push.connect(bass).connect(mid).connect(treble).connect(bright);
+      return effect(push, bright, { dials: { gain: dial(push.gain), bass: dial(bass.gain), mid: dial(mid.gain), treble: dial(treble.gain), bright: dial(bright.gain) } });
+    },
     comp() {
       const c = new DynamicsCompressorNode(ctx, { ratio: 6, knee: 12, attack: 0.004, release: 0.18 }), out = gain();
       c.connect(out);
@@ -146,9 +159,21 @@ export async function createEngine(ctx, worklet = new URL('./worklet.js', import
     reverb() { const n = unit('reverb', { channels: 2 }); return effect(n, n, { unit: n, dials: dials(n, 'size', 'damp', 'mix') }); },
     loop(m) {
       const n = unit('loop', { channels: 2 });
-      n.port.onmessage = ({ data }) => on.loop(m.id, data);
+      const o = { unit: n, state: 'empty', ins: { in: n }, outs: { out: n }, dials: dials(n, 'level') };
+      n.port.onmessage = ({ data }) => { o.state = data; on.loop(m.id, data); };
       on.loop(m.id, 'empty');
-      return { unit: n, ins: { in: n }, outs: { out: n }, dials: dials(n, 'level') };
+      return o;
+    },
+    beat(m) {
+      const n = unit('beat', { inputs: 0, outputs: 3, first: m.choices }), input = gain(), level = gain(), out = gain();
+      const kit = [['kick', 0.32, 0.9], ['snare', 0.2, 0.5], ['hat', 0.06, 0.28]].map(([sound, decay, loud], i) => {
+        const d = unit('drum', { first: { sound } });
+        d.parameters.get('decay').value = decay; d.parameters.get('level').value = loud;
+        n.connect(d, i); d.connect(level);
+        return d;
+      });
+      input.connect(out); level.connect(out);
+      return { unit: n, kit, ins: { in: input }, outs: { out }, dials: { ...dials(n, 'bpm'), level: dial(level.gain) }, choose: (beat) => n.port.postMessage({ beat }), power: (going) => n.port.postMessage({ going, fresh: going && !looping() }) };
     },
     cab() {
       const low = filter('highpass', 80), bass = filter('lowshelf', 160), mid = filter('peaking', 650, { Q: 0.8 }), treble = filter('highshelf', 2200), bite = filter('peaking', 2600, { Q: 1.2, gain: 4 }), a = filter('lowpass', 4600), b = filter('lowpass', 5200);
@@ -172,7 +197,7 @@ export async function createEngine(ctx, worklet = new URL('./worklet.js', import
 
   function remove(id) {
     const n = live.get(id);
-    n.unit?.port.postMessage('end');
+    for (const u of [n.unit, ...(n.kit ?? [])]) u?.port.postMessage('end');
     for (const s of n.stop ?? []) s.stop();
     for (const d of Object.values(n.dials ?? {})) d.stop?.stop();
     if (n.type === 'input') try { card?.disconnect(n.outs.out); } catch { /* it was never connected */ }
@@ -271,10 +296,11 @@ export async function createEngine(ctx, worklet = new URL('./worklet.js', import
     /** Presses the switch of a looper, or clears it. */
     loop(id, clear) {
       const { latency = 0 } = card?.mediaStream.getAudioTracks()[0]?.getSettings() ?? {}; // Firefox does not tell it, so there what is added sits a little late
-      live.get(id)?.unit.port.postMessage({ clear, lag: card ? latency + (ctx.baseLatency || 0) + (ctx.outputLatency || 0) : 0 });
+      const drums = patch.modules.find((m) => m.type === 'beat' && m.on);
+      live.get(id)?.unit.port.postMessage({ clear, beat: drums && 60 / drums.knobs.bpm, lag: card ? latency + (ctx.baseLatency || 0) + (ctx.outputLatency || 0) : 0 });
     },
-    /** Builds everything again, so clocks and riffs start from the first beat together. A looper keeps what it recorded. */
-    restart() { for (const w of wires.values()) w.cut(); wires.clear(); for (const [id, n] of [...live]) if (n.type !== 'loop') remove(id); sync(patch); },
+    /** Builds everything again, so clocks and riffs start from the first beat together. A looper keeps what it recorded, and the drums under it their beat. */
+    restart() { const kept = looping() ? ['loop', 'beat'] : ['loop']; for (const w of wires.values()) w.cut(); wires.clear(); for (const [id, n] of [...live]) if (!kept.includes(n.type)) remove(id); sync(patch); },
     volume: (v) => slide(volume.gain, v),
     record: (yes) => limiter.port.postMessage({ record: yes }),
     analyser: (id) => live.get(id)?.analyser,

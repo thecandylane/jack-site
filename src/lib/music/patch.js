@@ -46,7 +46,7 @@ export function makeModule(patch, type, more = {}) {
   let n = 1;
   while (patch.modules.some((m) => m.id === `${type}${n}`)) n++;
   const spec = MODULES[type];
-  return { id: `${type}${n}`, type, x: 24, y: 24, on: true,
+  return { id: `${type}${n}`, type, x: 24, y: 24, on: !spec.off,
     knobs: Object.fromEntries(Object.entries(spec.knobs).map(([k, v]) => [k, v.def])),
     choices: Object.fromEntries(Object.entries(spec.choices ?? {}).map(([k, v]) => [k, v[0]])),
     ...(spec.steps && { steps: Array(spec.steps).fill(null) }), ...(spec.code && { code: '' }), ...more };
@@ -114,10 +114,15 @@ export function setChain(patch, ids) {
   for (let i = 0; i < ids.length; i++) next = addCable(next, [ids[i], 'out', line[i + 1], 'in']);
   return next;
 }
-/** Adds a module as the last pedal. It takes the place of the output on the board, and the output moves one column right. */
+/**
+ * Adds a module as the last pedal, but before the drums, which nothing should bend or loop; a tuner goes first, where
+ * the guitar is clean. It takes the place of the output on the board, and the output moves one column right. A tuner
+ * stands below what plays.
+ */
 export function addLast(patch, type, more) {
-  const { out, ids } = chainOf(patch), at = patch.modules.find((m) => m.id === out), m = makeModule(patch, type, { ...more, x: at.x, y: at.y });
-  return setChain(addModule(editModule(patch, out, () => ({ x: Math.min(LIMITS.board, at.x + 240) })), m), [...ids, m.id]);
+  const { out, ids, heads } = chainOf(patch), { first, last } = MODULES[type], at = patch.modules.find((m) => m.id === out), src = first && patch.modules.find((m) => m.id === heads[0]?.[0]);
+  const m = makeModule(patch, type, { ...more, ...(src ? { x: src.x, y: Math.min(LIMITS.board, src.y + layout(specOf(src)).h + 28) } : { x: at.x, y: at.y }) }), tail = !last && patch.modules.some((o) => o.id === ids.at(-1) && MODULES[o.type].last) ? 1 : 0;
+  return setChain(addModule(src ? patch : editModule(patch, out, () => ({ x: Math.min(LIMITS.board, at.x + 240) })), m), ids.toSpliced(first ? 0 : ids.length - tail, 0, m.id));
 }
 /** Plugs a new source of this type (the built-in guitar or the sound card) into the first pedal. */
 export function setSource(patch, type) {
@@ -211,7 +216,7 @@ export async function packPatch(patch) {
     const spec = MODULES[m.type], odd = (o, def) => Object.fromEntries(Object.entries(o).filter(([k, v]) => v !== def(k)));
     const knobs = odd(m.knobs, (k) => spec.knobs[k]?.def), choices = odd(m.choices, (k) => spec.choices[k][0]);
     for (const k in knobs) knobs[k] = spec.knobs[k] ? clamp(round(knobs[k]), spec.knobs[k].min, spec.knobs[k].max) : round(knobs[k]);
-    return { id: m.id, type: m.type, x: Math.round(m.x), y: Math.round(m.y), ...(!m.on && { on: false }), ...(Object.keys(knobs).length && { knobs }),
+    return { id: m.id, type: m.type, x: Math.round(m.x), y: Math.round(m.y), ...(m.on === Boolean(MODULES[m.type].off) && { on: m.on }), ...(Object.keys(knobs).length && { knobs }),
       ...(Object.keys(choices).length && { choices }), ...(m.steps && { steps: m.steps }), ...(m.code && { code: m.code }) };
   }) };
   const bytes = await pipe(new TextEncoder().encode(JSON.stringify(slim)), new CompressionStream('deflate-raw'), LIMITS.json);

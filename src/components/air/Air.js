@@ -223,6 +223,7 @@ export default function Air() {
       else sounds.current.change((p) => editModule(p, id, (m) => ({ on: !m.on })));
     },
     clear: (id) => audio.current?.engine?.loop(id, true),
+    analyser: (id) => audio.current?.engine?.analyser(id),
     code: setEditing,
     pick(b) { setEditing(null); put(guitarBoard(b.make()), b.name); say(`You are playing through “${b.name}”.`); },
     back() { setEditing(null); put(yours.current, null); say('Your board is back.'); },

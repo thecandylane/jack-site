@@ -66,8 +66,8 @@ const LIST = [
   // Boards after players: the kinds of pedals and amps that gear histories name for them, in that order, set by ear. No pedal here copies a real one.
   ['Jerry Garcia', 'Pick harder and the filter opens up. Stomp Octave for a lower note.', () => board('Jerry Garcia', {
     guitar1: { riff: 'lead', bpm: 96, tone: 0.7 }, wah1: { mode: 'bandpass', sense: 0.45, low: 320, peak: 3.5, level: 2 }, octave1: { on: false, dry: 0.8, down: 0.5, up: 0.15 }, drive1: { kind: 'soft', gain: 7, tone: 5200, level: 1 },
-    phaser1: { rate: 0.25, depth: 0.7, back: 0.2 }, delay1: { time: 0.36, repeat: 0.3, mix: 0.22 }, cab1: { bass: 1, mid: 2, treble: 3 }, reverb1: { size: 0.65, mix: 0.25 }, out1: {},
-  }, 'guitar1.out>wah1.in wah1.out>octave1.in octave1.out>drive1.in drive1.out>phaser1.in phaser1.out>delay1.in delay1.out>cab1.in cab1.out>reverb1.in reverb1.out>out1.in')],
+    phaser1: { rate: 0.25, depth: 0.7, back: 0.2 }, delay1: { time: 0.36, repeat: 0.3, mix: 0.22 }, preamp1: { gain: 1, bass: -6, mid: -5, treble: 4, bright: 3 }, cab1: { bass: 1, mid: 2, treble: 3 }, reverb1: { size: 0.65, mix: 0.25 }, out1: {},
+  }, 'guitar1.out>wah1.in wah1.out>octave1.in octave1.out>drive1.in drive1.out>phaser1.in phaser1.out>delay1.in delay1.out>preamp1.in preamp1.out>cab1.in cab1.out>reverb1.in reverb1.out>out1.in')],
   ['Bob Weir', 'Bright, clean rhythm with a slow phaser.', () => board('Bob Weir', {
     guitar1: { riff: 'chords', bpm: 112, tone: 0.8 }, comp1: { sustain: 0.4, level: 1.6 }, phaser1: { rate: 0.1, depth: 0.45, back: 0.25 }, chorus1: { rate: 0.5, depth: 0.25, mix: 0.35 },
     delay1: { time: 0.12, repeat: 0.1, mix: 0.18 }, cab1: { bass: 2, mid: -4, treble: 5 }, reverb1: { size: 0.55, mix: 0.18 }, out1: {},
@@ -87,6 +87,18 @@ const LIST = [
     guitar1: { riff: 'microtonal', bpm: 138, tone: 0.7 }, delay1: { on: false, time: 0.326, repeat: 0.3, mix: 0.25 }, drive1: { on: false, kind: 'fuzz', gain: 40, tone: 5500, level: 0.14 }, foot1: { pedal: 1100, peak: 3, level: 2 },
     drive2: { kind: 'soft', gain: 6, tone: 5000, level: 0.5 }, cab1: { bass: 2, mid: 3, treble: 2 }, out1: {},
   }, 'guitar1.out>delay1.in delay1.out>drive1.in drive1.out>foot1.in foot1.out>drive2.in drive2.out>cab1.in cab1.out>out1.in')],
+  ['David Gilmour', 'Long fuzz notes with a slow swirl and echoes.', () => board('David Gilmour', {
+    guitar1: { riff: 'lead', bpm: 66, tone: 0.6 }, comp1: { sustain: 0.4, level: 1.8 }, drive1: { kind: 'fuzz', gain: 22, tone: 2600, level: 0.23 }, chorus1: { rate: 0.18, depth: 0.55, mix: 0.4 },
+    delay1: { time: 0.37, repeat: 0.5, tone: 3500, mix: 0.3 }, cab1: { bass: 2, mid: 2, treble: 2 }, reverb1: { size: 0.75, mix: 0.2 }, out1: {},
+  }, 'guitar1.out>comp1.in comp1.out>drive1.in drive1.out>chorus1.in chorus1.out>delay1.in delay1.out>cab1.in cab1.out>reverb1.in reverb1.out>out1.in')],
+  ['Tame Impala', 'A deep phaser, and drive after the reverb. No amp.', () => board('Tame Impala', {
+    guitar1: { riff: 'chords', bpm: 116, tone: 0.6 }, comp1: { sustain: 0.55, level: 1.2 }, phaser1: { rate: 0.3, depth: 0.95, back: 0.55 }, delay1: { on: false, time: 0.26, repeat: 0.35, mix: 0.25 },
+    reverb1: { size: 0.6, mix: 0.3 }, drive1: { kind: 'soft', gain: 7, tone: 4200, level: 0.4 }, out1: {},
+  }, 'guitar1.out>comp1.in comp1.out>phaser1.in phaser1.out>delay1.in delay1.out>reverb1.in reverb1.out>drive1.in drive1.out>out1.in')],
+  ['Khruangbin', 'Clean, with a wah left on and spring reverb.', () => board('Khruangbin', {
+    guitar1: { riff: 'picking', bpm: 88, tone: 0.5 }, foot1: { pedal: 1100, peak: 1, level: 1.4 }, phaser1: { on: false, rate: 0.35, depth: 0.6, back: 0.2 }, drive1: { on: false, kind: 'hard', gain: 8, tone: 3500, level: 0.22 }, comp1: { sustain: 0.5, level: 1.1 },
+    reverb1: { size: 0.55, damp: 0.2, mix: 0.45 }, delay1: { time: 0.34, repeat: 0.3, tone: 3000, mix: 0.2 }, cab1: { bass: 3, mid: 0, treble: 2 }, out1: {},
+  }, 'guitar1.out>foot1.in foot1.out>phaser1.in phaser1.out>drive1.in drive1.out>comp1.in comp1.out>reverb1.in reverb1.out>delay1.in delay1.out>cab1.in cab1.out>out1.in')],
 ];
 export const STARTERS = LIST.map(([name, about, make]) => ({ name, about, make }));
 

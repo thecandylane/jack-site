@@ -164,6 +164,17 @@ test('a WAV file has the right header and holds the samples', () => {
   assert.deepEqual([44, 46, 48, 50].map((i) => f.getInt16(i, true)), [0, -32767, 32767, 32767]);
 });
 
+test('a tuner goes first and starts off, the drums stay last, and a link keeps both as they are', async () => {
+  let p = STARTERS.find((s) => s.name === 'Loud guitar').make();
+  const was = chainOf(p).ids;
+  for (const type of ['beat', 'tuner', 'loop']) p = addLast(p, type);
+  assert.deepEqual(chainOf(p).ids, ['tuner1', ...was, 'loop1', 'beat1']);
+  const at = (q, id) => q.modules.find((m) => m.id === id).on;
+  assert.deepEqual([at(p, 'tuner1'), at(p, 'beat1')], [false, true]);
+  const turned = { ...p, modules: p.modules.map((m) => ({ ...m, on: !m.on })) };
+  for (const q of [p, turned]) { const back = await unpackPatch(await packPatch(q)); for (const m of q.modules) assert.equal(at(back, m.id), m.on, m.id); }
+});
+
 test('a new last pedal sits between the old one and the output', () => {
   const p = STARTERS.find((s) => s.name === 'Loud guitar').make(), was = chainOf(p).ids, next = addLast(p, 'chorus');
   assert.deepEqual(chainOf(next).ids, [...was, 'chorus1']);

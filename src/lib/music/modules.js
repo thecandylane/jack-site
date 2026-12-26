@@ -39,7 +39,10 @@ export const MODULES = {
     choices: { wave: WAVES }, knobs: { rate: k('Rate', 0.03, 20, 1, { ...HZ, cv: 10 }), depth: k('Depth', 0, 1, 0.3, PCT) } },
   mixer: { name: 'Mixer', group: 'Shape', does: 'Four sounds into one.', ins: ['in1', 'in2', 'in3', 'in4'], outs: audio,
     knobs: { a: k('One', 0, 1, 0.7, PCT), b: k('Two', 0, 1, 0.7, PCT), c: k('Three', 0, 1, 0.7, PCT), d: k('Four', 0, 1, 0.7, PCT) } },
-  // effects: also pedals, each with its own colour
+  // effects: also pedals, each with its own colour. `first` and `last` say where a new one goes in the row, `off` that it starts switched off
+  tuner: { name: 'Tuner', group: 'Effect', does: 'Shows which note you play. Stomp it to tune in silence.', ins: ['in'], outs: audio, pedal: '#f2f2ea', first: true, off: true, extra: 84, knobs: {} },
+  preamp: { name: 'Preamp', group: 'Effect', does: 'Clean volume and tone. Turn Bass and Middle down to hear the high notes.', ins: ['in'], outs: audio, pedal: '#e9cf9a',
+    knobs: { gain: k('Gain', 0.1, 8, 1, { unit: 'x', log: true, cv: 2 }), bass: k('Bass', -15, 15, 0, { unit: 'dB', cv: 15 }), mid: k('Middle', -15, 15, 0, { unit: 'dB', cv: 15 }), treble: k('Treble', -15, 15, 0, { unit: 'dB', cv: 15 }), bright: k('Presence', -15, 15, 0, { unit: 'dB', cv: 15 }) } },
   drive: { name: 'Drive', group: 'Effect', does: 'Distortion, from warm to broken.', ins: ['in'], outs: audio, pedal: '#e8622c',
     choices: { kind: ['soft', 'hard', 'fuzz'] }, knobs: { gain: k('Drive', 1, 80, 8, { unit: 'x', log: true, cv: 30 }), tone: k('Tone', 400, 10000, 3500, { ...HZ, oct: 3 }), level: level(0.5) } },
   comp: { name: 'Compressor', group: 'Effect', does: 'Evens out loud and quiet notes.', ins: ['in'], outs: audio, pedal: '#d9a514',
@@ -61,6 +64,8 @@ export const MODULES = {
   reverb: { name: 'Reverb', group: 'Effect', does: 'A room around the sound.', ins: ['in'], outs: audio, pedal: '#ee6fa4',
     knobs: { size: k('Size', 0, 1, 0.7, PCT), damp: k('Damp', 0, 1, 0.4, PCT), mix: mix(0.3) } },
   loop: { name: 'Looper', group: 'Effect', does: 'Records what you play and repeats it, so you can play over it.', ins: ['in'], outs: audio, pedal: '#e87a7a', extra: 40, knobs: { level: level(1, 2) } },
+  beat: { name: 'Drums', group: 'Effect', does: 'A simple beat to play over. With it on, the Looper keeps your loop in time.', ins: ['in'], outs: audio, pedal: '#9fd0e6', last: true,
+    choices: { beat: ['rock', 'shuffle', 'funk', 'slow', 'click'] }, knobs: { bpm: k('Tempo', 40, 220, 100, { unit: 'bpm', step: 1, cv: 60 }), level: level(0.5) } },
   cab: { name: 'Speaker', group: 'Effect', does: 'A guitar speaker with bass, middle and treble.', ins: ['in'], outs: audio, pedal: '#b39d84',
     knobs: { bass: k('Bass', -12, 12, 0, { unit: 'dB', cv: 12 }), mid: k('Middle', -12, 12, 0, { unit: 'dB', cv: 12 }), treble: k('Treble', -12, 12, 0, { unit: 'dB', cv: 12 }) } },
   faust: { name: 'Your code', group: 'Effect', does: 'A module you write in Faust.', ins: ['in'], outs: audio, pedal: '#dfe3e6', code: true, extra: 40, knobs: {} },

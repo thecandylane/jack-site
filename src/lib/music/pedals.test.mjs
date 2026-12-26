@@ -62,6 +62,37 @@ test('the looper repeats what it heard, adds to it on time, and can be cleared',
   assert.deepEqual(said, ['record', 'play', 'over', 'play', 'empty']);
 });
 
+test('with drums a loop is a whole number of beats, and a late guitar still sounds on the beat', () => {
+  // Sizes in blocks of 128 samples: a beat is 100, the guitar arrives 10 late. A note is played on beat 2, one just before the end.
+  const beat = 100 * 128 / 48000, lag = 10 * 128 / 48000, none = new Float32Array(128);
+  for (const pressed of [397, 400, 404]) {
+    const unit = new kinds.loop({ processorOptions: {} }), press = () => unit.port.onmessage({ data: { beat, lag } });
+    const block = (v) => { const out = [new Float32Array(128), new Float32Array(128)]; unit.process([[none.map(() => v)]], [out], { level: [1] }); return out[0][64] - v; };
+    const play = (t) => (t === 100 + 10 || t === 395 + 10 ? 0.5 : 0); // when it arrives
+    press();
+    const heard = [];
+    for (let t = 0; t < 1200; t++) { if (t === pressed) press(); heard.push(block(play(t))); }
+    assert.equal(unit.size, 400 * 128, String(pressed));
+    const near = (t) => assert.ok(Math.abs(heard[t] - 0.5) < 0.05, `${pressed}: ${heard[t]} at ${t}`);
+    for (const t of [500, 900, 795, 1195]) near(t); // on beat 2 of each round, and just before its end
+    assert.ok(heard.filter((v, t) => t > 420 && Math.abs(v) > 0.01).length === 4, String(pressed));
+  }
+});
+
+test('the drums start on the beat, keep the bar while they are off, and never hit between the steps', () => {
+  const unit = new kinds.beat({ processorOptions: { first: { beat: 'rock' } } }), step = 48000 * 60 / 120 / 4; // 120 bpm: 6000 samples a sixteenth
+  const run = (n) => { const o = [0, 1, 2].map(() => new Float32Array(n)); for (let i = 0; i + 128 <= n; i += 128) unit.process([], o.map((x) => [x.subarray(i, i + 128)]), { bpm: [120] }); return o; };
+  const hits = (x) => [...x.keys()].filter((i) => x[i] > 0.5 && !(x[i - 1] > 0.5));
+  assert.deepEqual(hits(run(1280)[0]), []);
+  unit.port.onmessage({ data: { going: true, fresh: true } });
+  const bars = 128 * 1500, [kick, snare, hat] = run(bars).map((x) => hits(x).map((i) => Math.round(i / step * 10) / 10));
+  assert.deepEqual([kick.slice(0, 4), snare.slice(0, 2), hat.slice(0, 3)], [[0, 8, 10, 16], [4, 12], [0, 2, 4]]);
+  unit.port.onmessage({ data: { going: false } }); run(128 * 1000);
+  unit.port.onmessage({ data: { going: true, fresh: false } });
+  const back = (1500 + 1000) * 128 / step;
+  assert.ok(hits(run(128 * 1500)[1]).slice(1).every((i) => { const at = (back + i / step) % 8; return Math.abs(at - 4) < 0.01; }), 'the snare is still on two and four');
+});
+
 test('a loop that reaches a minute closes by itself, and a sound that is not a number is not kept', () => {
   const unit = new kinds.loop({ processorOptions: {} }), out = [new Float32Array(128), new Float32Array(128)];
   unit.port.onmessage({ data: {} });

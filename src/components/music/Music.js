@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { MODULES, fromTurn } from '@/lib/music/modules';
 import { LIMITS, addCable, addLast, addModule, chainOf, editModule, fitCode, joinGuitar, makeModule, packPatch, readPatch, sourceOf, swapGuitar, unpackPatch } from '@/lib/music/patch';
 import { programOf, specOf } from '@/lib/music/faust';
-import { keepBoard, keptBoard } from '@/lib/music/keep';
+import { forgetBoard, keepBoard, keptBoard, saveBoard, savedBoards } from '@/lib/music/keep';
+import { autoGain } from '@/lib/music/play';
 import { createEngine } from '@/lib/music/engine';
 import { STARTERS } from '@/lib/music/starters';
 import { pdFolder, toPd } from '@/lib/music/pd';
@@ -36,6 +37,8 @@ export default function Music() {
   const held = useRef(new Set()), old = useRef([]), lastKey = useRef(null), tape = useRef([]), map = useRef({}), aim = useRef(null), touched = useRef(false);
   const [loops, setLoops] = useState({}); // what each looper is doing
   const own = useRef(false), guitars = useRef({}); // does the visitor's own guitar play, and how both guitars were set last
+  const [auto, setAuto] = useState(false), ears = useRef(null); // automatic gain, and what it has heard so far
+  const [saved, setSaved] = useState([]), nameBox = useRef(null);
   const now = useRef({});
   now.current = { ...now.current, patch: now.current.patch ?? patch, starter, state, volume, mapping, loops };
 
@@ -117,8 +120,9 @@ export default function Music() {
 
   const open = useCallback((board, name, first) => {
     let next = own.current ? swap(board, 'input') : board;
-    const tape = now.current.patch.modules.find((m) => m.type === 'loop' && (now.current.loops[m.id] ?? 'empty') !== 'empty');
-    if (tape && chainOf(next).out && next.modules.length < LIMITS.modules && !next.modules.some((m) => m.type === 'loop')) next = addLast(next, 'loop', { id: tape.id, knobs: tape.knobs }); // a loop plays on over the next board
+    const tape = now.current.patch.modules.find((m) => m.type === 'loop' && (now.current.loops[m.id] ?? 'empty') !== 'empty'), drums = tape && now.current.patch.modules.find((m) => m.type === 'beat');
+    if (tape && chainOf(next).out && next.modules.length < LIMITS.modules && !next.modules.some((m) => m.type === 'loop')) next = addLast(next, 'loop', { id: tape.id, knobs: tape.knobs }); // a loop plays on over the next board, and so do its drums
+    if (drums && chainOf(next).out && next.modules.length < LIMITS.modules && !next.modules.some((m) => m.type === 'beat')) next = addLast(next, 'beat', { id: drums.id, on: drums.on, knobs: drums.knobs, choices: drums.choices });
     if (!first) remember();
     lastKey.current = null; now.current.starter = name;
     setStarter(name); setEditing(null); setMissing(null);
@@ -126,6 +130,30 @@ export default function Music() {
     if (now.current.state === 'on') { sound.current.sync(next); sound.current.restart(); }
   }, [put]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (s) => { open(s.make(), s.name); touched.current = false; history.replaceState(null, '', location.pathname); say(s.about); start().then(() => say(s.about)); };
+
+  // ---------- the visitor's own boards, saved by name in this browser ----------
+  useEffect(() => { setSaved(savedBoards()); }, []);
+  const keep = async (e) => {
+    e.preventDefault();
+    const name = nameBox.current.value.trim(), old = saved.some((b) => b.name === name);
+    if (!name) { nameBox.current.focus(); return say('Give it a name first.'); }
+    if (old && starter !== `my ${name}` && !confirm(`Replace your board "${name}"?`)) return;
+    try {
+      setSaved(await saveBoard(name, now.current.patch));
+      now.current.starter = `my ${name}`; setStarter(`my ${name}`);
+      say(`Saved "${name}".`);
+    } catch (e) { say(e.message); }
+  };
+  const openSaved = async ({ name, link }) => {
+    try {
+      const board = await unpackPatch(link);
+      open(board, `my ${name}`);
+      touched.current = true; keepBoard(now.current.patch); // so a reload opens it again
+      nameBox.current.value = name;
+      say(sourceOf(board)?.type === 'input' && !stream.current ? `${name}. Plug in your guitar to play it.` : `${name}.`);
+    } catch (e) { say(e.message); }
+  };
+  const forget = (name) => { if (confirm(`Delete your board "${name}"?`)) { setSaved(forgetBoard(name)); say(`Deleted "${name}".`); } };
 
   // ---------- links ----------
   useEffect(() => {
@@ -198,7 +226,7 @@ export default function Music() {
   }, [open, put, start]); // eslint-disable-line react-hooks/exhaustive-deps
   const unplug = (why = 'Guitar unplugged.') => {
     stream.current?.getTracks().forEach((t) => t.stop());
-    stream.current = null; own.current = false; sound.current?.listen(null); setCard(null); say(why);
+    stream.current = null; own.current = false; ears.current = null; setAuto(false); sound.current?.listen(null); setCard(null); say(why);
   };
   const inMeter = useRef(null), [quiet, setQuiet] = useState(null);
   useEffect(() => { // shows what the sound card sends before any pedal, and says so when that is nothing or too little
@@ -210,6 +238,16 @@ export default function Music() {
       if (peak > 0.002 || now.current.state !== 'on') any = t;
       if (peak > 0.015) string = t; // more than hiss
       if (peak * (sourceOf(now.current.patch)?.knobs.level ?? 1) > 0.1) enough = t;
+      const input = ears.current && now.current.state === 'on' && now.current.patch.modules.find((m) => m.type === 'input');
+      if (input) {
+        const was = ears.current, { gain, ...next } = autoGain(was, peak, input.knobs.level, MODULES.input.knobs.level.max);
+        ears.current = next;
+        if (gain) {
+          const level = Math.round(gain * 100) / 100;
+          change((p) => editModule(p, input.id, (m) => ({ knobs: { ...m.knobs, level } })), 'auto');
+          say(was.set ? `Too loud. Gain is now ${level}x.` : `Gain is set to ${level}x.`);
+        }
+      }
       if (t - since > 3000) { // a sound card that is switched off can hold up the sound of the whole page
         const at = sound.current.ctx.currentTime;
         stuck = now.current.state === 'on' && (at - clock) * 1000 < (t - since) * 0.8;
@@ -218,7 +256,8 @@ export default function Music() {
       setQuiet(stuck ? 'stuck' : t - any > 6000 ? 'none' : t - string < 3000 && t - enough > 6000 ? 'low' : null);
     }, 100);
     return () => { clearInterval(id); setQuiet(null); };
-  }, [card]);
+  }, [card, change]);
+  const listenIn = () => { ears.current = auto ? null : {}; setAuto(!auto); say(auto ? 'Auto gain is off.' : 'Strum hard for a few seconds.'); };
   const [lag, setLag] = useState(null);
   useEffect(() => {
     if (!card) return setLag(null);
@@ -253,6 +292,7 @@ export default function Music() {
   // ---------- what the board and the pedals can ask for ----------
   const turn = useCallback((id, port, v, key) => {
     if (now.current.mapping && key !== 'midi') { aim.current = [id, port]; say('Now move a knob on your MIDI gear.'); }
+    if (port === 'level' && /^input/.test(id)) { ears.current = null; setAuto(false); } // the visitor sets it by hand
     change((p) => editModule(p, id, (m) => ({ knobs: { ...m.knobs, [port]: v } })), `${id}.${port}.${key ?? 'step'}`);
   }, [change]);
   const stomp = useCallback((id) => {
@@ -312,10 +352,11 @@ export default function Music() {
         <div className="mu-card">
           <label>input <select value={card.id} onChange={(e) => plugIn(e.target.value)}>{card.all.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
           <span className="mu-meter" ref={inMeter} role="img" aria-label="Level of your guitar"><i /></span>
+          <button type="button" className="mu-btn" aria-pressed={auto} onClick={listenIn}>auto gain</button>
           <button type="button" className="mu-btn" onClick={() => unplug()}>unplug</button>
           {quiet === 'none' && <p role="status"><b>No sound coming in.</b> Is it turned on, with the volume up?</p>}
           {quiet === 'stuck' && <p role="status"><b>Your guitar input looks off or asleep.</b> Turn it on, plug it in again and reload.</p>}
-          {quiet === 'low' && <p role="status"><b>Your guitar is quiet.</b> Turn it up, or raise Gain under Pedals.</p>}
+          {quiet === 'low' && <p role="status"><b>Your guitar is quiet.</b> Turn it up, or press auto gain.</p>}
           {lag && <p>{lag.in === undefined ? `Delay: ${ms(lag.out)} out, input not counted.` : `Delay: ${ms(lag.in + lag.out)}.`} Lower is better. Wear headphones to avoid feedback.</p>}
         </div>
       )}
@@ -324,6 +365,17 @@ export default function Music() {
         {STARTERS.map((s) => <button key={s.name} type="button" className="mu-btn" aria-pressed={starter === s.name} title={s.about} onClick={() => pick(s)}>{s.name}</button>)}
         <button type="button" className="mu-btn" onClick={() => { touched.current = false; open(EMPTY(), 'empty'); say('Empty board. Add a module.'); }}>Empty board</button>
       </div>
+      <form className="mu-bar" onSubmit={keep} aria-label="Your boards">
+        {saved.length > 0 && <span>yours:</span>}
+        {saved.map((b) => (
+          <span key={b.name} className="mu-mine">
+            <button type="button" className="mu-btn" aria-pressed={starter === `my ${b.name}`} onClick={() => openSaved(b)}>{b.name}</button>
+            <button type="button" className="mu-btn" aria-label={`Delete ${b.name}`} title="Delete" onClick={() => forget(b.name)}>×</button>
+          </span>
+        ))}
+        <input ref={nameBox} className="mu-name" maxLength={60} placeholder="name this board" aria-label="A name for this board" autoComplete="off" />
+        <button className="mu-btn">save board</button>
+      </form>
 
       <div className="mu-tabs" role="group" aria-label="View">
         <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}>Patch board</button>

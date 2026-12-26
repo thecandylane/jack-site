@@ -79,6 +79,34 @@ add('env', class extends Unit {
   }
 });
 
+const BEATS = { // one bar of kick, snare and hat, in 16 steps or in 12 for a shuffle; X is hit harder than x
+  rock: ['X.......X.x.....', '....X.......X...', 'X.x.X.x.X.x.X.x.'],
+  shuffle: ['X.....X.....', '...X.....X..', 'X.xX.xX.xX.x'],
+  funk: ['X.x.......X..x..', '....X..x.x..X..x', 'X.x.X.x.X.x.X.x.'],
+  slow: ['X.........x.....', '........X.......', 'X...x...X...x...'],
+  click: ['................', '................', 'X...x...x...x...'],
+};
+add('beat', class extends Unit {
+  // Gates for three drums. The bar runs on while the pedal is off, so that a beat switched back on still fits the loop.
+  static parameterDescriptors = [knob('bpm', 100, 20, 400)];
+  rows = BEATS.rock; going = false; phase = 0; gap = true;
+  told({ beat, going, fresh }) {
+    if (beat) this.rows = BEATS[beat];
+    if (going !== undefined) this.going = going;
+    if (fresh) { this.phase = 0; this.gap = true; }
+  }
+  process(_, outs, p) {
+    const step = p.bpm[0] / 240 / sampleRate, size = this.rows[0].length;
+    for (let i = 0; i < outs[0][0].length; i++) {
+      const at = this.phase * size, open = this.going && !this.gap && at % 1 < 0.5;
+      this.rows.forEach((row, n) => { const c = row[Math.floor(at)]; outs[n][0][i] = !open || c === '.' ? 0 : c === 'X' ? 1 : 0.6; });
+      if (this.gap) { this.gap = false; continue; } // one empty sample, or a first hit right after another would not be one
+      if ((this.phase += step) >= 1) this.phase -= 1;
+    }
+    return this.alive;
+  }
+});
+
 add('drum', class extends Unit {
   static parameterDescriptors = [knob('tune', 0), knob('decay', 0.3, 0.005, 5), knob('level', 0.8)];
   kind = 'kick'; was = 0; t = 1e9; phase = 0; low = 0; low2 = 0; hit = 1;
@@ -266,17 +294,31 @@ add('octave', class extends Unit {
 add('loop', class extends Unit {
   // One switch: record, loop, add to it, stop adding. The sound that comes in always passes through.
   static parameterDescriptors = [knob('level', 1, 0, 2)];
-  state = 'empty'; tape = null; at = 0; size = 0; lag = 0; feed = 0; soft = ease(0.005);
+  state = 'empty'; tape = null; at = 0; size = 0; end = 0; tail = 0; beat = 0; lag = 0; feed = 0; soft = ease(0.005);
   go(state) { this.port.postMessage(this.state = state); }
-  told({ clear, lag = 0 }) {
-    if (clear) { this.tape = null; this.go('empty'); return; }
+  /** `lag` is how late the guitar arrives, in seconds; `beat` is one beat of the drums, when they play. */
+  told({ clear, lag = 0, beat = 0 }) {
+    if (clear) { this.tape = null; this.end = 0; this.go('empty'); return; }
+    if (this.end) return; // it closes by itself, at the end of this beat
+    lag = Math.round(lag * sampleRate);
+    if (this.state === 'empty' || this.state === 'record') { this.lag = lag; this.beat = beat * sampleRate; }
     if (this.state === 'empty') { this.tape = [0, 1].map(() => new Float32Array(60 * sampleRate)); this.at = 0; this.go('record'); } // made only when needed: 23 MB
-    else if (this.state === 'record') { if (this.at > 0.1 * sampleRate) this.close(); }
-    else { this.lag = Math.min(this.size - 1, Math.round(lag * sampleRate)); this.go(this.state === 'play' ? 'over' : 'play'); }
+    else if (this.state === 'record') { if (this.at > 0.1 * sampleRate) this.fit(); }
+    else { this.tail = 0; this.lag = Math.min(this.size - 1, lag); this.go(this.state === 'play' ? 'over' : 'play'); }
   }
-  close() {
-    this.size = this.at; this.at = 0; this.feed = 0;
+  /** Without drums a loop is as long as it was played. With them it is a whole number of beats, or the two would drift apart. */
+  fit() {
+    const { beat } = this, most = this.tape[0].length;
+    if (!beat) { this.lag = 0; this.close(this.at); return; }
+    const size = Math.round(beat * Math.min(Math.max(1, Math.round(this.at / beat)), Math.floor(most / beat)));
+    if (size > this.at) this.end = size; else this.close(size);
+  }
+  close(size) {
+    const late = this.at - size, spill = Math.min(late, this.lag = Math.min(size - 1, this.lag));
+    this.tail = this.lag - spill; // what was played before the end is still on its way, and belongs to the start of the tape
+    this.size = size; this.at = (late + this.lag) % size; this.end = 0; this.feed = Math.min(1, spill / 256);
     for (const t of this.tape) for (let i = 0; i < 256; i++) { t[i] *= i / 256; t[this.size - 1 - i] *= i / 256; } // no click where the end meets the start
+    for (const t of this.tape) for (let i = 0; i < spill; i++) t[i] += t[size + i] * Math.min(1, i / 256);
     this.go('play');
   }
   process([x], [out], p) {
@@ -286,9 +328,10 @@ add('loop', class extends Unit {
       out[0][i] = a; out[1][i] = b;
       if (!this.tape) continue;
       const [t, u] = this.tape;
-      if (this.state === 'record') { t[this.at] = a; u[this.at] = b; if (++this.at === t.length) this.close(); continue; }
+      if (this.state === 'record') { t[this.at] = a; u[this.at] = b; if (++this.at === (this.end || t.length)) { if (this.end) this.close(this.end); else this.fit(); } continue; }
       out[0][i] += t[this.at] * p.level[0]; out[1][i] += u[this.at] * p.level[0];
-      this.feed += ((this.state === 'over' ? 1 : 0) - this.feed) * this.soft;
+      this.feed += ((this.state === 'over' || this.tail > 0 ? 1 : 0) - this.feed) * this.soft;
+      if (this.tail > 0) this.tail--;
       if (this.feed > 1e-4) { const w = (this.at - this.lag + this.size) % this.size; t[w] += a * this.feed; u[w] += b * this.feed; } // a guitar arrives late by the delay of the sound card, so it is written that much earlier
       if (++this.at === this.size) this.at = 0;
     }

@@ -93,6 +93,13 @@ const BUILD = {
   amp: (c, { in: x }, K) => ({ out: c.mix('*~', x, K.sig('level')) }),
   lfo: (c, _, K, m) => ({ out: c.mix('*~', wave(c, m.choices.wave, K.sig('rate')), K.sig('depth')) }),
   mixer: (c, i, K) => ({ out: ['a', 'b', 'c', 'd'].map((k, j) => c.mix('*~', i[`in${j + 1}`], K.sig(k))).reduce((a, b) => c.mix('+~', a, b)) }),
+  preamp(c, { in: x }, K) { // each tone knob adds a part of the sound, or takes it away
+    const add = (y, k, band) => c.mix('+~', y, c.row(band, `*~ ${num(10 ** (K.at(k) / 20) - 1)}`)), bell = (y, hz, q) => c.mix(`vcf~ ${q}`, y, c.obj(`sig~ ${hz}`));
+    let y = add(x, 'bass', c.row(x, 'lop~ 180'));
+    y = add(y, 'mid', bell(y, 480, 0.7));
+    y = add(y, 'treble', c.row(y, 'hip~ 1600'));
+    return { out: c.mix('*~', add(y, 'bright', bell(y, 3200, 0.9)), K.sig('gain')) };
+  },
   drive(c, { in: x }, K, m) {
     const push = c.mix('*~', c.row(x, 'hip~ 70'), K.sig('gain'));
     const bent = m.choices.kind === 'soft' ? c.mix('*~', push, c.row(c.mix('*~', push, push), '+~ 1', 'rsqrt~')) // x / sqrt(1 + x * x), close to tanh
@@ -142,12 +149,12 @@ const BUILD = {
   out(c, { in: x }, K) { const s = c.row(c.mix('*~', x, K.sig('level')), 'clip~ -0.95 0.95'); c.mix('dac~', s, s); return {}; },
 };
 BUILD.input = BUILD.guitar;
-for (const type of ['comp', 'faust', 'scope', 'loop']) BUILD[type] = (_, { in: x }) => ({ out: x });
+for (const type of ['comp', 'faust', 'scope', 'loop', 'tuner', 'beat']) BUILD[type] = (_, { in: x }) => ({ out: x });
 
 // Knobs that are a plain number in Pure Data here, so a cable into them does nothing there.
-const PLAIN = { noise: ['tone'], drum: ['tune', 'decay'], guitar: ['bpm', 'tone'], keys: ['glide'], clock: ['swing'], seq: ['length', 'move'], filter: ['res'], env: ['a', 'd', 's', 'r'], drive: ['tone'], delay: ['tone'], reverb: ['size', 'damp'], wah: ['peak'], foot: ['peak'], loop: ['level'], comp: ['sustain', 'level'], cab: ['bass', 'mid', 'treble'] };
+const PLAIN = { noise: ['tone'], drum: ['tune', 'decay'], guitar: ['bpm', 'tone'], keys: ['glide'], clock: ['swing'], seq: ['length', 'move'], filter: ['res'], env: ['a', 'd', 's', 'r'], drive: ['tone'], delay: ['tone'], reverb: ['size', 'damp'], wah: ['peak'], foot: ['peak'], loop: ['level'], comp: ['sustain', 'level'], cab: ['bass', 'mid', 'treble'], preamp: ['bass', 'mid', 'treble', 'bright'], beat: ['bpm', 'level'] };
 const NOTES = {
-  faust: 'Your code: the sound passes through. Faust’s own tool faust2puredata makes a Pure Data object from it.', comp: 'Compressor: the sound passes through.', scope: 'Scope: the sound passes through.', loop: 'Looper: the sound passes through.',
+  faust: 'Your code: the sound passes through. Faust’s own tool faust2puredata makes a Pure Data object from it.', comp: 'Compressor: the sound passes through.', scope: 'Scope: the sound passes through.', loop: 'Looper: the sound passes through.', tuner: 'Tuner: the sound passes through.', beat: 'Drums: the sound passes through.',
   guitar: 'Guitar: it becomes the input of the sound card, for a real guitar.', cab: 'Speaker: its bass, middle and treble knobs.',
 };
 

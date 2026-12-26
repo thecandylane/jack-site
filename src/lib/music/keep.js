@@ -24,6 +24,30 @@ export async function keepBoard(patch) {
   return kept;
 }
 
+// ---------- boards the visitor saved by name, in this browser ----------
+const SHELF = 'boards', MOST = 50;
+/** Saved boards as { name, link }. What is not one is left out. */
+export function savedBoards() {
+  try {
+    const list = JSON.parse(localStorage.getItem(SHELF));
+    return list.filter((b) => typeof b?.name === 'string' && b.name && typeof b.link === 'string' && b.link.length <= LIMITS.link);
+  } catch { return []; }
+}
+/** Saves a board, over the one with the same name if there is one, and returns the new list. Throws when it cannot. */
+export async function saveBoard(name, patch) {
+  const link = await packPatch({ ...patch, name }), list = savedBoards(), at = list.findIndex((b) => b.name === name);
+  if (link.length > LIMITS.link) throw new Error('This board is too big to save.');
+  if (at < 0 && list.length >= MOST) throw new Error(`That's the limit: ${MOST} boards. Delete one first.`);
+  const next = list.toSpliced(at < 0 ? list.length : at, 1, { name, link });
+  try { localStorage.setItem(SHELF, JSON.stringify(next)); } catch { throw new Error("Your browser didn't let the page save it."); }
+  return next;
+}
+export function forgetBoard(name) {
+  const next = savedBoards().filter((b) => b.name !== name);
+  try { localStorage.setItem(SHELF, JSON.stringify(next)); } catch { /* nothing was saved there */ }
+  return next;
+}
+
 /** The kept board, or null when there is none or it cannot be read. */
 export async function keptBoard() {
   try { return await unpackPatch(sessionStorage.getItem(PLACE)); } catch { return null; }
