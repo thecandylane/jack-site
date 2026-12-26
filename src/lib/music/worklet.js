@@ -129,6 +129,9 @@ const RIFFS = {
   blues: { bars: 4, hits: [...shuffle(0, 40), ...shuffle(1, 45), ...shuffle(2, 40), ...shuffle(3, 47)] },
   lead: { bars: 4, hits: [[0, 59, 2], [2, 62, 2], [4, 64, 4], [8, 67, 2], [10, 64, 2], [12, 62, 4], [16, 59, 2], [18, 57, 2], [20, 55, 4], [24, 57, 2], [26, 59, 6], [34, 64, 2], [36, 67, 2], [38, 69, 4], [42, 67, 2],
     [44, 69, 2], [46, 71, 6], [52, 74, 2], [54, 71, 2], [56, 69, 2], [58, 67, 2], [60, 64, 4]].map(([at, note, len]) => [at, [note], len, 0]) },
+  // Played with a slide: the last number is where each note comes from, in semitones above or below it.
+  slide: { bars: 4, hits: [[0, 64, 3, -2], [3, 68, 3, -1], [6, 71, 6, -2], [12, 73, 2, -2], [14, 71, 2, 2], [16, 74, 5, -3], [21, 71, 3, 3], [24, 68, 7, -1], [32, 69, 3, -2], [35, 73, 3, -1], [38, 76, 9, -3],
+    [48, 71, 3, -2], [51, 69, 3, 2], [54, 67, 3, 2], [57, 64, 7, -2]].map(([at, note, len, from]) => [at, [note], len, 0, from]) },
   heavy: { bars: 2, hits: [...heavy(0, [40, 43, 45]), ...heavy(1, [40, 46, 45])] },
 };
 
@@ -136,7 +139,7 @@ add('guitar', class extends Unit {
   static parameterDescriptors = [knob('bpm', 100, 20, 400), knob('tone', 0.55, 0, 1), knob('level', 0.8)];
   // Karplus and Strong's plucked string (1983): a burst of noise goes round a delay line that loses its highs.
   strings = Array.from({ length: 6 }, () => ({ line: new Float32Array(4096), at: 0, len: 100, want: 100, bend: 0, low: 0, keep: 0, left: 0, wait: -1, note: 0, ring: 0, hit: 1 }));
-  riff = 'picking'; beat = 0; next = 0; was = 0; last = null; glide = ease(0.01); // the string plucked last is the one that bends and slurs
+  riff = 'picking'; beat = 0; next = 0; was = 0; last = null; glide = ease(0.01); slow = ease(0.035); // the string plucked last is the one that bends and slurs
   told(m) {
     if (m.riff) { this.riff = m.riff; this.beat = 0; this.next = 0; }
     if (m.pluck !== undefined) this.pluck(m.pluck, 2.5, (m.wait ?? 0) * sampleRate / 1000, m.hit);
@@ -145,15 +148,17 @@ add('guitar', class extends Unit {
     if (this.last && m.slur !== undefined) { this.last.note = m.slur; this.last.keep = this.fade(this.last); }
     if (m.mute) for (const s of this.strings) { s.keep *= 0.8; s.wait = -1; }
   }
-  pluck(note, ring, wait, hit = 1) {
-    const s = this.strings.find((x) => x.note === note) ?? this.strings.reduce((a, b) => (a.left < b.left ? a : b));
+  pluck(note, ring, wait, hit = 1, from) {
+    const s = from !== undefined ? this.strings[0] : this.strings.find((x) => x.note === note) ?? this.strings.reduce((a, b) => (a.left < b.left ? a : b));
     this.last = s;
-    Object.assign(s, { note, ring, hit, bend: 0, wait: Math.round(wait), left: Math.round(wait + (ring + 0.15) * sampleRate) });
+    Object.assign(s, { note, ring, hit, from, age: 0, bend: 0, wait: Math.round(wait), left: Math.round(wait + (ring + 0.15) * sampleRate) });
   }
   fade = (s) => 0.001 ** (1 / (440 * 2 ** ((s.note - 69) / 12) * Math.max(0.08, s.ring)));
-  size = (s, bright) => Math.min(4000, Math.max(2, sampleRate / (440 * 2 ** ((s.note + s.bend - 69) / 12)) - (1 - bright) / bright)); // the damping delays the wave a little too
+  shake = (s) => (s.from === undefined ? 0 : 0.2 * Math.sin(TAU * 5.5 * s.age) * Math.min(1, Math.max(0, s.age - 0.2) * 4)); // a slide trembles once it has arrived
+  size = (s, bright, bend = s.bend + this.shake(s)) => Math.min(4000, Math.max(2, sampleRate / (440 * 2 ** ((s.note + bend - 69) / 12)) - (1 - bright) / bright)); // the damping delays the wave a little too
   start(s, tone, bright) {
-    s.len = s.want = this.size(s, bright);
+    s.want = this.size(s, bright);
+    s.len = s.from === undefined ? s.want : this.size(s, bright, s.from);
     s.keep = this.fade(s);
     const n = Math.ceil(s.len) + 1, burst = new Float32Array(n), soft = 0.12 + 0.75 * tone, near = Math.max(1, Math.round(n * 0.17));
     let low = 0, top = 1e-6;
@@ -164,12 +169,12 @@ add('guitar', class extends Unit {
   }
   process([pitch, gate], [out], p) {
     const o = out[0], g = gate[0], r = RIFFS[this.riff], tone = p.tone[0], sixteenth = sampleRate * 15 / p.bpm[0], bright = 0.35 + 0.6 * tone;
-    for (const s of this.strings) if (s.left > 0 && s.wait < 0) s.want = this.size(s, bright);
+    for (const s of this.strings) if (s.left > 0 && s.wait < 0) { s.want = this.size(s, bright); s.age += o.length / sampleRate; }
     for (let i = 0; i < o.length; i++) {
       if (r) {
         while (this.next < r.hits.length && r.hits[this.next][0] <= this.beat) {
-          const [, notes, len, ms] = r.hits[this.next++];
-          notes.forEach((n, j) => this.pluck(n, len * sixteenth / sampleRate * (len < 1 ? 0.7 : 1.6), j * ms / 1000 * sampleRate));
+          const [, notes, len, ms, from] = r.hits[this.next++];
+          notes.forEach((n, j) => this.pluck(n, len * sixteenth / sampleRate * (len < 1 ? 0.7 : 1.6), j * ms / 1000 * sampleRate, 1, from));
         }
         if ((this.beat += 1 / sixteenth) >= r.bars * 16) { this.beat -= r.bars * 16; this.next = 0; }
       }
@@ -181,7 +186,7 @@ add('guitar', class extends Unit {
         if (s.wait >= 0 && s.wait-- === 0) this.start(s, tone, bright);
         if (s.left <= 0) continue;
         s.left--;
-        s.len += (s.want - s.len) * this.glide;
+        s.len += (s.want - s.len) * (s.from === undefined ? this.glide : this.slow);
         const back = s.at - s.len, whole = Math.floor(back), part = back - whole;
         const v = s.line[(whole + 4096) & 4095] * (1 - part) + s.line[(whole + 4097) & 4095] * part;
         s.low += (v - s.low) * bright;
@@ -196,8 +201,8 @@ add('guitar', class extends Unit {
 });
 
 add('wah', class extends Unit {
-  // After the Mu-Tron III: how loud you play moves the filter. The filter is Andrew Simper's state-variable form.
-  static parameterDescriptors = [knob('sense', 0.4, 0, 1), knob('low', 250, 40, 2000), knob('peak', 4, 0.7, 20), knob('level', 1)];
+  // After the Mu-Tron III: how loud you play moves the filter. With Sense at 0, Low alone moves it: that is the foot wah. The filter is Andrew Simper's state-variable form.
+  static parameterDescriptors = [knob('sense', 0.4, 0, 1), knob('low', 250, 40, 3000), knob('peak', 4, 0.7, 20), knob('level', 1)];
   mode = 'bandpass'; power = 0; a = 0; b = 0; up = ease(0.004); down = ease(0.1);
   told(m) { this.mode = m.mode; }
   process([[x]], [[out]], p) {
@@ -249,6 +254,39 @@ add('octave', class extends Unit {
       const fold = Math.abs(v);
       this.mid += (fold - this.mid) * this.slow;
       out[i] = v * p.dry[0] + this.b * this.side * 2 * p.down[0] + (fold - this.mid) * 1.5 * p.up[0];
+    }
+    return this.alive;
+  }
+});
+
+add('loop', class extends Unit {
+  // One switch: record, loop, add to it, stop adding. The sound that comes in always passes through.
+  static parameterDescriptors = [knob('level', 1, 0, 2)];
+  state = 'empty'; tape = null; at = 0; size = 0; lag = 0; feed = 0; soft = ease(0.005);
+  go(state) { this.port.postMessage(this.state = state); }
+  told({ clear, lag = 0 }) {
+    if (clear) { this.tape = null; this.go('empty'); return; }
+    if (this.state === 'empty') { this.tape = [0, 1].map(() => new Float32Array(60 * sampleRate)); this.at = 0; this.go('record'); } // made only when needed: 23 MB
+    else if (this.state === 'record') { if (this.at > 0.1 * sampleRate) this.close(); }
+    else { this.lag = Math.min(this.size - 1, Math.round(lag * sampleRate)); this.go(this.state === 'play' ? 'over' : 'play'); }
+  }
+  close() {
+    this.size = this.at; this.at = 0; this.feed = 0;
+    for (const t of this.tape) for (let i = 0; i < 256; i++) { t[i] *= i / 256; t[this.size - 1 - i] *= i / 256; } // no click where the end meets the start
+    this.go('play');
+  }
+  process([x], [out], p) {
+    const l = x[0], r = x[1] ?? l;
+    for (let i = 0; i < out[0].length; i++) {
+      const a = l && Number.isFinite(l[i]) ? l[i] : 0, b = r && Number.isFinite(r[i]) ? r[i] : 0;
+      out[0][i] = a; out[1][i] = b;
+      if (!this.tape) continue;
+      const [t, u] = this.tape;
+      if (this.state === 'record') { t[this.at] = a; u[this.at] = b; if (++this.at === t.length) this.close(); continue; }
+      out[0][i] += t[this.at] * p.level[0]; out[1][i] += u[this.at] * p.level[0];
+      this.feed += ((this.state === 'over' ? 1 : 0) - this.feed) * this.soft;
+      if (this.feed > 1e-4) { const w = (this.at - this.lag + this.size) % this.size; t[w] += a * this.feed; u[w] += b * this.feed; } // a guitar arrives late by the delay of the sound card, so it is written that much earlier
+      if (++this.at === this.size) this.at = 0;
     }
     return this.alive;
   }

@@ -128,6 +128,10 @@
 .mu-pedal .stomp { width: 66px; height: 66px; border-radius: 50%; border: 5px solid #8d8d8d; background: radial-gradient(circle at 35% 30%, #fff, #bdbdbd 45%, #6f6f6f); cursor: pointer; box-shadow: 0 4px 0 rgb(0 0 0 / .5); touch-action: manipulation; }
 .mu-pedal .stomp:active { transform: translateY(3px); box-shadow: 0 1px 0 rgb(0 0 0 / .5); }
 .mu-pedal .gone { min-height: 28px; border: 0; background: none; color: inherit; font: 12px/1 var(--mono); text-decoration: underline; cursor: pointer; }
+.mu-pedal.going .lamp { background: #39e75f; box-shadow: 0 0 14px 3px #39e75f; }
+.mu-pedal input[type="range"].mu-treadle { width: 56px; height: 132px; min-height: 0; margin: 0; writing-mode: vertical-lr; direction: rtl; accent-color: #15120c; cursor: ns-resize; touch-action: none; } /* the toe is up */
+.mu-loop { display: flex; justify-content: center; gap: 6px; }
+.mu-loop .mu-btn { padding: 0 .8ch; white-space: nowrap; }
 .mu-btn.chip { border-left: 10px solid var(--pc); }
 .mu-note { padding: 2rem 1rem; border: 1px solid var(--frame); }
 .mu-card { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: .75rem; padding: .75rem; border: 1px solid var(--frame); background: var(--bg); }

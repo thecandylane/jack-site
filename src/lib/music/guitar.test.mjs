@@ -47,3 +47,11 @@ test('a string waits its turn in a strum, and a hand on the strings stops them',
   g.tell({ mute: true }); g.play(0.3);
   assert.ok(loud(g.play(0.1)) < 0.001);
 });
+
+test('a slide starts beside the note and glides into it', () => {
+  const g = guitar(), s = new kinds.guitar({ processorOptions: { first: { riff: 'slide' } } }), out = new Float32Array(48000 * 2 - (48000 * 2) % 128);
+  for (let i = 0; i < out.length; i += 128) s.process([[], []], [[out.subarray(i, i + 128)]], { ...knobs, bpm: [60] }); // the third note, from 69 to 71, begins at 1.5 s
+  assert.ok(pitch(out.subarray(72100, 80000), 70) < 70.6, 'on its way');
+  assert.ok(Math.abs(pitch(out.subarray(84000), 71) - 71) < 0.3, 'arrived');
+  assert.equal(loud(g.play(0.05)), 0);
+});

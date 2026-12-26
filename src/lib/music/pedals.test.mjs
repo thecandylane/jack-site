@@ -40,3 +40,33 @@ test('the phaser moves a notch through the sound, and stays quiet enough at full
   assert.ok(Math.min(...sizes) < 0.25 * Math.max(...sizes), 'the note dips as the notch passes');
   assert.ok(Math.max(...through('phaser', sine(700, 0.3, 48000 * 3), { rate: 1, depth: 1, back: 0.8 }).map(Math.abs)) < 1);
 });
+
+test('the wah sweeps from the heel to the toe', () => {
+  const at = (hz, pedal) => part(through('wah', sine(hz, 0.3), { sense: 0, low: pedal, peak: 5, level: 1 }), hz);
+  assert.ok(at(450, 450) > 3 * at(2000, 450), 'heel');
+  assert.ok(at(2000, 2000) > 3 * at(450, 2000), 'toe');
+});
+
+test('the looper repeats what it heard, adds to it on time, and can be cleared', () => {
+  const unit = new kinds.loop({ processorOptions: {} }), said = [], none = new Float32Array(128), level = { level: [1] };
+  unit.port.postMessage = (m) => said.push(m);
+  /** One block; `v` is held through all of it. */
+  const block = (v) => { const out = [new Float32Array(128), new Float32Array(128)]; unit.process([[none.map(() => v)]], [out], level); return out[0][64]; };
+  const press = (o = {}) => unit.port.onmessage({ data: o }), size = 100;
+  assert.equal(block(0.5), 0.5); // passes through
+  press(); for (let i = 0; i < size; i++) assert.equal(block(i === 50 ? 0.5 : 0), i === 50 ? 0.5 : 0);
+  press(); for (let round = 0; round < 2; round++) for (let i = 0; i < size; i++) assert.equal(block(0), i === 50 ? 0.5 : 0);
+  press({ lag: 10 * 128 / 48000 }); for (let i = 0; i < size; i++) block(i === 80 ? 0.25 : 0); // heard ten blocks late, so it belongs at 70
+  press(); for (let i = 0; i < size; i++) assert.ok(Math.abs(block(0) - (i === 50 ? 0.5 : i === 70 ? 0.25 : 0)) < 0.001, String(i));
+  press({ clear: true }); for (let i = 0; i < size; i++) assert.equal(block(0), 0);
+  assert.deepEqual(said, ['record', 'play', 'over', 'play', 'empty']);
+});
+
+test('a loop that reaches a minute closes by itself, and a sound that is not a number is not kept', () => {
+  const unit = new kinds.loop({ processorOptions: {} }), out = [new Float32Array(128), new Float32Array(128)];
+  unit.port.onmessage({ data: {} });
+  const bad = new Float32Array(128).fill(NaN);
+  for (let i = 0; i < 60 * 375 + 10; i++) unit.process([[bad]], [out], { level: [1] });
+  assert.equal(unit.state, 'play');
+  assert.ok(out[0].every((v) => v === 0));
+});

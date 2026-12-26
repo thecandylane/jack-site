@@ -1,13 +1,13 @@
 'use client';
 import { useRef, useState } from 'react';
-import { MODULES } from '@/lib/music/modules';
+import { MODULES, fromTurn, toTurn } from '@/lib/music/modules';
 import { LIMITS, addLast, chainOf, dropModule, setChain, sourceOf } from '@/lib/music/patch';
 import { programOf, specOf } from '@/lib/music/faust';
-import { Choice, Extra, titleOf } from './Board';
+import { Choice, Extra, LOOP, titleOf } from './Board';
 import Knob from './Knob';
 
 /** `air` is the air guitar's page: the hands play there, so there is no guitar to plug in and no riff or tempo to pick. */
-export default function Pedals({ patch, act, say, plugged, version, air }) {
+export default function Pedals({ patch, act, say, plugged, version, loops, air }) {
   const { out, ids, heads } = chainOf(patch), by = Object.fromEntries(patch.modules.map((m) => [m.id, m]));
   const [drag, setDrag] = useState(null), row = useRef(null);
   if (!out) return <p className="mu-note">This board has no output. Add one on the patch board first.</p>;
@@ -24,7 +24,7 @@ export default function Pedals({ patch, act, say, plugged, version, air }) {
     act.change((p) => addLast(p, type));
     say(`${MODULES[type].name} added. ${MODULES[type].does}`);
   };
-  const knobs = (m) => Object.entries(specOf(m).knobs).filter(([port]) => !(air && m.type === 'guitar' && port === 'bpm')).map(([port, k]) => <Knob key={port} k={k} value={m.knobs[port] ?? k.def} owner={titleOf(m)} id={m.id} port={port} onTurn={act.turn} />);
+  const knobs = (m) => Object.entries(specOf(m).knobs).filter(([port]) => !(air && m.type === 'guitar' && port === 'bpm') && !(m.type === 'foot' && port === 'pedal')).map(([port, k]) => <Knob key={port} k={k} value={m.knobs[port] ?? k.def} owner={titleOf(m)} id={m.id} port={port} onTurn={act.turn} />);
   const source = sourceOf(patch);
 
   return (
@@ -41,9 +41,9 @@ export default function Pedals({ patch, act, say, plugged, version, air }) {
             : <p>{heads.length ? 'The synth plays through these pedals.' : air ? 'Nothing is plugged into the first pedal.' : 'Nothing is plugged in. Pick a guitar above.'}</p>}
         </section>
         {ids.map((id, i) => {
-          const m = by[id], spec = specOf(m), owner = titleOf(m), d = drag?.id === id ? drag : null;
+          const m = by[id], spec = specOf(m), owner = titleOf(m), d = drag?.id === id ? drag : null, loop = m.type === 'loop' ? loops[id] ?? 'empty' : null, rock = spec.knobs.pedal;
           return (
-            <section key={id} data-pedal={id} className={`mu-pedal${m.on ? '' : ' off'}${d ? ' drag' : ''}`} aria-label={owner} style={{ '--pc': spec.pedal, transform: d ? `translate(${d.dx}px, ${d.dy}px)` : undefined }}>
+            <section key={id} data-pedal={id} className={`mu-pedal${(loop ? loop !== 'empty' : m.on) ? '' : ' off'}${loop === 'play' ? ' going' : ''}${d ? ' drag' : ''}`} aria-label={owner} style={{ '--pc': spec.pedal, transform: d ? `translate(${d.dx}px, ${d.dy}px)` : undefined }}>
               <header>
                 <button type="button" aria-label={`Move ${owner} earlier`} disabled={i === 0} onClick={() => shift(id, -1)}>‹</button>
                 <h3 title="Drag to another place" onPointerDown={(e) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); setDrag({ id, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }); }}
@@ -51,10 +51,11 @@ export default function Pedals({ patch, act, say, plugged, version, air }) {
                 <button type="button" aria-label={`Move ${owner} later`} disabled={i === ids.length - 1} onClick={() => shift(id, 1)}>›</button>
               </header>
               <div className="knobs">{knobs(m)}</div>
+              {m.type === 'foot' && <input type="range" className="mu-treadle" aria-label={`${owner}: rock the pedal`} min="0" max="1" step="0.01" value={toTurn(rock, m.knobs.pedal)} onChange={(e) => act.turn(id, 'pedal', fromTurn(rock, +e.target.value), 'rock')} />}
               {spec.choices && <Choice m={m} spec={spec} owner={owner} act={act} />}
-              {spec.code && <Extra m={m} act={act} compiled={version >= 0 && Boolean(programOf(m.code))} />}
+              {(spec.code || loop) && <Extra m={m} act={act} loop={loop} compiled={version >= 0 && Boolean(programOf(m.code))} />}
               <i className="lamp" aria-hidden="true" />
-              <button type="button" className="stomp" aria-pressed={m.on} aria-label={`${owner} is ${m.on ? 'on' : 'off'}. Press to switch it.`} onClick={() => act.stomp(id)} />
+              <button type="button" className="stomp" {...(loop ? { 'aria-label': `${owner}. ${loop === 'empty' ? 'Press to record.' : LOOP[loop]}` } : { 'aria-pressed': m.on, 'aria-label': `${owner} is ${m.on ? 'on' : 'off'}. Press to switch it.` })} onClick={() => act.stomp(id)} />
               <button type="button" className="gone" onClick={() => act.change((p) => dropModule(setChain(p, ids.filter((x) => x !== id)), id))}>take it off<span className="sr"> the floor: {owner}</span></button>
             </section>
           );

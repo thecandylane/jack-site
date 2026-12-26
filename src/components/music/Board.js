@@ -57,7 +57,7 @@ function Scope({ id, act }) {
 }
 
 /** The parts of a module that the board and the pedals share: its choice, its own button, its knobs. */
-export const Module = memo(function Module({ m, compiled, armed, act, lit }) {
+export const Module = memo(function Module({ m, compiled, loop, armed, act, lit }) {
   const spec = specOf(m), box = layout(spec), owner = titleOf(m), start = useRef(null);
   const jack = (port, dir, kind, i) => {
     const on = armed?.id === m.id && armed.port === port && armed.dir === dir, aim = armed && armed.dir !== dir;
@@ -78,13 +78,13 @@ export const Module = memo(function Module({ m, compiled, armed, act, lit }) {
           onPointerMove={(e) => { const s = start.current; if (!s) return; const z = act.zoom(); move((e.clientX - s.x) / z, (e.clientY - s.y) / z, s.key); s.x = e.clientX; s.y = e.clientY; }}
           onPointerUp={() => { start.current = null; }} onPointerCancel={() => { start.current = null; }}
           onKeyDown={(e) => { const by = { ArrowUp: [0, -16], ArrowDown: [0, 16], ArrowLeft: [-16, 0], ArrowRight: [16, 0] }[e.key]; if (by) { e.preventDefault(); move(...by, 'keys'); } }}>{owner}</button>
-        {spec.pedal && <button type="button" className="led" aria-pressed={m.on} aria-label={`${owner} is ${m.on ? 'on' : 'off'}`} title={m.on ? 'Switch it off' : 'Switch it on'} onClick={() => act.stomp(m.id)} />}
+        {spec.pedal && m.type !== 'loop' && <button type="button" className="led" aria-pressed={m.on} aria-label={`${owner} is ${m.on ? 'on' : 'off'}`} title={m.on ? 'Switch it off' : 'Switch it on'} onClick={() => act.stomp(m.id)} />}
         <button type="button" className="x" aria-label={`Remove ${owner}`} title="Remove" onClick={() => act.change((p) => dropModule(p, m.id))}>×</button>
       </header>
       {spec.ins.map((p, i) => jack(p, 'in', TAKES[p] ?? 'audio', i))}
       {Object.entries(spec.outs).map(([p, kind], i) => jack(p, 'out', kind, i))}
       {spec.choices && <Choice m={m} spec={spec} owner={owner} act={act} style={{ top: box.choiceY }} />}
-      {spec.extra && <div className="extra" style={{ top: box.extraY, height: spec.extra }}><Extra m={m} act={act} compiled={compiled} /></div>}
+      {spec.extra && <div className="extra" style={{ top: box.extraY, height: spec.extra }}><Extra m={m} act={act} compiled={compiled} loop={loop} /></div>}
       {Object.entries(spec.knobs).map(([port, k]) => (
         <div key={port} className="spot" style={{ left: box.at[port][0], top: box.at[port][1] - 26, width: box.col }}>
           <Knob k={k} value={m.knobs[port] ?? k.def} owner={owner} id={m.id} port={port} aim={armed?.dir === 'out'} onTurn={act.turn} onAim={act.tap} />
@@ -101,7 +101,10 @@ export function Choice({ m, spec, owner, act, style }) {
     </select>
   ));
 }
-export function Extra({ m, act, compiled }) {
+const NEXT = { empty: 'record', record: 'loop it', play: 'add to it', over: 'stop adding' }; // what the looper's switch does next
+export const LOOP = { empty: 'Loop cleared.', record: 'Recording. Press again to loop it.', play: 'Looping.', over: 'Adding to the loop.' };
+export function Extra({ m, act, compiled, loop = 'empty' }) {
+  if (m.type === 'loop') return <div className="mu-loop"><button type="button" className="mu-btn" onClick={() => act.stomp(m.id)}>{NEXT[loop]}</button>{loop !== 'empty' && <button type="button" className="mu-btn" onClick={() => act.clear(m.id)}>clear</button>}</div>;
   if (m.type === 'seq') return <Steps id={m.id} steps={m.steps} length={m.knobs.length} act={act} />;
   if (m.type === 'scope') return <Scope id={m.id} act={act} />;
   if (m.type === 'input') return <button type="button" className="mu-btn" onClick={act.plugIn}>plug in my guitar</button>;
@@ -118,7 +121,7 @@ const path = ([x1, y1], [x2, y2]) => {
   return `M${x1} ${y1}C${x1 + d} ${y1 + sag} ${x2 - d} ${y2 + sag} ${x2} ${y2}`;
 };
 
-export default function Board({ patch, act, say, version, fresh }) {
+export default function Board({ patch, act, say, version, fresh, loops }) {
   const [armed, setArmed] = useState(null), [loose, setLoose] = useState(null), [lit, setLit] = useState(null), [zoom, setZoom] = useState(0.8);
   const [picked, setPicked] = useState(null); // the cable that was clicked
   const frame = useRef(null), floor = useRef(null), now = useRef({}), dragged = useRef(false), pan = useRef(null);
@@ -199,7 +202,7 @@ export default function Board({ patch, act, say, version, fresh }) {
         <div style={{ width: w * zoom, height: h * zoom }}>
           <div className="mu-floor" ref={floor} style={{ width: w, height: h, transform: `scale(${zoom})` }}>
             <svg className="hits" width={w} height={h} aria-hidden="true">{cables.map((x) => <path key={x.key} d={path(x.a, x.b)} onPointerDown={(e) => { e.stopPropagation(); setPicked(x.key); }}><title>{label(x.c)}</title></path>)}</svg>
-            {patch.modules.map((m) => <Module key={m.id} m={m} act={own.current} armed={armed} compiled={m.type === 'faust' && version >= 0 && Boolean(programOf(m.code))} />)}
+            {patch.modules.map((m) => <Module key={m.id} m={m} act={own.current} armed={armed} loop={loops[m.id]} compiled={m.type === 'faust' && version >= 0 && Boolean(programOf(m.code))} />)}
             <svg className="wires" width={w} height={h} aria-hidden="true">
               {cables.map((x) => <path key={x.key} d={path(x.a, x.b)} className={`${x.kind}${picked === x.key ? ' picked' : lit ? (x.c[0] === lit || x.c[2] === lit ? ' lit' : ' dim') : ''}`} />)}
               {armedAt && loose && <path className="loose" d={armed.dir === 'out' ? path(armedAt, loose) : path(loose, armedAt)} />}

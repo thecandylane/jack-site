@@ -19,7 +19,7 @@ export const MODULES = {
   drum: { name: 'Drum', group: 'Sound', does: 'One drum hit for every gate.', ins: ['gate'], outs: audio,
     choices: { sound: ['kick', 'snare', 'hat', 'clap'] }, knobs: { tune: k('Tune', -12, 12, 0, { unit: 'st', step: 1, cv: 12 }), decay: k('Decay', 0.03, 1.2, 0.3, { ...SEC, cv: 0.5 }), level: level() } },
   guitar: { name: 'Guitar', group: 'Sound', does: 'Plays a riff, or your notes with the riff off.', ins: ['pitch', 'gate'], outs: audio,
-    choices: { riff: ['picking', 'chords', 'blues', 'lead', 'heavy', 'off'] }, knobs: { bpm: k('Tempo', 50, 200, 100, { unit: 'bpm', step: 1, cv: 60 }), tone: k('Tone', 0, 1, 0.55, PCT), level: level() } },
+    choices: { riff: ['picking', 'chords', 'blues', 'lead', 'slide', 'heavy', 'off'] }, knobs: { bpm: k('Tempo', 50, 200, 100, { unit: 'bpm', step: 1, cv: 60 }), tone: k('Tone', 0, 1, 0.55, PCT), level: level() } },
   input: { name: 'Sound card', group: 'Sound', does: 'Your own guitar or microphone.', ins: [], outs: audio, extra: 40,
     knobs: { level: k('Gain', 0, 6, 1, { unit: 'x' }) } },
   // play
@@ -46,6 +46,8 @@ export const MODULES = {
     knobs: { sustain: k('Sustain', 0, 1, 0.5, PCT), level: level(0.7, 2) } },
   wah: { name: 'Envelope filter', group: 'Effect', does: 'A wah that opens when you play harder.', ins: ['in'], outs: audio, pedal: '#8cc63e',
     choices: { mode: ['bandpass', 'lowpass'] }, knobs: { sense: k('Sense', 0, 1, 0.4, PCT), low: k('Low', 80, 1000, 250, { ...HZ, cv: 400 }), peak: k('Peak', 1, 12, 4), level: level(1, 2) } },
+  foot: { name: 'Wah', group: 'Effect', does: 'Rock it by hand, with the arrow keys or with a MIDI pedal.', ins: ['in'], outs: audio, pedal: '#a9b0b7',
+    knobs: { pedal: k('Pedal', 400, 2200, 800, { ...HZ, cv: 900 }), peak: k('Peak', 1, 12, 5), level: level(2.5, 4) } }, // the sweep of Dunlop's GCB95, from its manual
   phaser: { name: 'Phaser', group: 'Effect', does: 'A slow sweep that hollows out the sound.', ins: ['in'], outs: audio, pedal: '#f0913a',
     knobs: { rate: k('Rate', 0.05, 8, 0.4, { ...HZ, cv: 4 }), depth: k('Depth', 0, 1, 0.8, PCT), back: k('Feedback', 0, 0.8, 0.3, PCT) } },
   octave: { name: 'Octave', group: 'Effect', does: 'Adds the note an octave below, and one above. Play one note at a time.', ins: ['in'], outs: audio, pedal: '#7f8ff5',
@@ -58,6 +60,7 @@ export const MODULES = {
     knobs: { time: k('Time', 0.01, 1.5, 0.35, { ...SEC, cv: 0.2 }), repeat: k('Repeats', 0, 0.95, 0.4, PCT), tone: k('Tone', 400, 12000, 4000, { ...HZ, oct: 3 }), mix: mix(0.35) } },
   reverb: { name: 'Reverb', group: 'Effect', does: 'A room around the sound.', ins: ['in'], outs: audio, pedal: '#ee6fa4',
     knobs: { size: k('Size', 0, 1, 0.7, PCT), damp: k('Damp', 0, 1, 0.4, PCT), mix: mix(0.3) } },
+  loop: { name: 'Looper', group: 'Effect', does: 'Records what you play and repeats it, so you can play over it.', ins: ['in'], outs: audio, pedal: '#e87a7a', extra: 40, knobs: { level: level(1, 2) } },
   cab: { name: 'Speaker', group: 'Effect', does: 'A guitar speaker with bass, middle and treble.', ins: ['in'], outs: audio, pedal: '#b39d84',
     knobs: { bass: k('Bass', -12, 12, 0, { unit: 'dB', cv: 12 }), mid: k('Middle', -12, 12, 0, { unit: 'dB', cv: 12 }), treble: k('Treble', -12, 12, 0, { unit: 'dB', cv: 12 }) } },
   faust: { name: 'Your code', group: 'Effect', does: 'A module you write in Faust.', ins: ['in'], outs: audio, pedal: '#dfe3e6', code: true, extra: 40, knobs: {} },

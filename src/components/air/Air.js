@@ -6,7 +6,7 @@ import { chainOf, dropModule, editModule, fitCode, packPatch, setChain, unpackPa
 import { programOf } from '@/lib/music/faust';
 import { keepBoard, keptBoard } from '@/lib/music/keep';
 import { createEngine } from '@/lib/music/engine';
-import { titleOf } from '../music/Board';
+import { LOOP, titleOf } from '../music/Board';
 import Neck from './Neck';
 import Sound from './Sound';
 
@@ -53,6 +53,8 @@ export default function Air() {
   const [volume, setVolume] = useState(0.8), [now, setNow] = useState(QUIET), [lefty, setLefty] = useState(false), [lag, setLag] = useState(null);
   const [board, setBoard] = useState(DEFAULT), [from, setFrom] = useState('Air guitar'), [mine, setMine] = useState(null); // from is null on the visitor's own board
   const [editing, setEditing] = useState(null), [version, setVersion] = useState(0); // version goes up when code is compiled
+  const [loops, setLoops] = useState({}), looped = useRef(loops); // what each looper is doing
+  looped.current = loops;
   const video = useRef(null), canvas = useRef(null), audio = useRef(null), run = useRef(null), patch = useRef(board), yours = useRef(null), live = useRef({}), upstroke = useRef(false);
   live.current = { volume };
 
@@ -68,6 +70,7 @@ export default function Air() {
       a = audio.current = { ctx, ready: createEngine(ctx).then((e) => {
         e.sync(patch.current); e.volume(live.current.volume);
         e.on.error = (id, text) => { const m = patch.current.modules.find((x) => x.id === id); if (m) say(`${titleOf(m)}: ${text}.`); };
+        e.on.loop = (id, what) => { if (what !== (looped.current[id] ?? 'empty')) say(LOOP[what]); setLoops((l) => ({ ...l, [id]: what })); };
         e.on.bad = () => {
           e.restart();
           if (++bad <= 5) return;
@@ -215,7 +218,11 @@ export default function Air() {
       keepBoard(next).then((kept) => { if (kept && location.hash.startsWith('#p=')) history.replaceState(null, '', location.pathname); }); // or a reload would open the link's older board
     },
     turn: (id, port, v) => sounds.current.change((p) => editModule(p, id, (m) => ({ knobs: { ...m.knobs, [port]: v } }))),
-    stomp: (id) => sounds.current.change((p) => editModule(p, id, (m) => ({ on: !m.on }))),
+    stomp(id) {
+      if (patch.current.modules.find((m) => m.id === id)?.type === 'loop') wake().then((e) => e.loop(id), () => {});
+      else sounds.current.change((p) => editModule(p, id, (m) => ({ on: !m.on })));
+    },
+    clear: (id) => audio.current?.engine?.loop(id, true),
     code: setEditing,
     pick(b) { setEditing(null); put(guitarBoard(b.make()), b.name); say(`You are playing through “${b.name}”.`); },
     back() { setEditing(null); put(yours.current, null); say('Your board is back.'); },
@@ -309,7 +316,7 @@ export default function Air() {
         </ul>
       </section>
 
-      <Sound board={board} from={from} mine={Boolean(mine)} version={version} editing={editing} act={sounds.current} say={say} />
+      <Sound board={board} from={from} mine={Boolean(mine)} version={version} loops={loops} editing={editing} act={sounds.current} say={say} />
     </div>
   );
 }

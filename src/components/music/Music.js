@@ -8,7 +8,7 @@ import { createEngine } from '@/lib/music/engine';
 import { STARTERS } from '@/lib/music/starters';
 import { pdFolder, toPd } from '@/lib/music/pd';
 import { wav } from '@/lib/music/wav';
-import Board, { titleOf } from './Board';
+import Board, { LOOP, titleOf } from './Board';
 import Pedals from './Pedals';
 import Keys from './Keys';
 import CodeBox from './CodeBox';
@@ -34,9 +34,10 @@ export default function Music() {
   const [card, setCard] = useState(null), [midi, setMidi] = useState(null), [mapping, setMapping] = useState(false), [past, setPast] = useState(0);
   const sound = useRef(null), stream = useRef(null), meter = useRef(null), codeBox = useRef(null);
   const held = useRef(new Set()), old = useRef([]), lastKey = useRef(null), tape = useRef([]), map = useRef({}), aim = useRef(null), touched = useRef(false);
+  const [loops, setLoops] = useState({}); // what each looper is doing
   const own = useRef(false), guitars = useRef({}); // does the visitor's own guitar play, and how both guitars were set last
   const now = useRef({});
-  now.current = { ...now.current, patch: now.current.patch ?? patch, starter, state, volume, mapping };
+  now.current = { ...now.current, patch: now.current.patch ?? patch, starter, state, volume, mapping, loops };
 
   // ---------- the patch ----------
   const put = useCallback((next) => { now.current.patch = next; setPatch(next); }, []);
@@ -86,6 +87,7 @@ export default function Music() {
         s.on.step = (id, i) => { const row = document.getElementById(`steps-${id}`); row?.querySelector('[data-now]')?.removeAttribute('data-now'); row?.children[i]?.setAttribute('data-now', ''); };
         s.on.meter = ({ peak, loud }) => { if (!meter.current) return; meter.current.style.setProperty('--level', Math.min(1, peak)); meter.current.dataset.loud = loud > 1.4 ? 'yes' : ''; };
         s.on.error = (id, text) => { const m = now.current.patch.modules.find((x) => x.id === id); if (m) say(`${titleOf(m)}: ${text}.`); };
+        s.on.loop = (id, what) => { if (what !== (now.current.loops[id] ?? 'empty')) say(LOOP[what]); setLoops((l) => ({ ...l, [id]: what })); };
         s.on.bad = () => { if (++bad > 5) { stop(); bad = 0; say('A module keeps making numbers that are not sound, so the page stopped. Undo the last change and press play.'); } else s.restart(); };
         s.on.tape = ({ tape: piece, last }) => { tape.current.push(piece); if (last) { save(`${now.current.patch.name || 'patch'}.wav`, wav(tape.current, s.ctx.sampleRate), 'audio/wav'); tape.current = []; } };
       }
@@ -114,7 +116,9 @@ export default function Music() {
   const loud = (v) => { now.current.volume = v; setVolume(v); if (now.current.state === 'on') sound.current.volume(v); };
 
   const open = useCallback((board, name, first) => {
-    const next = own.current ? swap(board, 'input') : board;
+    let next = own.current ? swap(board, 'input') : board;
+    const tape = now.current.patch.modules.find((m) => m.type === 'loop' && (now.current.loops[m.id] ?? 'empty') !== 'empty');
+    if (tape && chainOf(next).out && next.modules.length < LIMITS.modules && !next.modules.some((m) => m.type === 'loop')) next = addLast(next, 'loop', { id: tape.id, knobs: tape.knobs }); // a loop plays on over the next board
     if (!first) remember();
     lastKey.current = null; now.current.starter = name;
     setStarter(name); setEditing(null); setMissing(null);
@@ -253,11 +257,13 @@ export default function Music() {
   }, [change]);
   const stomp = useCallback((id) => {
     if (now.current.mapping) { aim.current = [id]; say('Now press a switch on your MIDI gear.'); return; }
+    if (now.current.patch.modules.find((m) => m.id === id)?.type === 'loop') { if (now.current.state === 'on') sound.current.loop(id); else say('Press play first.'); return; }
     change((p) => editModule(p, id, (m) => ({ on: !m.on })));
   }, [change]);
+  const clear = useCallback((id) => sound.current?.loop(id, true), []);
   const code = useCallback((id) => { setEditing(id); setCodeOpen(true); setTimeout(() => codeBox.current?.scrollIntoView({ block: 'start' }), 50); }, []);
   const act = useRef(null);
-  act.current ??= { change, turn, stomp, code, source, plugIn: () => plugIn(), analyser: (id) => (now.current.state === 'on' ? sound.current.analyser(id) : null) };
+  act.current ??= { change, turn, stomp, clear, code, source, plugIn: () => plugIn(), analyser: (id) => (now.current.state === 'on' ? sound.current.analyser(id) : null) };
 
   const compiled = (text, program) => {
     setVersion((v) => v + 1);
@@ -324,7 +330,7 @@ export default function Music() {
         <button type="button" aria-pressed={view === 'pedals'} onClick={() => setView('pedals')}>Pedals</button>
         <span className="muted">{view === 'board' ? 'Drag between jacks to run a cable. Knobs take cables too.' : 'Same board, as pedals. Stomp the big switch to turn one on or off.'}</span>
       </div>
-      {view === 'board' ? <Board patch={patch} act={act.current} say={say} version={version} fresh={starter} /> : <Pedals patch={patch} act={act.current} say={say} plugged={Boolean(card)} version={version} />}
+      {view === 'board' ? <Board patch={patch} act={act.current} say={say} version={version} fresh={starter} loops={loops} /> : <Pedals patch={patch} act={act.current} say={say} plugged={Boolean(card)} version={version} loops={loops} />}
 
       <Keys down={down} up={up} playable={listens(patch)} />
 

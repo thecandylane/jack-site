@@ -112,6 +112,7 @@ const BUILD = {
     const f = c.mix(`vcf~ ${num(K.at('peak') * 2)}`, x, hz), tone = m.choices.mode === 'lowpass' ? c.join(f, c.obj(`*~ ${num(Math.sqrt(K.at('peak')))}`), 0, 1) : f;
     return { out: c.mix('*~', tone, K.sig('level')) };
   },
+  foot: (c, { in: x }, K) => ({ out: c.mix('*~', c.mix(`vcf~ ${num(K.at('peak') * 2)}`, x, K.sig('pedal')), K.sig('level')) }),
   phaser(c, { in: x }, K, m) { // Pure Data's own example H15.phaser, with this page's sweep; the numbers fit a card at 48 kHz
     const sweep = c.row(c.mix('*~', c.row(K.sig('rate'), 'phasor~', '-~ 0.5', 'abs~', '*~ 2'), K.sig('depth')), '*~ 2.4953', 'exp~', '*~ -0.023562', 'exp~');
     const back = c.mix('*~', c.obj(`delread~ ${m.id}-back 0`), K.sig('back'));
@@ -141,12 +142,12 @@ const BUILD = {
   out(c, { in: x }, K) { const s = c.row(c.mix('*~', x, K.sig('level')), 'clip~ -0.95 0.95'); c.mix('dac~', s, s); return {}; },
 };
 BUILD.input = BUILD.guitar;
-for (const type of ['comp', 'faust', 'scope']) BUILD[type] = (_, { in: x }) => ({ out: x });
+for (const type of ['comp', 'faust', 'scope', 'loop']) BUILD[type] = (_, { in: x }) => ({ out: x });
 
 // Knobs that are a plain number in Pure Data here, so a cable into them does nothing there.
-const PLAIN = { noise: ['tone'], drum: ['tune', 'decay'], guitar: ['bpm', 'tone'], keys: ['glide'], clock: ['swing'], seq: ['length', 'move'], filter: ['res'], env: ['a', 'd', 's', 'r'], drive: ['tone'], delay: ['tone'], reverb: ['size', 'damp'], wah: ['peak'], comp: ['sustain', 'level'], cab: ['bass', 'mid', 'treble'] };
+const PLAIN = { noise: ['tone'], drum: ['tune', 'decay'], guitar: ['bpm', 'tone'], keys: ['glide'], clock: ['swing'], seq: ['length', 'move'], filter: ['res'], env: ['a', 'd', 's', 'r'], drive: ['tone'], delay: ['tone'], reverb: ['size', 'damp'], wah: ['peak'], foot: ['peak'], loop: ['level'], comp: ['sustain', 'level'], cab: ['bass', 'mid', 'treble'] };
 const NOTES = {
-  faust: 'Your code: the sound passes through. Faust’s own tool faust2puredata makes a Pure Data object from it.', comp: 'Compressor: the sound passes through.', scope: 'Scope: the sound passes through.',
+  faust: 'Your code: the sound passes through. Faust’s own tool faust2puredata makes a Pure Data object from it.', comp: 'Compressor: the sound passes through.', scope: 'Scope: the sound passes through.', loop: 'Looper: the sound passes through.',
   guitar: 'Guitar: it becomes the input of the sound card, for a real guitar.', cab: 'Speaker: its bass, middle and treble knobs.',
 };
 

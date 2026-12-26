@@ -6,7 +6,7 @@ import CodeBox from '../music/CodeBox';
 import { titleOf } from '../music/Board';
 
 /** The pedals of the music page, live under the guitar. Memoised: the page around it changes with every note, this only with the board. */
-export default memo(function Sound({ board, from, mine, version, editing, act, say }) {
+export default memo(function Sound({ board, from, mine, version, editing, loops, act, say }) {
   const target = editing && board.modules.find((m) => m.id === editing);
   return (
     <section className="mu-box air-sound">
@@ -17,7 +17,7 @@ export default memo(function Sound({ board, from, mine, version, editing, act, s
         {BOARDS.map((b) => <button key={b.name} type="button" className="mu-btn" aria-pressed={from === b.name} onClick={() => act.pick(b)}>{b.name}</button>)}
         {mine && <button type="button" className="mu-btn" aria-pressed={from === null} onClick={act.back}>Your board</button>}
       </div>
-      <Pedals patch={board} act={act} say={say} version={version} air />
+      <Pedals patch={board} act={act} say={say} version={version} loops={loops} air />
       {target && (
         <div className="air-code" ref={act.box}>
           <p>This pedal is code that someone wrote in <a href="https://faustdoc.grame.fr/">Faust</a>, a small language for sound. Read it first. It runs only after you press compile, and until then the sound passes it by.</p>

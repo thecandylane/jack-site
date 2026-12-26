@@ -21,7 +21,7 @@ const plug = (n) => (Array.isArray(n) ? n : [n, 0]); // a jack is a node, or a n
 export async function createEngine(ctx, worklet = new URL('./worklet.js', import.meta.url)) {
   await ctx.audioWorklet.addModule(String(worklet));
   const live = new Map(), wires = new Map(), offline = ctx.length > 0;
-  const on = { step() {}, meter() {}, error() {}, bad() {}, tape() {} }; // the page sets these
+  const on = { step() {}, meter() {}, error() {}, bad() {}, tape() {}, loop() {} }; // the page sets these
   let patch = { modules: [], cables: [] }, card = null, hiss;
 
   const gain = (v = 1) => new GainNode(ctx, { gain: v });
@@ -121,6 +121,7 @@ export async function createEngine(ctx, worklet = new URL('./worklet.js', import
       return effect(c, out, { dials: { sustain: dial(c.threshold, { scale: -45, base: -4 }), level: dial(out.gain) } });
     },
     wah(m) { const n = unit('wah', { ...ONE, first: m.choices }); return effect(n, n, { unit: n, dials: dials(n, 'sense', 'low', 'peak', 'level'), choose: (mode) => n.port.postMessage({ mode }) }); },
+    foot() { const n = unit('wah', ONE); n.parameters.get('sense').value = 0; return effect(n, n, { unit: n, dials: { ...dials(n, 'peak', 'level'), pedal: dial(n.parameters.get('low')) } }); },
     phaser() { const n = unit('phaser', ONE); return effect(n, n, { unit: n, dials: dials(n, 'rate', 'depth', 'back') }); },
     octave() { const n = unit('octave', ONE); return effect(n, n, { unit: n, dials: dials(n, 'dry', 'down', 'up') }); },
     chorus() {
@@ -143,6 +144,12 @@ export async function createEngine(ctx, worklet = new URL('./worklet.js', import
       return effect(input, out, { dials: { time: dial(d.delayTime), repeat: dial(back.gain), tone: dial(tone.frequency, { jack: [tone.detune] }), mix: blend(dry, wet, 0.3) } });
     },
     reverb() { const n = unit('reverb', { channels: 2 }); return effect(n, n, { unit: n, dials: dials(n, 'size', 'damp', 'mix') }); },
+    loop(m) {
+      const n = unit('loop', { channels: 2 });
+      n.port.onmessage = ({ data }) => on.loop(m.id, data);
+      on.loop(m.id, 'empty');
+      return { unit: n, ins: { in: n }, outs: { out: n }, dials: dials(n, 'level') };
+    },
     cab() {
       const low = filter('highpass', 80), bass = filter('lowshelf', 160), mid = filter('peaking', 650, { Q: 0.8 }), treble = filter('highshelf', 2200), bite = filter('peaking', 2600, { Q: 1.2, gain: 4 }), a = filter('lowpass', 4600), b = filter('lowpass', 5200);
       low.connect(bass).connect(mid).connect(treble).connect(bite).connect(a).connect(b);
@@ -261,8 +268,13 @@ export async function createEngine(ctx, worklet = new URL('./worklet.js', import
         if (!n.held.length) { n.gate?.cancelScheduledValues(0); if (n.gate) gate(n, 0); } else if (top === note) tune(n, n.held.at(-1));
       }
     },
-    /** Builds everything again, so clocks and riffs start from the first beat together. */
-    restart() { for (const w of wires.values()) w.cut(); wires.clear(); for (const id of [...live.keys()]) remove(id); sync(patch); },
+    /** Presses the switch of a looper, or clears it. */
+    loop(id, clear) {
+      const { latency = 0 } = card?.mediaStream.getAudioTracks()[0]?.getSettings() ?? {}; // Firefox does not tell it, so there what is added sits a little late
+      live.get(id)?.unit.port.postMessage({ clear, lag: card ? latency + (ctx.baseLatency || 0) + (ctx.outputLatency || 0) : 0 });
+    },
+    /** Builds everything again, so clocks and riffs start from the first beat together. A looper keeps what it recorded. */
+    restart() { for (const w of wires.values()) w.cut(); wires.clear(); for (const [id, n] of [...live]) if (n.type !== 'loop') remove(id); sync(patch); },
     volume: (v) => slide(volume.gain, v),
     record: (yes) => limiter.port.postMessage({ record: yes }),
     analyser: (id) => live.get(id)?.analyser,

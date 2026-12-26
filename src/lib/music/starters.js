@@ -73,15 +73,15 @@ const LIST = [
     delay1: { time: 0.12, repeat: 0.1, mix: 0.18 }, cab1: { bass: 2, mid: -4, treble: 5 }, reverb1: { size: 0.55, mix: 0.18 }, out1: {},
   }, 'guitar1.out>comp1.in comp1.out>phaser1.in phaser1.out>chorus1.in chorus1.out>delay1.in delay1.out>cab1.in cab1.out>reverb1.in reverb1.out>out1.in')],
   ['Jimi Hendrix', 'Fuzz into a fast swirl. Stomp Octave for the notes above.', () => board('Jimi Hendrix', {
-    guitar1: { riff: 'lead', bpm: 84, tone: 0.65 }, drive1: { kind: 'fuzz', gain: 24, tone: 4200, level: 0.4 }, octave1: { on: false, dry: 0.5, down: 0, up: 0.9 }, phaser1: { rate: 1.3, depth: 0.55, back: 0.1 },
+    guitar1: { riff: 'lead', bpm: 84, tone: 0.65 }, foot1: { on: false }, drive1: { kind: 'fuzz', gain: 24, tone: 4200, level: 0.4 }, octave1: { on: false, dry: 0.5, down: 0, up: 0.9 }, phaser1: { rate: 1.3, depth: 0.55, back: 0.1 },
     drive2: { kind: 'soft', gain: 2.5, tone: 5000, level: 0.5 }, cab1: { bass: 2, mid: 2, treble: 1 }, reverb1: { size: 0.6, mix: 0.2 }, out1: {},
-  }, 'guitar1.out>drive1.in drive1.out>octave1.in octave1.out>phaser1.in phaser1.out>drive2.in drive2.out>cab1.in cab1.out>reverb1.in reverb1.out>out1.in')],
+  }, 'guitar1.out>foot1.in foot1.out>drive1.in drive1.out>octave1.in octave1.out>phaser1.in phaser1.out>drive2.in drive2.out>cab1.in cab1.out>reverb1.in reverb1.out>out1.in')],
   ['Stevie Ray Vaughan', 'A little drive pushing a loud, clean amp. Stomp Chorus for the spinning speaker.', () => board('Stevie Ray Vaughan', {
-    guitar1: { riff: 'blues', bpm: 126, tone: 0.75 }, drive1: { kind: 'soft', gain: 3, tone: 3200, level: 0.9 }, drive2: { kind: 'soft', gain: 3.5, tone: 5500, level: 0.42 }, chorus1: { on: false, rate: 5.5, depth: 0.2, mix: 0.5 },
+    guitar1: { riff: 'blues', bpm: 126, tone: 0.75 }, foot1: { on: false }, drive1: { kind: 'soft', gain: 3, tone: 3200, level: 0.9 }, drive2: { kind: 'soft', gain: 3.5, tone: 5500, level: 0.42 }, chorus1: { on: false, rate: 5.5, depth: 0.2, mix: 0.5 },
     cab1: { bass: 3, mid: 3, treble: 4 }, reverb1: { size: 0.5, mix: 0.2 }, out1: {},
-  }, 'guitar1.out>drive1.in drive1.out>drive2.in drive2.out>chorus1.in chorus1.out>cab1.in cab1.out>reverb1.in reverb1.out>out1.in')],
-  ['Allman Brothers', 'No pedals, just a loud amp.', () => board('Allman Brothers', {
-    guitar1: { riff: 'lead', bpm: 104, tone: 0.5 }, drive1: { kind: 'soft', gain: 13, tone: 4000, level: 0.4 }, cab1: { bass: 2, mid: 4, treble: 1 }, reverb1: { size: 0.6, mix: 0.15 }, out1: {},
+  }, 'guitar1.out>foot1.in foot1.out>drive1.in drive1.out>drive2.in drive2.out>chorus1.in chorus1.out>cab1.in cab1.out>reverb1.in reverb1.out>out1.in')],
+  ['Allman Brothers', 'No pedals, just a loud amp and a slide.', () => board('Allman Brothers', {
+    guitar1: { riff: 'slide', bpm: 104, tone: 0.5 }, drive1: { kind: 'soft', gain: 13, tone: 4000, level: 0.4 }, cab1: { bass: 2, mid: 4, treble: 1 }, reverb1: { size: 0.6, mix: 0.15 }, out1: {},
   }, 'guitar1.out>drive1.in drive1.out>cab1.in cab1.out>reverb1.in reverb1.out>out1.in')],
 ];
 export const STARTERS = LIST.map(([name, about, make]) => ({ name, about, make }));
