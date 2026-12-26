@@ -7,7 +7,7 @@ import { rain } from './city/sound';
 // The ways to move, in the order of the number keys; the names are those of lib/city-craft.mjs.
 const WAYS = {
   look: ['Look around', 'Move with W A S D or the arrows. Space goes up, Ctrl or C goes down. Click a car, a train or a boat to ride along.'],
-  helicopter: ['Helicopter', 'W and S fly forward and back, A and D turn. Space goes up, Ctrl or C goes down. Shift goes faster. Hit a building and it breaks, then grows back.'],
+  helicopter: ['Helicopter', 'W and S fly forward and back, A and D turn. Space goes up, Ctrl or C goes down. Shift goes faster.'],
   jet: ['Jet', 'W and S fly up and down, A and D turn. Z goes faster, X goes slower.'],
   car: ['Car', 'W and S drive, A and D steer. Hold Space in a turn to drift. Shift goes faster.'],
   foot: ['On foot', 'Walk with W A S D. Shift runs, and Space jumps. Enter opens the ref in front of you.'],
