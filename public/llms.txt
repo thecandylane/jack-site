@@ -40,6 +40,7 @@ ref-radar answers "who already built this, where do I start reading, and can I r
 
 ## Posts
 
+- [Jerry Garcia's pedalboard, in a browser](https://schliewesystems.com/blog/jerry-garcia-pedalboard) (2026-12-26). A pedalboard you can play on this site, how its envelope filter and octave pedal work, and how your AI can build you another one.
 - [An agent pentests Juice Shop: 25 findings for $0.68, checked](https://schliewesystems.com/blog/an-agent-pentests-juice-shop) (2026-11-18). Strix 1.7.0 against Juice Shop: 25 findings, $0.68, 31 minutes. What the saved files support, what they do not, and what the run missed.
 - [Reading RISC-V by hand: finishing a disassembler from 2023](https://schliewesystems.com/blog/reading-risc-v-by-hand) (2026-11-18). How a 32-bit RISC-V word splits into fields, three bugs in a 2023 C++ disassembler, and a JavaScript port checked against llvm-mc.
 - [ref-radar, prior art for a coding agent](https://schliewesystems.com/blog/ref-radar) (2026-11-18). What ref.lookit.space answers, how an agent reads it, and what the catalog and the site counted in the week ending 18 November 2026.

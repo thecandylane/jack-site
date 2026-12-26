@@ -35,8 +35,9 @@ export const metadata = {
   },
 };
 
-// Sets the saved phosphor before first paint, so amber readers never see a green flash.
-const PHOSPHOR = "document.documentElement.classList.add('js');try{if(localStorage.getItem('phosphor')==='p12')document.documentElement.classList.add('p12');if(localStorage.getItem('pill')==='blue')document.documentElement.classList.add('flat')}catch(e){}";
+// Before the first paint: the saved phosphor, so amber readers never see a green flash, and the way to /og for those who took the blue pill.
+// `flat` keeps the city from loading while the browser is on its way there.
+const PHOSPHOR = "document.documentElement.classList.add('js');try{if(localStorage.getItem('phosphor')==='p12')document.documentElement.classList.add('p12');if(localStorage.getItem('pill')==='blue'&&location.pathname==='/'){document.documentElement.classList.add('flat');location.replace('/og'+location.search+location.hash)}}catch(e){}";
 
 export default async function RootLayout({ children }) {
   const posts = (await allPosts()).map((p) => ({ slug: p.slug, title: p.title, date: p.date }));

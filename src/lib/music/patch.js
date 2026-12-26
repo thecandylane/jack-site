@@ -135,13 +135,19 @@ export function sourceOf(patch) {
   const list = patch.modules.filter((m) => (m.type === 'guitar' || m.type === 'input') && chainOf(patch).heads.some((h) => h[0] === m.id));
   return list.length === 1 ? list[0] : null;
 }
-/** Plugs this guitar into the first pedal: in place of the other guitar, or next to a synth, which plays on. */
+const BACK = 0.2; // how loud a synth stays under a guitar: at full level it is 4 to 17 dB louder than one that is plugged in
+/** Plugs this guitar into the first pedal: in place of the other guitar, or next to a synth, which plays on more quietly through an amplifier of its own. */
 export function joinGuitar(patch, type) {
-  const { out, ids } = chainOf(patch), old = sourceOf(patch);
+  const { out, ids, heads } = chainOf(patch), old = sourceOf(patch), into = ids[0] ?? out;
   if (!out || patch.modules.some((m) => m.type === type)) return patch;
-  const rest = old ? dropModule(patch, old.id) : patch;
-  const m = makeModule(rest, type, old ? { x: old.x, y: old.y } : { y: Math.min(LIMITS.board, 40 + Math.max(0, ...rest.modules.map((o) => o.y + 200))) });
-  return addCable(addModule(rest, m), [m.id, 'out', ids[0] ?? out, 'in']);
+  let rest = old ? dropModule(patch, old.id) : patch;
+  const low = Math.min(LIMITS.board, 40 + Math.max(0, ...rest.modules.map((o) => o.y + 200))), m = makeModule(rest, type, old ? { x: old.x, y: old.y } : { y: low });
+  if (!old && heads.length && rest.modules.length + 2 <= LIMITS.modules) {
+    const amp = makeModule(rest, 'amp', { x: 264, y: low, knobs: { level: BACK } });
+    rest = heads.reduce((p, h) => addCable(cutCable(p, h), [h[0], h[1], amp.id, 'in']), addModule(rest, amp));
+    rest = addCable(rest, [amp.id, 'out', into, 'in']);
+  }
+  return addCable(addModule(rest, m), [m.id, 'out', into, 'in']);
 }
 /** The same board with this guitar in place of the other one. A board that no guitar feeds stays as it is. */
 export const swapGuitar = (patch, type) => (sourceOf(patch) ? joinGuitar(patch, type) : patch);

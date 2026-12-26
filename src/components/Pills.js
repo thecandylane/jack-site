@@ -1,23 +1,18 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+const PILLS = { red: ['The city', '/'], blue: ['The OG site', '/og'] };
 
-const PILLS = { red: 'The city', blue: 'Plain page' };
-
-// The red pill shows the city behind the home page and the blue one only the words. The class `flat` on <html> is the state:
-// layout.js sets it before the first paint, and City.js starts or stops the city when it hears `pill`.
-export default function Pills() {
-  const [took, setTook] = useState('red');
-  useEffect(() => { if (document.documentElement.classList.contains('flat')) setTook('blue'); }, []);
+// The red pill is the home page with the city, the blue one the home page from before it (app/og). The choice is kept, and the
+// script in layout.js sends a visitor who took the blue one from `/` to `/og` before the first paint.
+export default function Pills({ took }) {
   const take = (pill) => {
+    if (pill === took) return;
     try { localStorage.setItem('pill', pill); } catch {}
-    document.documentElement.classList.toggle('flat', pill === 'blue');
-    setTook(pill);
-    dispatchEvent(new Event('pill'));
+    location.href = PILLS[pill][1];
   };
   return (
-    <div className="pills" role="group" aria-label="How to see this page">
-      {Object.entries(PILLS).map(([pill, name]) => <button key={pill} type="button" title={`The ${pill} pill`} aria-pressed={took === pill} onClick={() => take(pill)}><i className={pill} aria-hidden="true" />{name}</button>)}
+    <div className="pills" role="group" aria-label="Which home page">
+      {Object.entries(PILLS).map(([pill, [name]]) => <button key={pill} type="button" title={`The ${pill} pill`} aria-pressed={took === pill} onClick={() => take(pill)}><i className={pill} aria-hidden="true" />{name}</button>)}
     </div>
   );
 }

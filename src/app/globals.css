@@ -283,6 +283,12 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 100; pointer-even
   .js .reveal, .js .reveal .sec-h, .js .reveal :is(.stats > div, .card, .facts > li, .posts > li, .term) { opacity: 1; transform: none; clip-path: none; animation: none !important; }
 }
 
+/* the red pill and the blue pill (Pills.js), the only two that keep colours of their own */
+.pills { display: flex; flex-wrap: wrap; gap: .5rem; } html:not(.js) .pills { display: none; }
+.pills button { display: inline-flex; align-items: center; gap: .6rem; min-height: 44px; padding: 0 .9rem; border: 1px solid var(--frame); background: none; color: var(--muted); font: 15px var(--mono); cursor: pointer; }
+.pills button:hover { color: var(--fg); } .pills [aria-pressed="true"] { border-color: var(--accent); color: var(--fg); }
+.pills i { width: 34px; height: 14px; border-radius: 7px; background: linear-gradient(#ffffff80, #fff0 45%), var(--pill); } .pills .red { --pill: #d92b2b; } .pills .blue { --pill: #2f6fed; } .pills [aria-pressed="false"] i { opacity: .55; }
+
 /* ---------- the terminal (~): a console over the page; `split` turns it into panes ---------- */
 .term-win { position: fixed; z-index: 90; left: 50%; bottom: 16px; width: min(960px, calc(100vw - 32px)); height: min(60vh, 560px);
   transform: translateX(-50%); display: grid; grid-template-columns: minmax(0, 1fr); animation: boot .25s both;

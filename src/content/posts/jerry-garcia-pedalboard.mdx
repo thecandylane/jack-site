@@ -1,0 +1,71 @@
+export const meta = {
+  title: "Jerry Garcia's pedalboard, in a browser",
+  lede: 'A pedalboard you can play on this site, how its envelope filter and octave pedal work, and how your AI can build you another one.',
+  date: '2026-12-26',
+  tags: ['guitar', 'web-audio', 'mcp', 'pure-data'],
+}
+
+I use a Raspberry Pi with a [Pisound](https://blokas.io/pisound/) as my pedalboard. Building a new sound on it takes a while, so I added a pedalboard to this site. You can build one in the browser, play your own guitar through it, and take it to a Pi afterwards.
+
+The first sound I wanted was Jerry Garcia's.
+
+<PlayBoard name="Jerry Garcia" />. It opens with a riff, so you can hear it without a guitar.
+
+## What was on his board
+
+[A fan-made history of his gear](https://dead-atlas.vercel.app/member/garcia) puts his pedals of 1977 in this order: a Mu-Tron III envelope filter, an MXR Distortion+, an MXR Phase 100 and an MXR Analog Delay. He also had a Mu-Tron octave pedal around that time. Behind them came the preamp of a Fender Twin, McIntosh power amps and JBL speakers. Sources disagree on some of the details.
+
+My board follows that order:
+
+```mermaid
+flowchart LR
+  G[guitar] --> W[envelope filter]
+  W --> O[octave, off]
+  O --> D[drive]
+  D --> P[phaser]
+  P --> E[delay]
+  E --> S[speaker]
+  S --> R[reverb]
+```
+
+## The envelope filter
+
+This is the pedal that makes his guitar talk. It is a wah without a foot: the harder you pick, the further the filter opens. The code follows how loud the guitar is, and moves the filter up by that much:
+
+```js
+power += (x * x - power) * (x * x > power ? up : down); // rises fast, falls slowly
+cutoff = Math.min(6000, low + 12000 * sense * Math.sqrt(power));
+```
+
+If it sounds dull, pick harder or turn up Sense.
+
+## The octave pedal
+
+Octave pedals of the 1970s didn't work out which note you played. They flipped a switch each time the wave went by, so the switch moved at half the speed of the note, and half the speed is an octave down. Mine does the same. It keeps only the lows of the note and turns them upside down on every second wave.
+
+That is also why it gets confused by chords. Two notes make a wave with no single speed to halve.
+
+## Let your AI build one
+
+The site has an MCP server, which is a set of tools your own AI app can use. Add this address as a connector:
+
+```text
+https://schliewesystems.com/mcp
+```
+
+Then ask for a sound, such as "make me a pedalboard for slow surf guitar". Your AI looks up the pedals, picks the settings and gives you a link. The whole board is stored in the link, so there is no account. Open it, play, and turn the knobs yourself.
+
+A link can also carry pedals written in code. Those stay off until you open the code and press compile, and the MCP server never makes them.
+
+## Take it to a Pi
+
+One button saves the board as a Pure Data file, which a Pi with a Pisound and Patchbox OS can run. I haven't tried the file on a real Pi yet.
+
+## Four more boards
+
+- <PlayBoard name="Bob Weir" />. Bright and clean, with little midrange, so it stays out of the lead guitar's way. [His rack around 1980](https://dozin.com/bobs/rig.html) had a compressor, a chorus, a flanger and a delay, plus a foot pedal that swept a phaser and a wah.
+- <PlayBoard name="Jimi Hendrix" />. Fuzz, an octave-up pedal, and a swirl in place of [his Uni-Vibe](https://www.guitarplayer.com/gear/the-univox-uni-vibe-was-the-final-stompbox-to-land-in-jimi-hendrixs-effects-chain).
+- <PlayBoard name="Stevie Ray Vaughan" />. [A Tube Screamer](https://guitarworld.com/features/stevie-ray-vaughan-tube-screamer) with the drive low and the level high, pushing a loud amp.
+- <PlayBoard name="Allman Brothers" />. No pedals. In this band Duane Allman played [a Les Paul or an SG into a 50-watt Marshall](https://www.duaneallman.info/duaneallmanstonequest.htm).
+
+These boards use the same kinds of pedals, set by ear. They don't copy any real pedal's circuit, and the site has no foot wah yet, which Hendrix and Vaughan both used.

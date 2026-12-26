@@ -77,7 +77,7 @@ export default async function Home() {
           <p className="soft">Jack Schliewe · Software engineer · Baton Rouge, LA</p>
           <h1>I build custom, secure hardware and software.</h1>
           <p className="intro">{INTRO}</p>
-          {plan && <Pills />}
+          {plan && <Pills took="red" />}
         </Sheet>
 
         <Sheet id="ref-radar" at="ai" title="Prior art for coding agents">

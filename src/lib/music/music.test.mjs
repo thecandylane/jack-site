@@ -91,12 +91,14 @@ test('pedals: the chain can be read, put in another order, and given another sou
   assert.deepEqual(chainOf(swapGuitar(p, 'input')).ids, ids); // the pedals stay
   const synth = STARTERS.find((s) => s.name === 'Night drive').make();
   assert.equal(swapGuitar(synth, 'input'), synth); // no guitar feeds it
-  for (const s of STARTERS) { // the visitor's guitar plays along on every board, and nothing but the built-in guitar goes
-    const was = s.make(), mine = joinGuitar(was, 'input'), left = was.modules.filter((m) => m.type !== 'guitar').map((m) => m.id);
+  for (const s of STARTERS) { // the visitor's guitar plays along on every board, nothing but the built-in guitar goes, and a synth steps back behind one new amplifier
+    const was = s.make(), mine = joinGuitar(was, 'input'), left = was.modules.filter((m) => m.type !== 'guitar').map((m) => m.id), amps = mine.modules.filter((m) => m.type === 'amp' && !left.includes(m.id));
+    assert.deepEqual(amps.map((m) => m.knobs.level), sourceOf(was) ? [] : [0.2], s.name);
+    assert.ok(chainOf(mine).heads.every((h) => h[0] === sourceOf(mine).id || h[0] === amps[0]?.id), s.name);
     assert.equal(sourceOf(mine)?.type, 'input', s.name);
-    assert.deepEqual(mine.modules.filter((m) => m.type !== 'input').map((m) => m.id), left, s.name);
+    assert.deepEqual(mine.modules.filter((m) => m.type !== 'input' && !amps.includes(m)).map((m) => m.id), left, s.name);
     assert.deepEqual(chainOf(mine).ids, chainOf(was).ids, s.name);
-    assert.equal(mine.cables.length, was.cables.length + (sourceOf(was) ? 0 : 1), s.name);
+    assert.equal(mine.cables.length, was.cables.length + (sourceOf(was) ? 0 : 2), s.name);
     assert.equal(joinGuitar(mine, 'input'), mine, s.name);
   }
   const live = setSource(p, 'input');

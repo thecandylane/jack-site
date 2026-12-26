@@ -3,7 +3,7 @@
 // Spec: modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http
 // The AI picks the pedals and settings; this only checks them and makes the link and the Pure Data file.
 import { MODULES } from './modules.js';
-import { chainOf, packPatch, readPatch, tidy } from './patch.js';
+import { chainOf, packPatch, readPatch, sourceOf, tidy } from './patch.js';
 import { pdFolder, toPd } from './pd.js';
 import { STARTERS } from './starters.js';
 
@@ -30,7 +30,7 @@ const catalog = () => ({
   order: 'Pedals run from the guitar to the output in the order you give them.',
   pedals: PEDALS.map(([type, spec]) => ({ type, name: spec.name, does: spec.does, settings: settingsOf(spec) })),
   riffs: RIFFS,
-  examples: STARTERS.filter((s) => /guitar|jam/i.test(s.name)).map(asExample),
+  examples: STARTERS.filter((s) => sourceOf(s.make())).map(asExample),
 });
 
 /** The board for what the AI sent, or an error that lists all that is wrong with it, so it can repair it in one go. */

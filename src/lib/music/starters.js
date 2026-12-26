@@ -60,13 +60,29 @@ const LIST = [
   ['Clean guitar', 'Compressor, chorus, delay and reverb.', () => board('Clean guitar', {
     guitar1: { riff: 'picking', bpm: 92, tone: 0.6 }, comp1: { sustain: 0.45, level: 1.5 }, chorus1: { rate: 0.7, depth: 0.4 }, delay1: { time: 0.489, repeat: 0.35, mix: 0.3 }, reverb1: { size: 0.75, mix: 0.35 }, out1: {},
   }, 'guitar1.out>comp1.in comp1.out>chorus1.in chorus1.out>delay1.in delay1.out>reverb1.in reverb1.out>out1.in')],
-  ['Long jam', 'Pick harder and the filter opens up. Stomp Octave for a lower note.', () => board('Long jam', {
-    guitar1: { riff: 'blues', bpm: 96, tone: 0.7 }, wah1: { mode: 'bandpass', sense: 0.45, low: 320, peak: 3.5, level: 2 }, octave1: { on: false, dry: 0.8, down: 0.5, up: 0.15 }, drive1: { kind: 'soft', gain: 6, tone: 5200, level: 0.7 },
-    phaser1: { rate: 0.25, depth: 0.7, back: 0.2 }, delay1: { time: 0.36, repeat: 0.3, mix: 0.22 }, cab1: { bass: 1, mid: 2, treble: 3 }, reverb1: { size: 0.65, mix: 0.25 }, out1: {},
-  }, 'guitar1.out>wah1.in wah1.out>octave1.in octave1.out>drive1.in drive1.out>phaser1.in phaser1.out>delay1.in delay1.out>cab1.in cab1.out>reverb1.in reverb1.out>out1.in')],
   ['Loud guitar', 'Heavy distortion.', () => board('Loud guitar', {
     guitar1: { riff: 'heavy', bpm: 122, tone: 0.7 }, comp1: { sustain: 0.4, level: 0.9 }, drive1: { kind: 'hard', gain: 38, tone: 5000, level: 0.5 }, cab1: { bass: 4, mid: -3, treble: 3 }, delay1: { on: false, time: 0.37, repeat: 0.3, mix: 0.25 }, reverb1: { size: 0.5, mix: 0.18 }, out1: {},
   }, 'guitar1.out>comp1.in comp1.out>drive1.in drive1.out>cab1.in cab1.out>delay1.in delay1.out>reverb1.in reverb1.out>out1.in')],
+  // Boards after players: the kinds of pedals and amps that gear histories name for them, in that order, set by ear. No pedal here copies a real one.
+  ['Jerry Garcia', 'Pick harder and the filter opens up. Stomp Octave for a lower note.', () => board('Jerry Garcia', {
+    guitar1: { riff: 'lead', bpm: 96, tone: 0.7 }, wah1: { mode: 'bandpass', sense: 0.45, low: 320, peak: 3.5, level: 2 }, octave1: { on: false, dry: 0.8, down: 0.5, up: 0.15 }, drive1: { kind: 'soft', gain: 7, tone: 5200, level: 1 },
+    phaser1: { rate: 0.25, depth: 0.7, back: 0.2 }, delay1: { time: 0.36, repeat: 0.3, mix: 0.22 }, cab1: { bass: 1, mid: 2, treble: 3 }, reverb1: { size: 0.65, mix: 0.25 }, out1: {},
+  }, 'guitar1.out>wah1.in wah1.out>octave1.in octave1.out>drive1.in drive1.out>phaser1.in phaser1.out>delay1.in delay1.out>cab1.in cab1.out>reverb1.in reverb1.out>out1.in')],
+  ['Bob Weir', 'Bright, clean rhythm with a slow phaser.', () => board('Bob Weir', {
+    guitar1: { riff: 'chords', bpm: 112, tone: 0.8 }, comp1: { sustain: 0.4, level: 1.6 }, phaser1: { rate: 0.1, depth: 0.45, back: 0.25 }, chorus1: { rate: 0.5, depth: 0.25, mix: 0.35 },
+    delay1: { time: 0.12, repeat: 0.1, mix: 0.18 }, cab1: { bass: 2, mid: -4, treble: 5 }, reverb1: { size: 0.55, mix: 0.18 }, out1: {},
+  }, 'guitar1.out>comp1.in comp1.out>phaser1.in phaser1.out>chorus1.in chorus1.out>delay1.in delay1.out>cab1.in cab1.out>reverb1.in reverb1.out>out1.in')],
+  ['Jimi Hendrix', 'Fuzz into a fast swirl. Stomp Octave for the notes above.', () => board('Jimi Hendrix', {
+    guitar1: { riff: 'lead', bpm: 84, tone: 0.65 }, drive1: { kind: 'fuzz', gain: 24, tone: 4200, level: 0.4 }, octave1: { on: false, dry: 0.5, down: 0, up: 0.9 }, phaser1: { rate: 1.3, depth: 0.55, back: 0.1 },
+    drive2: { kind: 'soft', gain: 2.5, tone: 5000, level: 0.5 }, cab1: { bass: 2, mid: 2, treble: 1 }, reverb1: { size: 0.6, mix: 0.2 }, out1: {},
+  }, 'guitar1.out>drive1.in drive1.out>octave1.in octave1.out>phaser1.in phaser1.out>drive2.in drive2.out>cab1.in cab1.out>reverb1.in reverb1.out>out1.in')],
+  ['Stevie Ray Vaughan', 'A little drive pushing a loud, clean amp. Stomp Chorus for the spinning speaker.', () => board('Stevie Ray Vaughan', {
+    guitar1: { riff: 'blues', bpm: 126, tone: 0.75 }, drive1: { kind: 'soft', gain: 3, tone: 3200, level: 0.9 }, drive2: { kind: 'soft', gain: 3.5, tone: 5500, level: 0.42 }, chorus1: { on: false, rate: 5.5, depth: 0.2, mix: 0.5 },
+    cab1: { bass: 3, mid: 3, treble: 4 }, reverb1: { size: 0.5, mix: 0.2 }, out1: {},
+  }, 'guitar1.out>drive1.in drive1.out>drive2.in drive2.out>chorus1.in chorus1.out>cab1.in cab1.out>reverb1.in reverb1.out>out1.in')],
+  ['Allman Brothers', 'No pedals, just a loud amp.', () => board('Allman Brothers', {
+    guitar1: { riff: 'lead', bpm: 104, tone: 0.5 }, drive1: { kind: 'soft', gain: 13, tone: 4000, level: 0.4 }, cab1: { bass: 2, mid: 4, treble: 1 }, reverb1: { size: 0.6, mix: 0.15 }, out1: {},
+  }, 'guitar1.out>drive1.in drive1.out>cab1.in cab1.out>reverb1.in reverb1.out>out1.in')],
 ];
 export const STARTERS = LIST.map(([name, about, make]) => ({ name, about, make }));
 
