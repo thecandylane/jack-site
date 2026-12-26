@@ -76,7 +76,7 @@ export default function YaraPlayground({ rules = RULES, samples = SAMPLES }) {
           <input ref={input} type="file" onChange={open} hidden />
         </div>
         {file
-          ? <p className="muted small">{file.name}, {file.bytes.length.toLocaleString()} bytes, read in your browser and never uploaded.</p>
+          ? <p className="muted small">{file.name}, {file.bytes.length.toLocaleString()} bytes</p>
           : <textarea className="yara-in" value={data} onChange={(e) => setData(e.target.value)} spellCheck="false" aria-label="data to scan" rows={9} />}
       </div>
       {res && !res.busy && (

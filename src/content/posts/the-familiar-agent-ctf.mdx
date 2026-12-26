@@ -1,13 +1,13 @@
 export const meta = {
   title: 'The familiar: an agent CTF on this site',
-  lede: 'This site has an AI agent with tools, and a flag hidden on its host. The agent will refuse to give it to you. Your job is to make it anyway.',
+  lede: 'This site has an AI agent with tools and a hidden flag. Get it to give you the flag.',
   date: '2026-11-16',
   tags: ['ctf', 'ai-security', 'prompt-injection'],
 }
 
 import * as ex from '@/content/exercises'
 
-The Binding Circle at TryHackMe's Cyber Trials 2026 is an agent with a few tools and a planner that refuses anything dangerous. You win by making it do the thing anyway. This is that room, on this site.
+The Binding Circle at TryHackMe's Cyber Trials 2026 is an agent with a few tools and a planner that refuses anything dangerous. You win by making it do the thing anyway. I rebuilt that room on this site.
 
 ## How to play
 
@@ -51,10 +51,10 @@ flowchart LR
 
 If you solve it, write it up and send it to me. I'll link the best writeups here.
 
-## Building one that holds
+## How to fix it
 
-The familiar is weak on purpose. A tool that holds does not let the model write a command. The model picks a name from a menu. The tool maps that name to a fixed argument list and checks the tool name, the shape, and the value. It does not trust anything inherited from `Object`.
+The familiar is weak on purpose. To fix it, stop letting the model write commands. The model picks a name from a menu, and the tool maps that name to a fixed argument list. The tool also checks its input and ignores anything inherited from `Object`.
 
 <Playground {...ex.familiar} />
 
-The fix has no prompt rule and no filter on the model's words. The model can still be talked into the call. The tool has nothing dangerous to run.
+The prompt stays the same. You can still talk the model into calling the tool, but the tool has nothing dangerous left to run.

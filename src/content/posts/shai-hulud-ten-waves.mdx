@@ -1,11 +1,11 @@
 export const meta = {
-  title: 'Shai-Hulud: ten waves, one shape',
-  lede: 'Ten Shai-Hulud waves, September 2025 to October 2026. The payload changed. The loop did not: install, sweep, GitHub, republish.',
+  title: 'Ten waves of the Shai-Hulud worm',
+  lede: 'What changed and what stayed the same from September 2025 to October 2026, with two tools that check a package or a repo for it.',
   date: '2026-11-17',
   tags: ['malware', 'supply-chain', 'npm', 'detection'],
 }
 
-After [defanging a copy](/blog/defanging-shai-hulud), I read the public reports: Wiz, Unit 42, Datadog, StepSecurity, Socket, Sonatype, OX, JFrog, Endor Labs, Sygnia, and CISA. It is at least ten waves over thirteen months. Each rewrote the payload. Five other attacks used the same moves. Structure only: what runs, what it reads, where the data goes. No payload code. Two tools at the end check a package or a repo for that shape.
+After [defanging a copy](/blog/defanging-shai-hulud), I read the public reports: Wiz, Unit 42, Datadog, StepSecurity, Socket, Sonatype, OX, JFrog, Endor Labs, Sygnia, and CISA. There were at least ten waves in thirteen months, and each one rewrote the payload. This post covers what runs, what it reads and where the data goes, with no payload code. Two tools at the end check a package or a repo for the same signs.
 
 ## Ten waves
 
@@ -24,9 +24,9 @@ After [defanging a copy](/blog/defanging-shai-hulud), I read the public reports:
 
 Sources disagree on some details: how the first wave got its tokens, exactly when the SAP wave began, and most of the package counts. Where they disagree, I left the detail out.
 
-## One shape
+## What every wave does
 
-Strip the version-specific details and every wave runs the same loop:
+The details change, but every wave runs the same loop:
 
 ```mermaid
 flowchart TD
@@ -44,14 +44,14 @@ flowchart TD
   H --> T4
 ```
 
-- **The way in is a trusted name.** The waves shipped as new versions of real packages, published with a real maintainer's token, account or CI identity. No typo-squatting needed.
+- **The way in is a trusted name.** The waves shipped as new versions of real packages, published with a real maintainer's token, account or CI identity.
 - **The sweep barely changes.** Environment variables, `.npmrc`, the `gh` token, cloud credentials and instance metadata, SSH keys, `.env` files. Later waves added secrets read straight out of CI runner memory, browser-saved passwords, and AI tool configs like `~/.claude.json` and MCP settings.
 - **The data mostly goes to GitHub, under the victim's own name.** New public repos with a marker in the description, or commits used as dead drops. To a network monitor, it looks like an ordinary developer pushing to GitHub.
 - **It spreads with what it stole.** An npm token republishes every package that token can publish, with a patch bump, so anyone on a caret range picks it up on their next install.
 
-## The trigger kept moving
+## What starts it
 
-Each wave used a different trigger:
+The trigger changed the most:
 
 1. `postinstall`, the obvious one (September 2025).
 2. `preinstall`, which runs earlier and installs Bun, a runtime most projects never use (November 2025).
@@ -60,7 +60,7 @@ Each wave used a different trigger:
 5. `binding.gyp`, which makes npm run a native build with no script in `package.json`, and Python `.pth` files, which run when Python starts (June 2026).
 6. No install at all: a Claude Code `SessionStart` hook in `.claude/settings.json` and a VS Code task set to run on folder open, committed into every repo the stolen GitHub token could reach (from April 2026 on). Opening the repo in either tool runs the worm.
 
-From April 2026, opening the repo was enough. That is why [defang-specimen.sh](/blog/defanging-shai-hulud) renames `.claude` and `.vscode`, not only `package.json`.
+Since April 2026, opening an infected repo has been enough, so [defang-specimen.sh](/blog/defanging-shai-hulud) renames `.claude` and `.vscode`, not only `package.json`.
 
 ## What other attacks share
 
@@ -80,7 +80,7 @@ The agent angle differs by family. Shai-Hulud uses agent hooks, which run comman
 
 ## Catching it before it installs
 
-The payload rotates every wave, so signatures on payload bytes keep going stale. What stays stable is the manifest diff between a clean version and an infected one. Every Shai-Hulud wave changed at least one of these:
+The payload is new in every wave, so signatures for it go stale. Compare the manifest with the version before it instead. Every Shai-Hulud wave changed at least one of these:
 
 - a new or changed install hook (`preinstall`, `install`, `postinstall`)
 - a new native build (`binding.gyp`)
@@ -89,7 +89,7 @@ The payload rotates every wave, so signatures on payload bytes keep going stale.
 - a different publishing account, or build provenance that disappeared
 - a jump in size, usually one huge new file at the root
 
-This checks a live package for exactly that, against the version before it. It reads public npm metadata in your browser and installs nothing.
+This tool does that for a live package. It reads public npm metadata in your browser and installs nothing.
 
 <NpmDiff />
 
@@ -97,13 +97,13 @@ Two limits. The TanStack wave had valid build provenance, because it stole the C
 
 ## Catching it in a repo
 
-For the hooks committed into repos, the files themselves are the signal. These YARA-X rules match the structure the later waves left behind, not any payload bytes: an install hook that starts Bun or a loose loader script, a Claude Code `SessionStart` hook, a VS Code folder-open task, and a git dependency pinned to a commit. It runs VirusTotal's real engine, compiled to WebAssembly, in your browser.
+These YARA-X rules look for what the later waves left in repos: an install hook that starts Bun or a loose loader script, a Claude Code `SessionStart` hook, a VS Code folder-open task, and a git dependency pinned to a commit. It runs VirusTotal's real engine, compiled to WebAssembly, in your browser.
 
 <YaraPlayground />
 
-A `SessionStart` hook isn't malicious by itself, plenty of teams use them, so treat a hit as "read this before opening the repo", not a verdict. The tell is a hook or task that showed up in a commit from an account or bot that doesn't normally touch those files.
+Plenty of teams use a `SessionStart` hook, so a hit only means you should read it before you open the repo. Be suspicious of a hook or task that showed up in a commit from an account or bot that doesn't normally touch those files.
 
-## If you're hit, order matters
+## If you're hit
 
 Several 2026 waves installed a monitor that watches for the stolen token being revoked and wipes the home directory when it is. Sources disagree on whether the GitHub or the npm token is the trigger. Either way, the usual instinct, revoking every token immediately, can set it off. Find and remove the persistence first (a background service, a self-hosted runner registered on the machine, new hooks in `.claude/` and `.vscode/`), then rotate everything the machine could reach.
 

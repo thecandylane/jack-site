@@ -31,7 +31,7 @@ flowchart LR
 
 ## The envelope filter
 
-This is the pedal that makes his guitar talk. It is a wah without a foot: the harder you pick, the further the filter opens. The code follows how loud the guitar is, and moves the filter up by that much:
+This is a wah that works without your foot. The harder you pick, the further the filter opens. The code follows how loud the guitar is, and moves the filter up by that much:
 
 ```js
 power += (x * x - power) * (x * x > power ? up : down); // rises fast, falls slowly
@@ -40,15 +40,11 @@ cutoff = Math.min(6000, low + 12000 * sense * Math.sqrt(power));
 
 If it sounds dull, pick harder or turn up Sense.
 
-## The preamp
-
-If the high notes drown under the low ones, turn Bass and Middle down on the preamp, or Treble and Presence up. It starts that way on this board.
-
 ## The octave pedal
 
 Octave pedals of the 1970s didn't work out which note you played. They flipped a switch each time the wave went by, so the switch moved at half the speed of the note, and half the speed is an octave down. Mine does the same. It keeps only the lows of the note and turns them upside down on every second wave.
 
-That is also why it gets confused by chords. Two notes make a wave with no single speed to halve.
+Chords confuse it, because two notes together have no single speed to halve.
 
 ## Let your AI build one
 

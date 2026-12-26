@@ -15,7 +15,7 @@ export default function Page() {
       <p className="back">$ forge</p>
       <h1 className="you-h">The Forge</h1>
       <p className="lede">
-        A JavaScript engine small enough to read, with three bugs left in on purpose. Pick a lab, write a program
+        A JavaScript engine small enough to read, with four bugs left in on purpose. Pick a lab, write a program
         that reaches the bug, and the server hands back a flag. Nothing you run leaves the engine.
       </p>
       <p className="lede">

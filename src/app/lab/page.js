@@ -72,7 +72,7 @@ export default function Lab() {
         <p className="lede">
           Compares a package&apos;s newest release with the one before it and flags what Shai-Hulud changed in every wave:
           new install hooks, native builds, git dependencies, new commands, a different publisher, lost provenance or a
-          jump in size. From <a href="/blog/shai-hulud-ten-waves">Shai-Hulud: ten waves, one shape</a>.
+          jump in size. From <a href="/blog/shai-hulud-ten-waves">Ten waves of the Shai-Hulud worm</a>.
         </p>
         <NpmDiff />
       </section>
@@ -80,7 +80,7 @@ export default function Lab() {
         <h2 className="sec-h">YARA-X playground</h2>
         <p className="lede">
           VirusTotal&apos;s rule engine, compiled to WebAssembly. The starter rules catch the structure the later waves left
-          in repos. Edit them, scan the samples, or scan a file of your own; it never leaves your browser.
+          in repos. Edit them, scan the samples, or scan a file of your own.
         </p>
         <YaraPlayground />
       </section>
@@ -89,7 +89,7 @@ export default function Lab() {
         <p className="lede">
           Turns RV32I machine code back into assembly: paste 32-bit hex words or open a <code>.bin</code> file, and each
           line shows the address, the word, its format and the instruction. A JavaScript port of a C++ program from
-          2023. From <a href="/blog/reading-risc-v-by-hand">Reading RISC-V by hand</a>.
+          2023. From <a href="/blog/reading-risc-v-by-hand">Finishing my RISC-V disassembler from 2023</a>.
         </p>
         <RiscvDisasm />
       </section>

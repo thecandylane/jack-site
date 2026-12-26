@@ -9,7 +9,7 @@ export const dynamic = 'force-static';
 
 export const metadata = pageMeta({
   title: 'FarmMind',
-  description: "FarmMind, the agricultural intelligence platform from Baton Rouge: its product tour, a live Auto-Draw demo that runs in the browser, the parts of the app built as a Software Engineer on its team, its tutorials and its press.",
+  description: "FarmMind, the agricultural intelligence platform from Baton Rouge: its product tour, an Auto-Draw demo that runs in the browser, the parts of the app I built, its tutorials and its press.",
   path: '/farmmind',
 });
 
@@ -60,8 +60,8 @@ export default function FarmMind() {
         FarmMind describes itself on <a href={SITE.home}>farmmind.org</a>: &ldquo;{PITCH.description}&rdquo;
       </p>
       <p className="lede">
-        This page walks through FarmMind&apos;s own product tour, the parts of the app built as a Software Engineer on its team, a live
-        demo of the technique behind Auto-Draw, its tutorials and its press.
+        I&apos;m a software engineer there. Below are the product tour, an Auto-Draw demo you can try, the parts of the app I built,
+        the tutorials and the press.
       </p>
       <p className="muted small fm-stat">{PITCH.stat}, as farmmind.org counted it on {longDate(PITCH.statAsOf)}.</p>
       <Cta label="Get FarmMind" />
@@ -81,10 +81,9 @@ export default function FarmMind() {
         <AutoDraw />
       </Section>
 
-      <Section id="built" num="02" title="What Was Built">
+      <Section id="built" num="02" title="What I Built">
         <p className="lede">
-          These are the parts of FarmMind&apos;s web and mobile apps built as a Software Engineer on its team. FarmMind credits the translation work
-          in its <a href={SITE.spotlight}>spotlight post</a>, which carries the two videos below.
+          FarmMind credits my translation work in its <a href={SITE.spotlight}>spotlight post</a>, which has the two videos below.
         </p>
         <div className="cards fm-cards">
           {BUILT.map((b) => (

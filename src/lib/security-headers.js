@@ -5,39 +5,39 @@
 // HSTS is deliberately NOT a header the app sends. WebKit honours Strict-Transport-Security even on
 // http://localhost, which pins local checks to https and breaks every asset. It belongs in Cloudflare
 // (SSL/TLS -> Edge Certificates -> HSTS), where it only ever sees HTTPS.
-export const HSTS_NOTE = `HSTS (Strict-Transport-Security) is deliberately not sent by the app: WebKit honours it even on http://localhost and would pin local checks to https. It is set in Cloudflare instead (SSL/TLS -> Edge Certificates -> HSTS), where it only ever sees HTTPS.`;
+export const HSTS_NOTE = `HSTS (Strict-Transport-Security) is on too. It is set in Cloudflare and not in the code, because Safari would apply it to localhost as well and break local testing.`;
 
 // The headers with a fixed value (the CSP is built from CSP_DIRECTIVES below). `note` says what each stops.
 export const SECURITY_HEADERS = [
   {
     key: `X-Frame-Options`,
     value: `DENY`,
-    note: `Stops clickjacking: no other site may put these pages in a frame, so a transparent overlay cannot trick a click.`,
+    note: `No other site can put these pages in a frame, which stops clickjacking.`,
   },
   {
     key: `X-Content-Type-Options`,
     value: `nosniff`,
-    note: `Stops MIME confusion: a browser will not reinterpret a response as a different, executable type than the one declared.`,
+    note: `The browser trusts the declared file type and never guesses another one, such as a script.`,
   },
   {
     key: `Referrer-Policy`,
     value: `strict-origin-when-cross-origin`,
-    note: `Keeps paths and query strings out of the Referer sent to other origins; cross-origin requests carry only this site's origin.`,
+    note: `When you follow a link away, the other site sees this site's address but not which page you were on.`,
   },
   {
     key: `Permissions-Policy`,
     value: `camera=(), microphone=(), geolocation=()`,
-    note: `Turns off the camera, microphone and geolocation APIs so an embedded frame or an injected script cannot reach them.`,
+    note: `Turns off the camera, microphone and location, so a script that gets in cannot use them.`,
   },
   {
     key: `Cross-Origin-Opener-Policy`,
     value: `same-origin`,
-    note: `Isolates this browsing context: a cross-origin window cannot reach window.opener, closing tab-nabbing and cross-window attacks and enabling cross-origin isolation.`,
+    note: `A window from another site cannot reach into this one.`,
   },
   {
     key: `Cross-Origin-Resource-Policy`,
     value: `same-origin`,
-    note: `Stops other origins from loading this site's pages and assets as subresources, limiting cross-origin data leaks such as Spectre-style reads.`,
+    note: `Other sites cannot load this site's files into their pages.`,
   },
 ];
 
@@ -48,13 +48,13 @@ export const PATH_HEADERS = [
     source: `/music`,
     key: `Permissions-Policy`,
     value: `camera=(), microphone=(self), geolocation=()`,
-    note: `Lets this page alone ask for the microphone, so a guitar can be played through the pedals. Only this site's own code may ask, never a frame, and the sound stays in the browser.`,
+    note: `This page may ask for the microphone, so you can play a guitar through the pedals.`,
   },
   {
     source: `/air`,
     key: `Permissions-Policy`,
     value: `camera=(self), microphone=(), geolocation=()`,
-    note: `Lets this page alone ask for the camera, so an air guitar can follow the player's hands. Only this site's own code may ask, never a frame, and the picture stays in the browser.`,
+    note: `This page may ask for the camera, so it can follow your hands.`,
   },
 ];
 
@@ -65,78 +65,78 @@ export const CSP_DIRECTIVES = [
     directive: `default-src`,
     value: `'self'`,
     strength: `strong`,
-    note: `Fallback for any fetch without its own directive: only same-origin resources load, so an injected URL cannot pull in a remote script, image or font.`,
+    note: `The fallback for anything not listed below: only files from this site load.`,
   },
   {
     directive: `script-src`,
     value: `'self' 'unsafe-inline' 'wasm-unsafe-eval'`,
     strength: `weak`,
-    note: `The one weak directive. It keeps 'unsafe-inline' because every page here is prerendered and Next streams its hydration payload as inline scripts; a per-request CSP nonce needs request-time rendering, which the read-only static-asset cache on the Worker cannot do. 'unsafe-eval' is gone (no component evaluates a string); 'wasm-unsafe-eval' stays only for the in-browser WASM engines (YARA-X, QuickJS, the FarmMind Auto-Draw model, the Faust compiler on the music page and the hand tracker on the air guitar page). Trusted Types, enforced below, is what keeps this from being a free pass for injected markup.`,
+    note: `The pages are built ahead of time and Next.js puts inline scripts in them, so inline scripts have to be allowed. A nonce would fix that, but it needs pages made fresh for every request. 'wasm-unsafe-eval' is for the WebAssembly tools: YARA-X, QuickJS, Auto-Draw, the Faust compiler and the hand tracker. Trusted Types, in the last row, covers part of the gap.`,
   },
   {
     directive: `style-src`,
     value: `'self' 'unsafe-inline'`,
     strength: `info`,
-    note: `Inline styles are allowed for the React-rendered chrome (the strip, terminal and matrix rain). Weaker than a nonce, but CSS cannot execute script and Trusted Types does not govern style attributes.`,
+    note: `Inline styles are allowed because parts of the page set their own. CSS cannot run scripts.`,
   },
   {
     directive: `font-src`,
     value: `'self'`,
     strength: `info`,
-    note: `Fonts (Temple8, JetBrains Mono) load only from this origin; no third-party font CDN is contacted.`,
+    note: `Fonts come only from this site.`,
   },
   {
     directive: `img-src`,
     value: `'self' data:`,
     strength: `info`,
-    note: `Images come from this origin or data: URLs (the OG image and inline canvas); an injected tag cannot beacon out by loading a remote image.`,
+    note: `Images come from this site or are built into the page, so an injected image cannot call another server.`,
   },
   {
     directive: `connect-src`,
     value: `'self' https://ref.lookit.space https://api.pwnedpasswords.com https://registry.npmjs.org https://huggingface.co https://*.hf.co`,
     strength: `info`,
-    note: `Allowlist for fetch, XHR and WebSocket: this site, ref-radar's feed and search, Have I Been Pwned's k-anonymity prefix API, the npm registry for the diff guard, and Hugging Face with its file servers for the model check. Nothing else can be contacted.`,
+    note: `The only servers a page may contact: this site, ref-radar, Have I Been Pwned, the npm registry and Hugging Face.`,
   },
   {
     directive: `frame-src`,
     value: `https://ref.lookit.space https://www.youtube-nocookie.com`,
     strength: `info`,
-    note: `Only ref-radar's /radar and /universe views and the FarmMind page's YouTube videos may be embedded; no other site can be framed in. The videos use YouTube's privacy-enhanced nocookie host, and each player loads only after a click on its self-hosted poster, so a page view contacts no Google server.`,
+    note: `Only ref-radar and YouTube's no-cookie player can be embedded. A video loads after you click it.`,
   },
   {
     directive: `worker-src`,
     value: `'self' blob:`,
     strength: `info`,
-    note: `Web Workers come from this origin or blob: URLs (the Forge and QuickJS playgrounds); a remote worker cannot be spawned.`,
+    note: `Web Workers come from this site or from code the page builds itself.`,
   },
   {
     directive: `object-src`,
     value: `'none'`,
     strength: `strong`,
-    note: `No plugins (Flash, Java, PDF embeds) may load at all, closing a classic execution and clickjacking vector.`,
+    note: `Blocks plugins such as Flash and Java.`,
   },
   {
     directive: `base-uri`,
     value: `'none'`,
     strength: `strong`,
-    note: `An injected <base> tag cannot rewrite where relative URLs and form actions point, closing base-tag hijacking of script loads.`,
+    note: `An injected <base> tag cannot change where relative links point.`,
   },
   {
     directive: `form-action`,
     value: `'self' https://ref.lookit.space`,
     strength: `strong`,
-    note: `Forms may submit only to this origin or ref-radar; an injected form cannot post stolen data to an attacker's host.`,
+    note: `Forms can only be sent to this site or ref-radar.`,
   },
   {
     directive: `frame-ancestors`,
     value: `'none'`,
     strength: `strong`,
-    note: `CSP's own clickjacking rule: no ancestor may frame these pages. It duplicates X-Frame-Options for browsers that only honour CSP.`,
+    note: `The CSP version of X-Frame-Options.`,
   },
   {
     directive: `require-trusted-types-for`,
     value: `'script'`,
     strength: `strong`,
-    note: `Trusted Types is enforced: DOM XSS sinks (innerHTML, script URLs, eval-like sinks) reject plain strings, so injected markup cannot become executable script even where inline scripts are allowed.`,
+    note: `Places that can turn text into a script, such as innerHTML, refuse plain strings. An injected string cannot become a script that way.`,
   },
 ];

@@ -1,13 +1,13 @@
 export const meta = {
-  title: 'Defanging Shai-Hulud: keeping a worm you never run',
-  lede: 'A bash script that renames a Shai-Hulud checkout so install hooks, editors and agents cannot run it, and leaves the bytes unchanged.',
+  title: 'Keeping a copy of the Shai-Hulud worm without running it',
+  lede: 'I wrote a bash script that renames the files tools act on, so install hooks, editors and coding agents cannot run it.',
   date: '2026-11-17',
   tags: ['malware', 'supply-chain', 'ai-security', 'bash'],
 }
 
 import * as ex from '@/content/exercises'
 
-In May the source of the Shai-Hulud worm showed up on GitHub. It spread through npm packages, and later waves hooked the routines coding agents run when they start, so nobody had to execute it on purpose. I wanted a copy before the repo came down. Opening it is the risky part, so I wrote `defang-specimen.sh` first: one bash script, about 1,500 lines, that makes a copy nothing runs by accident.
+In May the source of the Shai-Hulud worm showed up on GitHub. It spread through npm packages, and later waves hooked the routines coding agents run when they start, so nobody had to execute it on purpose. I wanted a copy before the repo came down. Just opening it is risky, so I wrote `defang-specimen.sh` first: one bash script, about 1,500 lines, that makes a copy nothing runs by accident.
 
 ## What runs when you open a repo
 
@@ -30,11 +30,11 @@ flowchart LR
   R --> S[shell sources .envrc]
 ```
 
-The copy has to shut each of those and still be readable byte for byte.
+The copy has to stop all of those and still be readable byte for byte.
 
-## Rename, don't modify
+## Only the names change
 
-The core rule is to change file *names*, never file *contents*. Every script, manifest, config and agent file gets a suffix, so `package.json` becomes `package.json.AUDIT-SPECIMEN.txt`. Nothing recognizes it anymore: npm doesn't see a package, git doesn't see a hook, an editor doesn't see a workspace, and an agent doesn't see a config. But the bytes are untouched, so the analysis is still of the real thing.
+The script changes file names and never touches what is inside. Every script, manifest, config and agent file gets a suffix, so `package.json` becomes `package.json.AUDIT-SPECIMEN.txt`. Nothing recognizes it anymore: npm doesn't see a package, git doesn't see a hook, an editor doesn't see a workspace, and an agent doesn't see a config. But the bytes are untouched, so the analysis is still of the real thing.
 
 It runs as a pipeline over a copy. The original is never modified. The phases:
 
@@ -68,7 +68,7 @@ The opaque-blob check is the least obvious one, and it fits in a dozen lines. Sh
 
 ## The rules the script holds itself to
 
-The script states these at the top and treats a violation as a bug:
+These are written at the top of the script:
 
 1. The specimen is never executed. Its bytes are only read by `sha256sum`, a small entropy helper, `rsync`, `tar` and `gzip`.
 2. Specimen content is never printed to the terminal. Even file names are hex-escaped before they are logged, so a crafted name can't inject escape sequences into my terminal.
@@ -91,6 +91,6 @@ The output is the defanged tree, a manifest of every rename, drop and flag, and 
 
 Version 2.0.1 (November 2026) closed a gap in 2.0.0. The original renamed every file inside `.claude/`, including the `settings.json` the later waves use for their hook, but it left the `.claude/` folder itself, the files in agent folders it didn't know, and instruction files like `AGENTS.md` and `GEMINI.md` under their working names. It only flagged Markdown. Version 2.0.1 renames all of them, matches names regardless of case (so `.Claude/` on a Mac counts), and adds `binding.gyp` and Python `.pth` files, which a later wave used to run code at install and at startup. It also fixes a bug that made 2.0.0 stop partway through on any specimen with a `.txt` file inside a folder it had already renamed, such as `node_modules`.
 
-## What it isn't
+## Limits
 
-It is not a sandbox. It stops an install, a hook, an editor task, or an agent reading the wrong file. It does not make the code safe to run. The read still happens in a VM with no credentials. The copy is what I can grep, and what I can hand an agent, without those tools turning it back into the worm.
+The script stops installs, hooks, editor tasks and agents that would read the wrong file. The code itself is still dangerous to run, so I only read it in a VM with no credentials. I can search the copy or hand it to an agent without a tool starting the worm again.

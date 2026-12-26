@@ -1,13 +1,13 @@
 export const meta = {
   title: 'Cyber Trials 2026: five rooms and the bugs behind them',
-  lede: "Five rooms from TryHackMe's Cyber Trials 2026. The bug, why it was there, and the fix. No flags.",
+  lede: "Five rooms from TryHackMe's Cyber Trials 2026, with the bug in each and how to fix it. No flags.",
   date: '2026-11-17',
   tags: ['ctf', 'tryhackme', 'appsec', 'pwn', 'ai-security'],
 }
 
 import * as ex from '@/content/exercises'
 
-On November 13 my team played TryHackMe's Cyber Trials 2026 from the board of my own pentesting range: one process, one SQLite file, eight seats. I finished as a Cyber Trials Completionist. No flags and no exploit steps. The rooms may still be live. Each section is the bug, why it was there, and the fix, plus a diagram and a small exercise that runs in the browser.
+On November 13 my team played TryHackMe's Cyber Trials 2026 from the board of my own pentesting range: one process, one SQLite file, eight seats. I finished as a Cyber Trials Completionist. The rooms may still be live, so there are no flags or exploit steps here. Each section covers the bug, how to find it and how to fix it, with a small exercise.
 
 ## The Forge: three ways memory goes wrong
 
@@ -17,7 +17,7 @@ The Forge was three binary exploitation challenges against small Linux programs 
 - **Borrowed Steel** had no such function, so we had to borrow code from the C library the program already loaded. That technique is called ret2libc.
 - **The Silenced Forge** added a seccomp filter that blocked running a shell at all. The way through was to use only the system calls the filter still allowed: open, read and write.
 
-All three come down to the same picture. A function's local buffer sits on the stack just below the values that decide where the program goes next:
+A function's local buffer sits on the stack just below the values that decide where the program goes next:
 
 ```mermaid
 packet
@@ -30,13 +30,13 @@ title One stack frame, low addresses first
 
 **How to find it:** run `checksec` on the binary to see which protections are off. Then read how it takes input: `gets`, `scanf("%s")`, `strcpy`, or a `read` longer than its buffer. A fuzzer like AFL++, or just a very long input that crashes the program, confirms it. **To check the fix,** run `checksec` and the fuzzer again: the protections should show as on, and the same input should no longer crash it.
 
-**The fix:** use bounded reads, and compile with stack canaries, PIE and full RELRO. Seccomp helped in the third challenge, but it only limited what an attacker could do, not whether they got in. Defenses stack; none of them replaces reading input safely.
+**The fix:** use bounded reads, and compile with stack canaries, PIE and full RELRO. Seccomp helped in the third challenge, but it only limited what an attacker could do, not whether they got in.
 
 **Try it:** this copy loop is the bug in miniature, on a 40-byte frame laid out like the diagram. Run it to watch a long input spill into the canary and return address, then fix it.
 
 <Playground {...ex.forge} />
 
-## The Ashen Frontier: one blind command becomes a foothold
+## The Ashen Frontier: blind command injection
 
 The Ashen Frontier was a full box: get a user, then get root. Its web app had a status feature that took a hostname and checked it. It passed that input to a shell, so it could run other commands too. The app only reported whether the command succeeded, not its output, which made it a *blind* command injection. We turned that one bit of feedback into a working channel, got a foothold, moved to a real user over SSH, and reached root through a `sudo` rule that allowed a tool able to run other programs.
 
@@ -52,7 +52,7 @@ sequenceDiagram
   Note over A,S: fix: argv list, no shell
 ```
 
-**How to find it:** look for any feature that hands input to a system tool, like ping, nslookup or a file converter. In code, grep for `system(`, `exec(`, `shell=True` and backticks. When the app shows no output, time is the tell: if adding a short `sleep` to the input slows the response by that much, the input reached a shell. For the root step, `sudo -l` lists what a user may run as root, and GTFOBins says which of those can start a shell. **To check the fix,** repeat the timing test, which should show no delay, and confirm `sudo -l` lists nothing that GTFOBins knows.
+**How to find it:** look for any feature that hands input to a system tool, like ping, nslookup or a file converter. In code, grep for `system(`, `exec(`, `shell=True` and backticks. When the app shows no output, use time. If adding a short `sleep` to the input slows the response by that much, the input reached a shell. For the root step, `sudo -l` lists what a user may run as root, and GTFOBins says which of those can start a shell. **To check the fix,** repeat the timing test, which should show no delay, and confirm `sudo -l` lists nothing that GTFOBins knows.
 
 **The fix:** never build shell commands from user input; call the program directly with arguments. And review `sudo` rules against GTFOBins: plenty of everyday tools, like `find`, `vim` and `less`, can run a shell.
 
@@ -62,7 +62,7 @@ sequenceDiagram
 
 ## The War Camp: an upload chain
 
-The War Camp was a ledger app with file uploads, and it fell to two bugs in a row.
+The War Camp was a ledger app with file uploads. It took two bugs.
 
 1. **XXE in an SVG upload.** SVG is XML, and the server parsed uploaded SVGs with external entities enabled. An image upload became a way to read files off the server, including a config file with a token in it.
 2. **Zip slip in a backup restore.** The restore feature extracted archives without checking entry paths, so a path like `../` could write outside the restore folder. Combined with a plugin directory that the app reloaded on request, a file write became code running inside the app.
@@ -85,7 +85,7 @@ flowchart TD
 
 <Playground {...ex.warCamp} />
 
-## The King's Seal: trusting the token to describe itself
+## The King's Seal: a token that picks its own key
 
 The King's Seal was a JWT challenge in three stages. The app published a description of how it verified tokens, and the verifier trusted the token's own header too much: which key to use, and what kind of key it was. Once the server lets the token choose its own key or algorithm, a forged token can pass as a real one, and from there we could impersonate a privileged user.
 
@@ -108,7 +108,7 @@ flowchart LR
 
 <Playground {...ex.kingsSeal} />
 
-## The Binding Circle: an AI agent that hurts itself
+## The Binding Circle: talking an AI agent into it
 
 The Binding Circle was an AI agent with a few tools and a planner that refused anything dangerous. Two weaknesses made the refusal useless:
 
@@ -128,7 +128,7 @@ flowchart TD
 
 **The fix:** treat everything a model reads as data, never as instructions, and enforce rules in the tools, not in the prompt. A tool should validate its whole input against a strict allowlist, because the model can always be talked into calling it.
 
-**Try it:** here's the tool's check. Make it hold the line no matter what the model sends.
+**Try it:** here's the tool's check. Fix it so it refuses anything that isn't approved.
 
 <Playground {...ex.bindingCircle} />
 

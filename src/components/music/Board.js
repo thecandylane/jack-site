@@ -99,7 +99,7 @@ export const Module = memo(function Module({ m, compiled, loop, armed, act, lit 
     <section className={`mu-mod${lit === false ? ' dim' : ''}${m.on ? '' : ' off'}`} style={{ left: m.x, top: m.y, width: box.w, height: box.h, '--pc': spec.pedal }} aria-label={owner}
       onPointerEnter={() => act.light(m.id)} onPointerLeave={() => act.light(null)} onFocus={() => act.light(m.id)} onBlur={() => act.light(null)}>
       <header>
-        <button type="button" className="name" title={`${spec.does} Drag to move it.`} aria-label={`${owner}. ${spec.does} The arrow keys move it.`}
+        <button type="button" className="name" title={`${spec.does ?? ''} Drag to move it.`.trim()} aria-label={`${owner}. ${spec.does ?? ''} The arrow keys move it.`}
           onPointerDown={(e) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); start.current = { x: e.clientX, y: e.clientY, key: e.timeStamp }; }}
           onPointerMove={(e) => { const s = start.current; if (!s) return; const z = act.zoom(); move((e.clientX - s.x) / z, (e.clientY - s.y) / z, s.key); s.x = e.clientX; s.y = e.clientY; }}
           onPointerUp={() => { start.current = null; }} onPointerCancel={() => { start.current = null; }}
@@ -202,7 +202,7 @@ export default function Board({ patch, act, say, version, fresh, loops }) {
     const f = frame.current, x = Math.round(f.scrollLeft / zoom + 30 + (patch.modules.length % 5) * 22), y = Math.round(f.scrollTop / zoom + 30 + (patch.modules.length % 5) * 22);
     if (patch.modules.length >= LIMITS.modules) return say(`That's the limit: ${LIMITS.modules} modules.`);
     act.change((p) => addModule(p, makeModule(p, type, { x, y })));
-    say(`${MODULES[type].name} added. ${MODULES[type].does}`);
+    say(`${MODULES[type].name} added. ${MODULES[type].does ?? ''}`);
   };
   const by = Object.fromEntries(patch.modules.map((m) => [m.id, m]));
   const cables = patch.cables.map((c) => ({ c, key: c.join(' '), a: spotOf(by[c[0]], c[1]), b: spotOf(by[c[2]], c[3]), kind: MODULES[by[c[0]].type].outs[c[1]] })).filter((x) => x.a && x.b);

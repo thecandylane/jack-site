@@ -1,30 +1,32 @@
 export const meta = {
-  title: 'ref-radar, prior art for a coding agent',
-  lede: 'What ref.lookit.space answers, how an agent reads it, and what the catalog and the site counted in the week ending 18 November 2026.',
+  title: 'What ref-radar is',
+  lede: 'What it answers, how an agent reads it, and its numbers for the week ending November 18, 2026.',
   date: '2026-11-18',
   tags: ['ref-radar', 'agents'],
 }
 
-[ref-radar](https://ref.lookit.space) is a catalog I keep so a coding agent can ask three things before it writes something new. Who already built this. Where do I start reading. Can I reuse the code.
+[ref-radar](https://ref.lookit.space) is a catalog I keep for coding agents. Before an agent writes something new, it can look up who already built it, where to start reading and whether the code can be reused.
 
-This site and ref-radar share the bar at the top and the `Search>` box. They are separate hosts. Lookit, the search engine, has not shipped. ref-radar is the part that is live, at ref.lookit.space.
+This site and ref-radar share the bar at the top and the `Search>` box. They run on separate hosts.
 
 ## What a ref is
 
-A ref is one project, pinned to a commit. It has a why line, the files to open first, and a reuse verdict taken from the license: copy, copyleft, or study. The catalog is a file, [catalog.json](https://ref.lookit.space/catalog.json). Agents can also read [llms.txt](https://ref.lookit.space/llms.txt) or call the MCP server at `https://ref.lookit.space/mcp`. No account is required to read.
+A ref is one project, pinned to a commit. It has a line on why it's worth reading, the files to open first, its license and a verdict: copy or study. Study means something is wrong with it, for example that it's abandoned, so read why before you reuse it.
+
+The whole catalog is one file, [catalog.json](https://ref.lookit.space/catalog.json). Agents can also read [llms.txt](https://ref.lookit.space/llms.txt) or use the MCP server, and reading needs no account:
 
 ```
 claude mcp add --transport http ref-radar https://ref.lookit.space/mcp
 ```
 
-## What it counted
+## The numbers
 
-On 18 November 2026 the catalog file listed 4,208 refs. 4,167 were curated and 41 were discovered. Keyed use over the previous 30 days was 1. A keyed use is a logged-in `ref report`, not an anonymous search.
+On November 18, 2026 the catalog held 4,208 refs: 4,167 curated and 41 discovered. In the 30 days before that, there was one signed-in report of someone using a ref. Anonymous searches aren't counted there.
 
-Over the seven days ending 18 November 2026, Cloudflare counted 164 requests to the ref-radar Worker and no errors. On the lookit.space zone, `/lane` had 94 eyeball requests and the homepage had 35. `/api/search` was not in the twenty heaviest paths. Reloads and bots are in those counts.
+In the seven days ending that day, Cloudflare counted 164 requests to the ref-radar Worker and no errors. On lookit.space, the `/lane` pages had 94 requests and the homepage had 35. Reloads and bots are in those counts.
 
-## What a miss is
+## Searches that find nothing
 
-A search from a logged-in key that finds nothing above the relevance floor is recorded as a miss. Anonymous searches are not. Each day, up to ten of those misses are asked again of GitHub, awesome lists, Hugging Face, arXiv, and the package registries. A repo that comes back from a miss is filed as a suggestion. It does not publish itself.
+When a signed-in search finds nothing good enough, ref-radar records it as a miss. Anonymous searches aren't recorded. Each day it takes up to ten misses and looks for them on GitHub, awesome lists, Hugging Face, arXiv and the package registries. A repo it finds there is filed as a suggestion.
 
-Keyed use moving off 1, and misses turning into refs, are the two counts I am using. Page views that week were small.
+I'm watching two numbers: how many refs people report using, and how many misses turn into refs.

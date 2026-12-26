@@ -1,12 +1,12 @@
 export const meta = {
-  title: 'Writing an engine to break it',
-  lede: 'The Forge layout, the length bug that does not resize its block, and why the score runs in a Worker instead of the browser.',
+  title: 'Writing a small JavaScript engine with bugs in it',
+  lede: 'How the Forge stores values, the length bug I left in, and why the server does the scoring.',
   date: '2026-11-17',
   tags: ['javascript', 'exploitation', 'design', 'ctf'],
   refs: ['gh:bellard/quickjs', 'gh:dwisiswant0/ppfuzz'],
 }
 
-A lot of "exploitation" exercises compare a string and return a flag. The bug is a story around the comparison. I wanted the bug in the code, reachable by an ordinary program, and a checker that reads memory afterwards. That meant writing an engine.
+A lot of exploitation exercises only compare a string and return a flag. I wanted a real bug that an ordinary program can reach, and a checker that reads memory afterwards, so I wrote an engine.
 
 ## The layout
 
@@ -17,13 +17,13 @@ A lot of "exploitation" exercises compare a string and return a flag. The bug is
 | +8 | `mark` | sweep mark |
 | +12 | `elem` | pointer word to an elements block, or zero |
 
-Slots are four bytes. A value is a 32-bit word: low bit zero means a Smi carrying `value << 1`, low bit one means a pointer holding a cage offset. Pointers are eight-byte aligned, so the tag costs nothing. Every reference is an offset into one `Uint8Array`, which means there is no address space to leak — that boundary is the model's whole point.
+Slots are four bytes. A value is a 32-bit word: low bit zero means a Smi carrying `value << 1`, low bit one means a pointer holding a cage offset. Pointers are eight-byte aligned, so the tag costs nothing. Every reference is an offset into one `Uint8Array`, so there are no real addresses to leak.
 
 ## Why doubles are not in slots
 
-A double needs eight bytes. A slot has four. So a `double` property does not hold a number; it holds a pointer to an eight-byte HeapNumber elsewhere in the cage.
+A double needs eight bytes. A slot has four. So a `double` property holds a pointer to an eight-byte HeapNumber elsewhere in the cage.
 
-When an array of Smis starts receiving doubles, the block is reallocated with eight-byte elements, the values are copied, and the map is swapped. Between the load of the old block and the store into the new one there is a window. V8 shipped a bug in that window this year, the second bug in the [previous post](/blog/three-bugs-one-model). The HeapNumber split is why the window exists.
+When an array of Smis starts receiving doubles, the block is reallocated with eight-byte elements, the values are copied, and the map is swapped. V8 had a bug around that kind of swap this year, the second one in the [previous post](/blog/three-bugs-one-model).
 
 ## The bug I left in
 
@@ -34,27 +34,26 @@ xs.length = 64;      // the slot moves; the block does not
 xs[15] = 1;          // 15 is past the block, inside a neighbouring object
 ```
 
-The index is not secret. The heap panel lists every live block with its offset, so the reader computes where the target's property slot sits and chooses the index that lands on it. One lab asks you to rewrite a seeded canary's property; the next asks you to use the same primitive on something more interesting.
+The heap panel lists every live block with its offset, so you can work out which index lands on the property you want. One lab asks you to change a property of a canary object. Another uses the same bug to get out of the cage.
 
 ## The escape
 
 The host is a table of values outside the cage: the flag, a shell path, a file, a secret. Guest code reaches it only through a view object, whose first slot holds a handle index. `open()` hands out a view on handle 1. Handle 3 is never handed out by anything.
 
-The last lab aims the length bug at the view's index slot. Allocate the view after the array and the forward walk reaches it. Allocate it before and it does not. Allocation order decides what the bug can reach.
+The last lab aims the length bug at the view's index slot. That only works if you create the view after the array, because the bug can only reach forward.
 
-## Who judges
+## Why the server keeps score
 
-The first version ran in the browser. A flag in the bundle is visible, and a client that decides the solve can be edited.
+The first version ran in the browser, where anyone can read the flag in the code or edit the check.
 
-The fix came from the engine itself. Workers ban `eval`, but nothing here evaluates strings — the parser produces an AST and the interpreter walks it. So the scored run moved into the Worker. The flag lives in the environment, the checkers read the heap and the host log, and the client only sends source and draws the reply.
+Cloudflare Workers ban `eval`, but this engine never needs it. It parses the program and walks the tree. So the scored run moved into the Worker. The browser only sends the program and draws the reply.
 
-| Client-side, before | Worker-scored, now |
+| In the browser, before | On the server, now |
 |---|---|
 | flag in the bundle | flag in `env`, never shipped |
-| any solve is a display decision | solve requires the read log |
-| devtools defeats it | devtools shows nothing |
+| the page decides what counts as solved | the heap and the host's log decide |
 
-The rate limit is 30 runs a minute per visitor, the cage is 64 KiB, and a run stops at 400,000 steps. A program that loops forever gets an error, not a bill.
+The rate limit is 30 runs a minute per visitor, the cage is 64 KiB, and a run stops at 400,000 steps. A program that loops forever gets an error.
 
 <details className="hdrs">
 <summary>The escape, spelled out</summary>
@@ -71,12 +70,10 @@ xs[15] = 3;
 print(read(v));      // native:0x7f3a2c10
 ```
 
-The write is four bytes wide and lands exactly on the index slot. Nothing checks that the view still names what it did when `open()` returned it, because nothing can: the index is ordinary writable memory, and that is precisely the failure real engines spend their sandbox budget preventing.
+The write is four bytes wide and lands exactly on the index slot. Nothing checks that the view still points at what `open()` gave you, because the index sits in ordinary writable memory. Real engines work hard to prevent exactly that.
 
 </details>
 
-## What it still doesn't have
+## What it doesn't have
 
-No JIT, so no compiler bugs. No pointer compression, so the cage is small. No GC pressure worth the name. And the final step of a real chain — turning cage access into native execution — has nowhere to happen, because there is no native code.
-
-The page says so. What is there: bugs in the engine, a score read from the heap, and a boundary you can point at.
+It has no JIT, no pointer compression and hardly any garbage collection. There is also no native code, so the last step of a real exploit has nowhere to happen.

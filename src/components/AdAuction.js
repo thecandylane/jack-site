@@ -63,7 +63,7 @@ export default function AdAuction() {
       <p className="lede">
         On a site with ads, this is what happens before the ad appears. The ad exchange sends a bid request about you to
         every bidder it works with, and they have about a tenth of a second to bid. The losers keep the data too. Below is
-        that request in the industry&apos;s own format, OpenRTB 2.6, filled in with your values. This page sends it nowhere.
+        that request in the industry&apos;s own format, OpenRTB 2.6, filled in with your values.
       </p>
       <ul className="facts">
         {NOTES.map(([k, why]) => <li key={k}><span><code>{k}</code></span><span className="muted">{why}</span></li>)}

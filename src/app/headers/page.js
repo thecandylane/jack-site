@@ -5,7 +5,7 @@ export const dynamic = 'force-static';
 
 export const metadata = pageMeta({
   title: 'Security headers',
-  description: 'Exactly which security headers this site sends, and what each directive stops.',
+  description: 'The security headers this site sends, and what each one stops.',
   path: '/headers',
 });
 
@@ -20,26 +20,18 @@ export default function Headers() {
       <p className="back">$ cat /etc/security-headers</p>
       <h1 className="you-h">Security headers</h1>
       <p className="lede">
-        This is exactly what the site sends on every response, read from the same data <code>next.config.mjs</code> uses
-        to set it. One source of truth lives in <code>src/lib/security-headers.js</code>: change a value there and both
-        the real headers and this page change together. The raw data is at <a href="/api/headers">/api/headers</a>.
+        These are the headers this site sends on every response. The page reads them from the same file the site does, so the
+        two always match. The raw data is at <a href="/api/headers">/api/headers</a>.
       </p>
 
       <h2>Content-Security-Policy</h2>
       <p>
-        The CSP arrives as a single header; below it is split into directives so each can be explained. Each is marked{' '}
-        <strong>strong</strong> (it blocks a whole class of attack), <strong>info</strong> (an allowlist that narrows
-        where resources come from), or <strong>weak</strong> (a deliberate concession). Verbatim, the header is:
+        Here is the header in full, then one row per directive. <strong>Strong</strong> ones block a whole kind of attack,{' '}
+        <strong>info</strong> ones limit where files come from, and <strong>weak</strong> ones are a compromise.
       </p>
       <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxWidth: '100%' }}><code>{`Content-Security-Policy: ${csp}`}</code></pre>
       <p>
         <strong>One directive is weak: <code>{weak.directive}</code>.</strong> {weak.note}
-      </p>
-      <p>
-        <strong>Trusted Types is enforced</strong>: <code>require-trusted-types-for 'script'</code> makes DOM XSS sinks
-        reject plain strings, so injected markup cannot become executable script even though inline scripts are allowed.
-        With <code>object-src 'none'</code>, <code>base-uri 'none'</code> and <code>frame-ancestors 'none'</code>, the
-        usual escalation paths stay closed.
       </p>
       <table style={{ tableLayout: 'fixed', width: '100%' }}>
         <colgroup>
@@ -65,8 +57,7 @@ export default function Headers() {
 
       <h2>The other headers</h2>
       <p>
-        Six more headers go out on every response, each with a fixed value. They cover framing, MIME types, referrers,
-        device permissions and cross-origin isolation. Two pages have an exception, listed below the table.
+        Six more headers go out on every response. Two pages have an exception, listed below the table.
       </p>
       <table style={{ tableLayout: 'fixed', width: '100%' }}>
         <colgroup>
@@ -93,10 +84,6 @@ export default function Headers() {
         </p>
       ))}
       <p>{HSTS_NOTE}</p>
-
-      <p>
-        The same headers protect <a href="/forge">the Forge</a> and every other page here.
-      </p>
     </main>
   );
 }

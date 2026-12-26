@@ -5,7 +5,7 @@ import './air.css';
 
 export const metadata = pageMeta({
   title: 'Air guitar',
-  description: 'Play guitar with your hands in front of your camera: chords, single notes, slurs and bends. The picture never leaves your computer.',
+  description: 'Play guitar with your hands in front of your camera: chords, single notes, slurs and bends.',
   path: '/air',
 });
 

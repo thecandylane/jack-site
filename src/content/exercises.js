@@ -192,7 +192,7 @@ for (const [name, data] of Object.entries(samples)) console.log(name.padEnd(8), 
 };
 
 export const familiar = {
-  title: 'tool.js · give the model a menu, not a command line',
+  title: 'tool.js · let the model pick from a menu',
   code: String.raw`
 // A diagnostics tool built to hold: the model doesn't send a command,
 // it picks a check by name, and the tool maps the name to a fixed
@@ -311,7 +311,7 @@ test('bits add up across signals', () => eq(r(total([{ share: 1 / 8 }, { share: 
 };
 
 export const typing = {
-  title: 'typing.js · your rhythm is a signature',
+  title: 'typing.js · measure a typing rhythm',
   code: String.raw`
 // Keystroke dynamics. Dwell is how long each key is held (its keyup
 // minus its keydown). Flight is the gap from releasing one key to
@@ -373,7 +373,7 @@ test('a lower-case hash still matches', () => eq(timesLeaked(hash.toLowerCase(),
 };
 
 export const shellcodeFlag = {
-  title: 'flag.js · a byte array is not an exploit',
+  title: 'flag.js · flag shellcode but not fonts',
   code: String.raw`
 // ref-radar flagged 39 repos for "raw shellcode bytes", and 28 were
 // harmless: test vectors, firmware, fonts. Bytes alone don't run.
@@ -403,7 +403,7 @@ test('a fixture folder counts as test data too', () => eq(f('crypto/fixtures/blo
 };
 
 export const basketOwner = {
-  title: 'basket.js · logged in is not the same as allowed',
+  title: 'basket.js · check whose basket it is',
   code: String.raw`
 // Baskets have small sequential ids, and each belongs to one user.
 const BASKETS = [

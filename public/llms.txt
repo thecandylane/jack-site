@@ -8,13 +8,13 @@ Application engineer working in TypeScript/Node.js and Python. Ships agentic sys
 
 - Client discovery and process mapping: GuideOverride for Baton Rouge Community College, built with its administrators and deans on 380,000 rows of records and 3,000 past decisions, replayed against 1,046 held-out decisions. https://schliewesystems.com/#work
 - Production agent harness: assisted with building Farmer Al's harness at FarmMind, on LangChain, Langfuse, DSPy/GEPA and OpenRouter, with tracing and evals. https://farmmind.org
-- MCP and context engineering: ref-radar's MCP server, start-here paths pinned to a commit, license-based reuse verdicts. https://ref.lookit.space/mcp
+- MCP and context engineering: ref-radar's MCP server, start-here paths pinned to a commit, reuse verdicts. https://ref.lookit.space/mcp
 - Guardrails, evals and cost: The Bakery (credential isolation, sandboxed rooms, human diff review), the familiar prompt-injection CTF, promptfoo/garak/PyRIT red-team runs, and a published agent pentest with cost and runtime measured. https://schliewesystems.com/blog
 - Delivery system: GitHub and GCP CI/CD, Cloudflare Workers, Loki/Prometheus/Grafana, and hosted client sites. https://schliewesystems.com/#projects
 
 ## ref-radar
 
-ref-radar answers "who already built this, where do I start reading, and can I reuse it?" for coding agents. Every ref has a why line, start-here paths pinned to a commit, and a reuse verdict from its license (copy, copyleft or study).
+ref-radar answers "who already built this, where do I start reading, and can I reuse it?" for coding agents. Every ref has a why line, start-here paths pinned to a commit, its license, and a reuse verdict (copy or study).
 
 - MCP server (streamable HTTP, no account needed to read): https://ref.lookit.space/mcp
 - Claude Code: `claude mcp add --transport http ref-radar https://ref.lookit.space/mcp`
@@ -41,19 +41,19 @@ ref-radar answers "who already built this, where do I start reading, and can I r
 ## Posts
 
 - [Jerry Garcia's pedalboard, in a browser](https://schliewesystems.com/blog/jerry-garcia-pedalboard) (2026-12-26). A pedalboard you can play on this site, how its envelope filter and octave pedal work, and how your AI can build you another one.
-- [An agent pentests Juice Shop: 25 findings for $0.68, checked](https://schliewesystems.com/blog/an-agent-pentests-juice-shop) (2026-11-18). Strix 1.7.0 against Juice Shop: 25 findings, $0.68, 31 minutes. What the saved files support, what they do not, and what the run missed.
-- [Reading RISC-V by hand: finishing a disassembler from 2023](https://schliewesystems.com/blog/reading-risc-v-by-hand) (2026-11-18). How a 32-bit RISC-V word splits into fields, three bugs in a 2023 C++ disassembler, and a JavaScript port checked against llvm-mc.
-- [ref-radar, prior art for a coding agent](https://schliewesystems.com/blog/ref-radar) (2026-11-18). What ref.lookit.space answers, how an agent reads it, and what the catalog and the site counted in the week ending 18 November 2026.
-- [Three red-team tools against my own agent](https://schliewesystems.com/blog/three-red-team-tools-one-agent) (2026-11-18). promptfoo, garak and PyRIT against a local copy of the familiar, on qwen3:8b. Counts per tool, what the gate changed, and what does not carry to the live model.
-- [Cyber Trials 2026: five rooms and the bugs behind them](https://schliewesystems.com/blog/cyber-trials-2026) (2026-11-17). Five rooms from TryHackMe's Cyber Trials 2026. The bug, why it was there, and the fix. No flags.
-- [Defanging Shai-Hulud: keeping a worm you never run](https://schliewesystems.com/blog/defanging-shai-hulud) (2026-11-17). A bash script that renames a Shai-Hulud checkout so install hooks, editors and agents cannot run it, and leaves the bytes unchanged.
-- [How this site sees you, and so does every other one](https://schliewesystems.com/blog/how-this-site-sees-you) (2026-11-17). What /you reads from the connection, the browser, typing, a photo and a password, how each check works, and what changes it.
-- [Shai-Hulud: ten waves, one shape](https://schliewesystems.com/blog/shai-hulud-ten-waves) (2026-11-17). Ten Shai-Hulud waves, September 2025 to October 2026. The payload changed. The loop did not: install, sweep, GitHub, republish.
-- [Three bugs, one model](https://schliewesystems.com/blog/three-bugs-one-model) (2026-11-17). Three V8 bugs from 2026, the chain from a memory bug to code execution, and which steps the Forge can reproduce.
-- [What 194 flagged repos look like](https://schliewesystems.com/blog/what-194-flagged-repos-look-like) (2026-11-17). An agent read all 194 repos ref-radar had flagged on 17 November 2026. 50 were attack tools, 68 were wrong flags, and two rules caused most of the mistakes.
-- [Writing an engine to break it](https://schliewesystems.com/blog/writing-an-engine-to-break-it) (2026-11-17). The Forge layout, the length bug that does not resize its block, and why the score runs in a Worker instead of the browser.
-- [How this site is built](https://schliewesystems.com/blog/how-this-site-is-built) (2026-11-16). Posts are MDX files in git. The home page is a city with one building for every ref in ref-radar. Every repo a post mentions is a card from there too.
-- [The familiar: an agent CTF on this site](https://schliewesystems.com/blog/the-familiar-agent-ctf) (2026-11-16). This site has an AI agent with tools, and a flag hidden on its host. The agent will refuse to give it to you. Your job is to make it anyway.
+- [I ran an AI pentester on Juice Shop and checked its 25 findings](https://schliewesystems.com/blog/an-agent-pentests-juice-shop) (2026-11-18). Strix 1.7.0 took 31 minutes and $0.68. I checked which findings held up, where its report was wrong and what it missed.
+- [Finishing my RISC-V disassembler from 2023](https://schliewesystems.com/blog/reading-risc-v-by-hand) (2026-11-18). How a RISC-V instruction is laid out, the bugs in my old C++ code, and a JavaScript version you can use here.
+- [What ref-radar is](https://schliewesystems.com/blog/ref-radar) (2026-11-18). What it answers, how an agent reads it, and its numbers for the week ending November 18, 2026.
+- [Three red-team tools against my own agent](https://schliewesystems.com/blog/three-red-team-tools-one-agent) (2026-11-18). I ran promptfoo, garak and PyRIT against a local copy of the familiar, then added a defense to the copy and ran them again.
+- [Cyber Trials 2026: five rooms and the bugs behind them](https://schliewesystems.com/blog/cyber-trials-2026) (2026-11-17). Five rooms from TryHackMe's Cyber Trials 2026, with the bug in each and how to fix it. No flags.
+- [Keeping a copy of the Shai-Hulud worm without running it](https://schliewesystems.com/blog/defanging-shai-hulud) (2026-11-17). I wrote a bash script that renames the files tools act on, so install hooks, editors and coding agents cannot run it.
+- [What a website can tell about you](https://schliewesystems.com/blog/how-this-site-sees-you) (2026-11-17). How each check on /you works, and what you can do about it.
+- [Ten waves of the Shai-Hulud worm](https://schliewesystems.com/blog/shai-hulud-ten-waves) (2026-11-17). What changed and what stayed the same from September 2025 to October 2026, with two tools that check a package or a repo for it.
+- [Three V8 bugs from 2026](https://schliewesystems.com/blog/three-bugs-one-model) (2026-11-17). How each one works, how they chain into running code, and which steps the Forge can reproduce.
+- [What 194 flagged repos look like](https://schliewesystems.com/blog/what-194-flagged-repos-look-like) (2026-11-17). An agent read every repo ref-radar had flagged as dangerous on November 17, 2026. 50 were attack tools, and 68 were flagged by mistake.
+- [Writing a small JavaScript engine with bugs in it](https://schliewesystems.com/blog/writing-an-engine-to-break-it) (2026-11-17). How the Forge stores values, the length bug I left in, and why the server does the scoring.
+- [How this site is built](https://schliewesystems.com/blog/how-this-site-is-built) (2026-11-16). Posts are MDX files in git, and the home page is a city with one building for every ref in ref-radar.
+- [The familiar: an agent CTF on this site](https://schliewesystems.com/blog/the-familiar-agent-ctf) (2026-11-16). This site has an AI agent with tools and a hidden flag. Get it to give you the flag.
 
 ## This site
 

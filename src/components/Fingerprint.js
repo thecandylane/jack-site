@@ -92,7 +92,6 @@ export default function Fingerprint() {
       <dl className="stats">
         <div><dt>Signals read</dt><dd>{rows.length}</dd></div>
         <div><dt>Your fingerprint</dt><dd className="small-dd">{digest}</dd></div>
-        <div><dt>Sent to this server</dt><dd>0 bytes</dd></div>
       </dl>
       <p className="lede">
         Try this: open this page in a private window and compare the fingerprint. If it is the same, a site can tell it

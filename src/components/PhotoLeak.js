@@ -31,7 +31,7 @@ export default function PhotoLeak() {
       <p className="lede">
         Phones write where a photo was taken, to a few meters, into the file itself. Some sites strip it when you upload;
         email, chat apps that send &quot;original quality&quot;, file shares and many forums do not. Pick a photo to see what
-        it carries. It never leaves your browser.
+        it carries.
       </p>
       <input type="file" accept="image/jpeg,image/*" onChange={pick} className="pick" aria-label="Pick a photo to inspect" />
       {state && (
@@ -46,7 +46,7 @@ export default function PhotoLeak() {
             <li key={k}><span>{label}</span><b className="fp-v">{String(m[k])}</b></li>
           ))}
           {m && m.lat === undefined && <li><span>Location</span><span className="fp-v">No GPS position in this one.</span></li>}
-          {state.clean && <li><span>Clean copy</span><span><a href={state.clean} download={state.name.replace(/\.\w+$/, '') + '-clean.jpg'}>Download it without the metadata</a><span className="muted"> Redrawn in your browser, so nothing but the pixels survives.</span></span></li>}
+          {state.clean && <li><span>Clean copy</span><span><a href={state.clean} download={state.name.replace(/\.\w+$/, '') + '-clean.jpg'}>Download it without the metadata</a><span className="muted"> Only the pixels are left.</span></span></li>}
         </ul>
       )}
     </section>

@@ -357,7 +357,7 @@ export default function Music() {
           {quiet === 'none' && <p role="status"><b>No sound coming in.</b> Is it turned on, with the volume up?</p>}
           {quiet === 'stuck' && <p role="status"><b>Your guitar input looks off or asleep.</b> Turn it on, plug it in again and reload.</p>}
           {quiet === 'low' && <p role="status"><b>Your guitar is quiet.</b> Turn it up, or press auto gain.</p>}
-          {lag && <p>{lag.in === undefined ? `Delay: ${ms(lag.out)} out, input not counted.` : `Delay: ${ms(lag.in + lag.out)}.`} Lower is better. Wear headphones to avoid feedback.</p>}
+          {lag && <p>{lag.in === undefined ? `Delay: ${ms(lag.out)} out, input not counted.` : `Delay: ${ms(lag.in + lag.out)}.`} Wear headphones to avoid feedback.</p>}
         </div>
       )}
 

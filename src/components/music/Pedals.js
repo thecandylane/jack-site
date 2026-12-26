@@ -36,7 +36,7 @@ export default function Pedals({ patch, act, say, plugged, version, loops, air }
   const add = (type) => {
     if (patch.modules.length >= LIMITS.modules) return say(`That's the limit: ${LIMITS.modules} modules.`);
     act.change((p) => addLast(p, type));
-    say(`${MODULES[type].name} added. ${MODULES[type].does}`);
+    say(`${MODULES[type].name} added. ${MODULES[type].does ?? ''}`);
   };
   const knobs = (m) => Object.entries(specOf(m).knobs).filter(([port]) => !(air && m.type === 'guitar' && port === 'bpm') && !(m.type === 'foot' && port === 'pedal')).map(([port, k]) => <Knob key={port} k={k} value={m.knobs[port] ?? k.def} owner={titleOf(m)} id={m.id} port={port} onTurn={act.turn} />);
   const source = sourceOf(patch);

@@ -16,14 +16,15 @@ export const ABOUT = [
   + "(I'll try) almost anything else with strings or wires.",
   "I was a speaker at LSU's AI 2026 presentation for GuideOverride. I regularly volunteer with SQL Saturday Baton Rouge, "
   + "and I was fortunate enough to help out at an Anthropic SMB event here in Baton Rouge.",
-  "On client work I write the specification first and ask for feedback early. The hard part is rarely the code; it is agreeing on what the system should do, which decisions stay with a person, and which can be automated. I would rather cut a feature than ship one that does not earn its place.",
+  "On client work I write the specification first and ask for feedback early. We agree on what the system should do, which decisions stay with a person and which ones get automated. If a feature isn't worth it, I cut it.",
 ];
 
 export const TOOLS = [
-  ['search_refs', 'It finds refs by capability and language, with filters like lang:go or stars:>1k.'],
-  ['get_ref', 'It says why a ref is worth reading, where to start, and whether the license lets you copy it.'],
-  ['get_context', 'It returns the start-here files and their outlines at a pinned commit, in one call.'],
-  ['search_code', "It searches the refs' code by text or symbol, and groups the results by ref."],
+  ['search', 'Finds refs by capability and language, with filters like lang:go or stars:>1k. It searches code, symbols and the web too.'],
+  ['read', 'Opens a ref, one of its files, a package version or a CVE.'],
+  ['context', "Returns a ref's start-here files, file tree and outlines at a pinned commit."],
+  ['docs', "Finds the part of a library's docs that answers a question."],
+  ['send', 'Reports how a ref worked out, or suggests a new one. It needs a key.'],
 ];
 
 export const WORK = [

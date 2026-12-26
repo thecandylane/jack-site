@@ -1,6 +1,6 @@
 export const meta = {
   title: 'How this site is built',
-  lede: 'Posts are MDX files in git. The home page is a city with one building for every ref in ref-radar. Every repo a post mentions is a card from there too.',
+  lede: 'Posts are MDX files in git, and the home page is a city with one building for every ref in ref-radar.',
   date: '2026-11-16',
   tags: ['meta', 'nextjs', 'mdx', 'ref-radar'],
   refs: ['gh:vercel/next.js', 'gh:mdx-js/mdx', 'gh:shuding/nextra'],
@@ -36,6 +36,6 @@ I search ref-radar before I build anything. A post cites a ref by its id, and th
 
 Every building on the home page is one ref from ref-radar. A taller building has more GitHub stars. Lit windows mean the project still gets commits, and a dark building has had none for half a year.
 
-What moves stands for something too. A car is a ref that gained stars this week. A crane stands on one that was added in the last two weeks, and boats bring in the newest. Trains run between islands that share refs. The people and the birds are only there for company.
+A car is a ref that gained stars this week. A crane stands on one that was added in the last two weeks, and boats bring in the newest. Trains run between islands that share refs.
 
 A script plans the city from the public catalog before each build, so the same catalog always gives the same city. The browser draws it with WebGL. Without WebGL or JavaScript the page still has all its text.

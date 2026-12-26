@@ -8,7 +8,7 @@ export const PROJECTS = [
   {
     name: 'Aphasia app', kind: 'Speech app (in progress)', stack: 'Node.js · hand tracking · speech',
     what: "I'm building this for my grandpa with aphasia. It listens to the room and offers four things to say. He points at one, and it says it out loud.",
-    more: 'I look for places where computing helps someone in real life, and this one is close to home.',
+    more: "I'm interested in practical, real-world uses for my computing skills.",
   },
   {
     name: 'Facing', kind: 'Shopping and try-on app (LSU team project)', stack: 'React Native · Supabase · Cloudflare Workers', href: 'https://facing.lookit.space', go: 'Visit Facing', img: '/projects/facing.jpg', fit: 'contain',

@@ -87,7 +87,7 @@ export default async function Og() {
         </div>
         {facts?.hits.length > 0 && (
           <div className="term">
-            <p className="term-bar"><span>search_refs</span><span className="muted">A real answer from the last build.</span></p>
+            <p className="term-bar"><span>search</span><span className="muted">A real answer from the last build.</span></p>
             <pre><code>
               <span className="muted">&gt; </span>{SAMPLE}{'\n'}
               {facts.hits.map((r) => (

@@ -16,7 +16,6 @@
 .air-chords b { font: 16px/1.5 var(--t); -webkit-font-smoothing: none; }
 .air-chords span { color: var(--muted); font-size: 11px; }
 .air-lag { margin-top: 1rem; padding: .75rem 1rem; border: 1px solid var(--frame); background: var(--bg); font-size: 13px; }
-.air-lag ul { margin-top: .4rem; padding-left: 2ch; color: var(--muted); }
 .air-lag b { color: var(--accent); }
 
 /* Six strings run behind the notes. A bent note leaves its place. */

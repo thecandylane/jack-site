@@ -3,7 +3,7 @@ import { allPosts } from '@/lib/posts';
 
 export const metadata = pageMeta({
   title: 'Blog',
-  description: 'Teardowns, builds and field notes from Schliewe Systems. Each post links the refs it stands on, from ref-radar.',
+  description: 'Things I built, took apart or tested.',
   path: '/blog',
 });
 
@@ -14,7 +14,7 @@ export default async function Blog() {
       <p className="back">$ ls -t ~/blog</p>
       <h1>blog</h1>
       <p className="lede">
-        Teardowns, builds and field notes. Each post links the refs it stands on, from{' '}
+        Things I built, took apart or tested. The repo cards come from{' '}
         <a href="https://ref.lookit.space/" style={{ color: 'var(--accent)' }}>ref-radar</a>.
       </p>
       <ul>

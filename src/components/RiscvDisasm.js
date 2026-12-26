@@ -28,7 +28,7 @@ export default function RiscvDisasm() {
     const { words, extra } = wordsFromBytes(new Uint8Array(await f.arrayBuffer()));
     const t = words.map((w) => h(w, 8)).join('\n');
     setPick(''); setText(t); run(t);
-    setNote(`${f.name}, ${f.size.toLocaleString()} bytes, read in your browser and never uploaded.${extra ? ` The last ${extra} byte${extra > 1 ? 's' : ''} didn't fill a word and ${extra > 1 ? 'were' : 'was'} left out.` : ''}`);
+    setNote(`${f.name}, ${f.size.toLocaleString()} bytes.${extra ? ` The last ${extra} byte${extra > 1 ? 's' : ''} didn't fill a word and ${extra > 1 ? 'were' : 'was'} left out.` : ''}`);
   };
   const unknown = res?.rows?.filter((r) => !r.format).length ?? 0;
   const wide = res?.rows?.length ? Math.max(4, h(res.rows.at(-1).addr, 0).length) : 4;

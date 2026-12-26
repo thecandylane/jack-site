@@ -197,7 +197,7 @@ export default function Air() {
       if (text === r.tip) setTip(text); // the same twice in a row, so it does not flicker
       r.tip = text;
       const { baseLatency = 0, outputLatency } = engine.ctx;
-      if (r.find.length > 5) setLag({ reach: middle(r.reach), find: middle(r.find), out: (baseLatency + (outputLatency ?? 0)) * 1000, whole: outputLatency !== undefined, every });
+      if (r.find.length > 5) setLag({ reach: middle(r.reach), find: middle(r.find), out: (baseLatency + (outputLatency ?? 0)) * 1000 });
     }, 600);
   }
 
@@ -290,14 +290,7 @@ export default function Air() {
           </div>
           {lag && (
             <div className="air-lag">
-              <p><b>{lag.reach === null ? 'At least ' : 'About '}{ms(total)}</b> from hand to sound, as far as this page can measure.</p>
-              <ul>
-                <li>{lag.reach === null ? 'Camera to page: this browser does not say.' : `Camera to page: ${ms(lag.reach)}, measured.`}</li>
-                <li>Finding your hands: {ms(lag.find)}, measured.</li>
-                <li>Page to speaker: {ms(lag.out)}, {lag.whole ? 'as the browser reports it.' : 'and this browser leaves part of it out.'}</li>
-                <li>Pictures read: {Math.round(1000 / lag.every)} a second.</li>
-                <li>The camera itself and wireless headphones add a little more.</li>
-              </ul>
+              <p><b>At least {ms(total)}</b> from hand to sound.</p>
             </div>
           )}
         </div>

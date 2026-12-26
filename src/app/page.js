@@ -88,8 +88,8 @@ export default async function Home() {
           {facts && <RadarStats facts={{ refs: facts.refs, repos: facts.repos, papers: facts.papers, topics: facts.topics, built: facts.built }} />}
           <pre><code>claude mcp add --transport http ref-radar {RADAR}/mcp</code></pre>
           <More label="Other clients and plain files"><p>For Codex, Gemini CLI, Cursor or any other MCP client, point it at <code>{RADAR}/mcp</code>. The catalog is also plain files: <a href={`${RADAR}/llms.txt`}>llms.txt</a>, <a href={`${RADAR}/catalog.json`}>catalog.json</a> and a <a href="https://github.com/thecandylane/ref-radar-data">nightly export</a>.</p></More>
-          {facts?.hits.length > 0 && <More label="See a real answer from search_refs"><Answer hits={facts.hits} /></More>}
-          <More label="What the four tools do"><Facts rows={TOOLS} /></More>
+          {facts?.hits.length > 0 && <More label="See a real answer"><Answer hits={facts.hits} /></More>}
+          <More label="What the tools do"><Facts rows={TOOLS} /></More>
           <p className="links"><a href={RADAR}>Open ref-radar</a> <a href={`${RADAR}/universe`}>Open the universe</a> <a href={`${RADAR}/add`}>Suggest a ref</a></p>
         </Sheet>
 
