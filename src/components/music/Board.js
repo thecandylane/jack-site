@@ -1,6 +1,6 @@
 'use client';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BOX, GROUPS, MODULES, clamp, layout } from '@/lib/music/modules';
+import { BOX, GROUPS, MODULES, NOTES, clamp, layout, nearC } from '@/lib/music/modules';
 import { LIMITS, addCable, addModule, cableError, cutCable, dropModule, editModule, makeModule, tidy } from '@/lib/music/patch';
 import { programOf, specOf } from '@/lib/music/faust';
 import { noteOf, pitchOf } from '@/lib/music/play';
@@ -8,7 +8,6 @@ import Knob from './Knob';
 
 const PORT = { pitch: 'pitch', gate: 'gate', in: 'in', in1: 'one', in2: 'two', in3: 'three', in4: 'four', clock: 'clock', s16: '1/16', s8: '1/8', s4: '1/4', bar: 'bar', out: 'out' };
 const TAKES = { pitch: 'pitch', gate: 'gate', clock: 'gate' }; // the kind of cable an input is meant for; any kind fits
-const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 export const noteName = (midi) => `${NOTES[midi % 12]}${Math.floor(midi / 12) - 1}`;
 export const titleOf = (m) => `${MODULES[m.type].name}${/\D1$/.test(m.id) ? '' : ` ${m.id.match(/\d+$/)[0]}`}`;
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -82,6 +81,29 @@ function Tuner({ id, act }) {
   );
 }
 
+/** Twelve keys to press, or one note on the visitor's own guitar. */
+function KeyPicker({ m, act }) {
+  const [listening, setListening] = useState(false);
+  useEffect(() => {
+    if (!listening) return;
+    let last = [];
+    const timer = setInterval(() => {
+      const hz = act.guitarPitch();
+      last = hz ? [...last, noteOf(hz).name].slice(-3) : [];
+      if (last.length < 3 || last.some((n) => n !== last[0])) return; // three looks in a row, so a slide or a wrong look is no key
+      act.turn(m.id, 'note', nearC(NOTES.indexOf(last[0])));
+      setListening(false);
+    }, 100);
+    return () => clearInterval(timer);
+  }, [listening, m.id, act]);
+  return (
+    <div className="mu-pick">
+      {NOTES.map((n, i) => <button key={n} type="button" className="mu-btn" aria-pressed={m.knobs.note === nearC(i)} aria-label={`Key of ${n}`} onClick={() => act.turn(m.id, 'note', nearC(i))}>{n}</button>)}
+      <button type="button" className="mu-btn ear" aria-pressed={listening} onClick={() => { if (!listening) act.guitarOn(); setListening(!listening); }}>{listening ? 'play one note' : 'key from guitar'}</button>
+    </div>
+  );
+}
+
 /** The parts of a module that the board and the pedals share: its choice, its own button, its knobs. */
 export const Module = memo(function Module({ m, compiled, loop, armed, act, lit }) {
   const spec = specOf(m), box = layout(spec), owner = titleOf(m), start = useRef(null);
@@ -133,6 +155,7 @@ export function Extra({ m, act, compiled, loop = 'empty' }) {
   if (m.type === 'loop') return <div className="mu-loop"><button type="button" className="mu-btn" onClick={() => act.stomp(m.id)}>{NEXT[loop]}</button>{loop !== 'empty' && <button type="button" className="mu-btn" onClick={() => act.clear(m.id)}>clear</button>}</div>;
   if (m.type === 'seq') return <Steps id={m.id} steps={m.steps} length={m.knobs.length} act={act} />;
   if (m.type === 'scope') return <Scope id={m.id} act={act} />;
+  if (m.type === 'key') return <KeyPicker m={m} act={act} />;
   if (m.type === 'tuner') return <Tuner id={m.id} act={act} />;
   if (m.type === 'input') return <button type="button" className="mu-btn" onClick={act.plugIn}>plug in my guitar</button>;
   return <button type="button" className="mu-btn" onClick={() => act.code(m.id)}>{compiled ? 'open its code' : 'read and compile'}</button>;

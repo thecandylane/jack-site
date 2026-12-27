@@ -9,6 +9,9 @@ const level = (def = 0.8, max = 1) => k('Level', 0, max, def, PCT);
 const mix = (def) => k('Mix', 0, 1, def, PCT);
 const WAVES = ['sine', 'triangle', 'sawtooth', 'square'];
 const audio = { out: 'audio' };
+export const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+/** A note 0..11 as the nearest one to middle C, -6..5 semitones away: what the Key's knob holds. */
+export const nearC = (note) => ((note + 6) % 12) - 6;
 
 export const MODULES = {
   // sources
@@ -25,6 +28,8 @@ export const MODULES = {
   // play
   keys: { name: 'Keyboard', group: 'Play', does: 'Notes from the keys below or a MIDI keyboard.', ins: [], outs: { pitch: 'pitch', gate: 'gate' },
     knobs: { glide: k('Glide', 0, 0.5, 0.01, { unit: 's' }) } },
+  key: { name: 'Key', group: 'Play', does: 'Sets the key of every oscillator you wire to it.', ins: [], outs: { pitch: 'pitch' }, extra: 104,
+    knobs: { note: k('Key', -6, 5, 0, { unit: 'note', step: 1, cv: 12 }) } },
   clock: { name: 'Clock', group: 'Play', does: 'Steady beats for sequencers and drums.', ins: [], outs: { s16: 'gate', s8: 'gate', s4: 'gate', bar: 'gate' },
     knobs: { bpm: k('Tempo', 40, 220, 110, { unit: 'bpm', step: 1, cv: 60 }), swing: k('Swing', 0, 0.4, 0, PCT) } },
   seq: { name: 'Sequencer', group: 'Play', does: 'A loop of up to 16 notes.', ins: ['clock'], outs: { pitch: 'pitch', gate: 'gate' }, w: 312, extra: 100, steps: 16,
@@ -100,6 +105,7 @@ export function show(k, v) {
   if (k.unit === '%') return `${Math.round(v * 100)}%`;
   if (k.unit === 'Hz') return v >= 1000 ? `${(v / 1000).toFixed(1)} kHz` : `${v < 10 ? v.toFixed(2) : Math.round(v)} Hz`;
   if (k.unit === 's') return v < 1 ? `${Math.round(v * 1000)} ms` : `${v.toFixed(2)} s`;
+  if (k.unit === 'note') return NOTES[(Math.round(v) + 12) % 12];
   const n = k.step >= 1 ? Math.round(v) : +v.toFixed(Math.abs(v) >= 10 ? 1 : 2);
   return k.unit ? `${n} ${k.unit}` : `${n}`;
 }

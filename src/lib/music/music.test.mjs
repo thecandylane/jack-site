@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MODULES, layout, fromTurn, toTurn } from './modules.js';
+import { MODULES, NOTES, layout, fromTurn, nearC, show, toTurn } from './modules.js';
 import { LIMITS, addCable, addLast, addModule, cableError, chainOf, dropModule, loopCables, makeModule, packPatch, readPatch, joinGuitar, setChain, setSource, sourceOf, swapGuitar, unpackPatch } from './patch.js';
 import { CODE, STARTERS, board } from './starters.js';
 import { knobsFrom } from './faust.js';
@@ -23,6 +23,13 @@ test('the module table is whole: every jack has a place, and no port shares a na
       assert.ok(Math.abs(fromTurn(k, toTurn(k, k.def)) - k.def) < 1e-6, `${type}.${name} survives a turn`);
     }
   }
+});
+
+test('the Key shows the note it holds, and moves the whole chord of Slow weather', () => {
+  assert.deepEqual(NOTES.map((_, i) => show(MODULES.key.knobs.note, nearC(i))), NOTES);
+  const p = STARTERS.find((s) => s.name === 'Slow weather').make(), oscs = p.modules.filter((m) => m.type === 'osc'), { note } = p.modules.find((m) => m.type === 'key').knobs;
+  assert.deepEqual(oscs.map((m) => m.knobs.tune + note), [-15, -8, -3, 11]); // A, E, A, B, as before the Key
+  for (const m of oscs) assert.ok(p.cables.some((c) => c.join() === `key1,pitch,${m.id},pitch`));
 });
 
 test('a patch survives the trip through a link', async () => {

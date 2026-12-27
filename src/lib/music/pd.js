@@ -65,6 +65,7 @@ const BUILD = {
     const note = c.row(c.join(one, c.obj('- 60'), 0, 1), '/ 12');
     return { pitch: c.row(c.join(note, c.msg(`\\$1 ${num(K.at('glide') * 1000)}`)), 'line~'), gate };
   },
+  key: (c, _, K) => ({ pitch: c.row(K.sig('note'), '/~ 12') }),
   clock(c, _, K) {
     const bar = c.row(K.sig('bpm'), '/~ 240', 'phasor~'), beat = (n) => c.row(bar, `*~ ${n}`, 'wrap~', '*~ -1', '+~ 0.5', '*~ 1e+06', 'clip~ 0 1');
     return { s16: beat(16), s8: beat(8), s4: beat(4), bar: beat(1) };

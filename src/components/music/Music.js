@@ -4,7 +4,7 @@ import { MODULES, fromTurn } from '@/lib/music/modules';
 import { LIMITS, addCable, addLast, addModule, chainOf, editModule, fitCode, joinGuitar, makeModule, packPatch, readPatch, sourceOf, swapGuitar, unpackPatch } from '@/lib/music/patch';
 import { programOf, specOf } from '@/lib/music/faust';
 import { forgetBoard, keepBoard, keptBoard, saveBoard, savedBoards } from '@/lib/music/keep';
-import { autoGain } from '@/lib/music/play';
+import { autoGain, pitchOf } from '@/lib/music/play';
 import { createEngine } from '@/lib/music/engine';
 import { STARTERS } from '@/lib/music/starters';
 import { pdFolder, toPd } from '@/lib/music/pd';
@@ -303,7 +303,9 @@ export default function Music() {
   const clear = useCallback((id) => sound.current?.loop(id, true), []);
   const code = useCallback((id) => { setEditing(id); setCodeOpen(true); setTimeout(() => codeBox.current?.scrollIntoView({ block: 'start' }), 50); }, []);
   const act = useRef(null);
-  act.current ??= { change, turn, stomp, clear, code, source, plugIn: () => plugIn(), analyser: (id) => (now.current.state === 'on' ? sound.current.analyser(id) : null) };
+  act.current ??= { change, turn, stomp, clear, code, source, plugIn: () => plugIn(),
+    guitarOn: () => { if (!stream.current) plugIn(); else start(); },
+    guitarPitch: () => (stream.current && now.current.state === 'on' ? pitchOf(sound.current.ear(), sound.current.ctx.sampleRate) : null), analyser: (id) => (now.current.state === 'on' ? sound.current.analyser(id) : null) };
 
   const compiled = (text, program) => {
     setVersion((v) => v + 1);

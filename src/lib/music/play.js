@@ -1,8 +1,6 @@
 // What a player's hands need besides the pedals: which note is that, how fast are those taps, how loud is this guitar.
 // Plain numbers in and out, so all of it runs in a test.
-import { clamp } from './modules.js';
-
-const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+import { NOTES, clamp } from './modules.js';
 
 /**
  * The pitch of one ringing string in Hz, or null when there is none. The McLeod Pitch Method: slide the wave over
@@ -35,7 +33,7 @@ export function pitchOf(x, rate) {
 /** The nearest note to a pitch, and how far off it is in cents: below 0 is flat. A is 440 Hz. */
 export function noteOf(hz) {
   const midi = 69 + 12 * Math.log2(hz / 440), near = Math.round(midi);
-  return { name: NAMES[((near % 12) + 12) % 12], octave: Math.floor(near / 12) - 1, cents: Math.round((midi - near) * 100) };
+  return { name: NOTES[((near % 12) + 12) % 12], octave: Math.floor(near / 12) - 1, cents: Math.round((midi - near) * 100) };
 }
 
 /** Adds a tap, in ms, to the ones before. Two seconds without one starts over; five taps are enough to know the speed. */

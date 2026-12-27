@@ -45,10 +45,10 @@ const LIST = [
   }, `keys1.pitch>osc1.pitch keys1.pitch>osc2.pitch keys1.gate>env1.gate keys1.gate>env2.gate osc1.out>filter1.in osc2.out>filter1.in env1.out>filter1.cutoff filter1.out>amp1.in env2.out>amp1.level
       amp1.out>chorus1.in chorus1.out>delay1.in delay1.out>reverb1.in reverb1.out>scope1.in scope1.out>out1.in`)],
   ['Slow weather', 'Wind and a slow chord.', () => board('Slow weather', {
-    osc1: { wave: 'triangle', tune: -15, level: 0.5 }, osc2: { wave: 'sawtooth', tune: -8, fine: 4, level: 0.25 }, osc3: { wave: 'sawtooth', tune: -3, fine: -5, level: 0.22 }, osc4: { wave: 'sine', tune: 11, level: 0.12 },
+    key1: { note: -3 }, osc1: { wave: 'triangle', tune: -12, level: 0.5 }, osc2: { wave: 'sawtooth', tune: -5, fine: 4, level: 0.25 }, osc3: { wave: 'sawtooth', tune: 0, fine: -5, level: 0.22 }, osc4: { wave: 'sine', tune: 14, level: 0.12 },
     lfo1: { rate: 0.05, depth: 0.45 }, lfo2: { rate: 0.083, depth: 0.12 }, lfo3: { rate: 0.031, depth: 0.5 }, noise1: { tone: 1400, level: 0.35 }, filter1: { cutoff: 600, res: 5 }, filter2: { mode: 'bandpass', cutoff: 700, res: 8 },
     amp1: { level: 0.35 }, mixer1: { a: 0.7, b: 0.5 }, chorus1: { rate: 0.2, depth: 0.6 }, reverb1: { size: 0.95, damp: 0.3, mix: 0.55 }, out1: { level: 0.9 },
-  }, `osc1.out>filter1.in osc2.out>filter1.in osc3.out>filter1.in osc4.out>filter1.in lfo1.out>filter1.cutoff lfo2.out>osc4.level noise1.out>filter2.in lfo3.out>filter2.cutoff lfo1.out>amp1.level filter2.out>amp1.in
+  }, `key1.pitch>osc1.pitch key1.pitch>osc2.pitch key1.pitch>osc3.pitch key1.pitch>osc4.pitch osc1.out>filter1.in osc2.out>filter1.in osc3.out>filter1.in osc4.out>filter1.in lfo1.out>filter1.cutoff lfo2.out>osc4.level noise1.out>filter2.in lfo3.out>filter2.cutoff lfo1.out>amp1.level filter2.out>amp1.in
       filter1.out>mixer1.in1 amp1.out>mixer1.in2 mixer1.out>chorus1.in chorus1.out>reverb1.in reverb1.out>out1.in`)],
   ['Dub echo', 'Dub chords with a long echo.', () => board('Dub echo', {
     clock1: { bpm: 76 }, seq1: { steps: steps('. . . . 0 . . . . . . . 0 . . 0') }, seq2: { steps: steps('-24 . . -24 . . -17 . -24 . -21 . . -19 . .'), move: -3 },

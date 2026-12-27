@@ -85,6 +85,11 @@ export async function createEngine(ctx, worklet = new URL('./worklet.js', import
       n.dials = { glide: { set: (v) => { n.glide = v; } } };
       return n;
     },
+    key() {
+      const pitch = steady(), p = pitch.offset;
+      let set = false; // the first value stands at once, every later one glides there in about a second
+      return { ins: {}, outs: { pitch }, dials: { note: { scale: 1 / 12, jack: [p], set: (v) => { if (set && !offline) p.setTargetAtTime(v / 12, ctx.currentTime, 0.25); else p.value = v / 12; set = true; } } }, stop: [pitch] };
+    },
     clock() {
       const n = unit('clock', { inputs: 0, outputs: 4 });
       return { unit: n, ins: {}, outs: { s16: [n, 0], s8: [n, 1], s4: [n, 2], bar: [n, 3] }, dials: dials(n, 'bpm', 'swing') };
@@ -304,6 +309,8 @@ export async function createEngine(ctx, worklet = new URL('./worklet.js', import
     volume: (v) => slide(volume.gain, v),
     record: (yes) => limiter.port.postMessage({ record: yes }),
     analyser: (id) => live.get(id)?.analyser,
+    /** The sound card's last 0.09 seconds, before any pedal. */
+    ear() { ear.getFloatTimeDomainData(heard); return heard.subarray(4096); },
     /** The visitor's own sound card as a media stream, or null to let go of it. */
     listen(stream) {
       card?.disconnect();
