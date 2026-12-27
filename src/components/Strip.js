@@ -21,6 +21,7 @@ const MORE = [
   ['Headers', '/headers'],
   ['You', '/you'],
   ['Coolfolio', '/coolfolio'],
+  ['Built with', '/built-with'],
 ];
 
 export default function Strip() {

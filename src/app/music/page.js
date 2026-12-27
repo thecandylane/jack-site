@@ -1,4 +1,5 @@
 import { pageMeta } from '@/lib/site';
+import BuiltWith from '@/components/BuiltWith';
 import Music from '@/components/music/Music';
 import './music.css';
 
@@ -17,6 +18,7 @@ export default function MusicPage() {
         Build a synth, stomp on pedals, or plug in your own guitar.
       </p>
       <Music />
+      <BuiltWith id="music" />
     </main>
   );
 }

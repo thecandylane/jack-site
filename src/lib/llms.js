@@ -107,6 +107,7 @@ export function llmsText(posts) {
     `- Forge: ${SITE}/forge`,
     `- Pong: ${SITE}/pong`,
     `- What this site sees: ${SITE}/you`,
+    `- What everything is built with: ${SITE}/built-with`,
     `- FarmMind showcase: ${SITE}/farmmind`,
     '- GitHub: https://github.com/thecandylane',
     '',

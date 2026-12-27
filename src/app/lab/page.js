@@ -1,4 +1,5 @@
 import { pageMeta } from '@/lib/site';
+import BuiltWith from '@/components/BuiltWith';
 import NpmDiff from '@/components/NpmDiff';
 import YaraPlayground from '@/components/YaraPlayground';
 import AgentCheck from '@/components/AgentCheck';
@@ -93,6 +94,7 @@ export default function Lab() {
         </p>
         <RiscvDisasm />
       </section>
+      <BuiltWith id="lab" />
     </main>
   );
 }

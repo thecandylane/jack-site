@@ -1,4 +1,5 @@
 import { pageMeta } from '@/lib/site';
+import BuiltWith from '@/components/BuiltWith';
 import Forge from './Forge';
 
 export const dynamic = 'force-static';
@@ -22,6 +23,7 @@ export default function Page() {
         Want a real engine? <a href="/forge/quickjs">QuickJS runs here too.</a>
       </p>
       <Forge />
+      <BuiltWith id="forge" />
     </main>
   );
 }

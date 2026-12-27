@@ -1,4 +1,5 @@
 import { pageMeta } from '@/lib/site';
+import BuiltWith from '@/components/BuiltWith';
 import Air from '@/components/air/Air';
 import '../music/music.css';
 import './air.css';
@@ -18,6 +19,7 @@ export default function AirPage() {
         Play guitar with your hands in front of your camera. The picture never leaves your computer.
       </p>
       <Air />
+      <BuiltWith id="air" />
     </main>
   );
 }

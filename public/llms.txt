@@ -66,5 +66,6 @@ ref-radar answers "who already built this, where do I start reading, and can I r
 - Forge: https://schliewesystems.com/forge
 - Pong: https://schliewesystems.com/pong
 - What this site sees: https://schliewesystems.com/you
+- What everything is built with: https://schliewesystems.com/built-with
 - FarmMind showcase: https://schliewesystems.com/farmmind
 - GitHub: https://github.com/thecandylane

@@ -255,6 +255,8 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 100; pointer-even
 .facts li { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: .25rem 2ch; padding: .9rem 0; border-bottom: 1px solid var(--frame); font-size: 16px; }
 .facts a { color: var(--accent); }
 .facts a:hover { text-shadow: var(--glow); }
+.built-line { margin-top: 2rem; }
+.built-line a { text-decoration: underline; text-underline-offset: .25em; }
 @media (max-width: 640px) { .facts li { grid-template-columns: minmax(0, 1fr); } }
 
 .posts { list-style: none; border-top: 1px solid var(--frame); }

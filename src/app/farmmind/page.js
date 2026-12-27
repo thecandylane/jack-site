@@ -4,6 +4,7 @@ import YouTubeFacade from '@/components/YouTubeFacade';
 import { BUILT, FEATURES, PITCH, PRESS, SITE, TUTORIALS, VIDEOS } from '@/content/farmmind';
 import { longDate } from '@/lib/posts';
 import { pageMeta } from '@/lib/site';
+import BuiltWith from '@/components/BuiltWith';
 
 export const dynamic = 'force-static';
 
@@ -79,6 +80,7 @@ export default function FarmMind() {
           Switch models to see how each one outlines the same points.
         </p>
         <AutoDraw />
+        <BuiltWith id="farmmind" />
       </Section>
 
       <Section id="built" num="02" title="What I Built">
