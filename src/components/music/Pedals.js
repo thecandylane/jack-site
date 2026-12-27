@@ -49,6 +49,7 @@ export default function Pedals({ patch, act, say, plugged, version, loops, air }
           : <span className="muted">Got a guitar? Connect it over USB and press plug in my guitar.</span>}
       </div>}
       <div className="mu-row" ref={row}>
+        {!air && patch.modules.filter((m) => m.type === 'key').map((m) => <section key={m.id} className="mu-src" aria-label={titleOf(m)}><h3>{titleOf(m)}</h3><Extra m={m} act={act} /></section>)}
         <section className="mu-src" aria-label="What plays">
           <h3>{source ? titleOf(source) : 'The board'}</h3>
           {source ? <>{!air && specOf(source).choices && <Choice m={source} spec={specOf(source)} owner={titleOf(source)} act={act} />}<div className="knobs">{knobs(source)}</div></>
