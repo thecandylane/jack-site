@@ -15,7 +15,7 @@ Source for [schliewesystems.com](https://schliewesystems.com): my site, blog and
 | `/forge` | A small JavaScript VM written here, with exploit labs planted on purpose and a defended mode that runs the same exploit against the fixes |
 | `/you` | What your browser and connection reveal to every site you visit, shown back to you and never stored |
 | `/headers` | The site's security headers, read from the same module the Worker sends |
-| `/coolfolio` | My 2024 portfolio, with cards that slide away from the pointer |
+| `/coolfolio` | My 2024 portfolio |
 | `/built-with` | The software behind all of it |
 | `~` | A terminal: `ref` searches ref-radar, `familiar` starts an agent CTF |
 
